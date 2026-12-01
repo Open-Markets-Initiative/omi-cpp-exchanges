@@ -61,13 +61,19 @@ int main(int argc, char** argv) {
             [](const sim::ipc_ns::order_eliminated_message&) {},
             [](const sim::ipc_ns::order_refused_message&) {},
             [](const sim::ipc_ns::order_replaced_message&) {},
-            [](const sim::ipc_ns::cancel_refused_message&) {});
+            [](const sim::ipc_ns::cancel_refused_message&) {},
+            [](const sim::ipc_ns::instrument_message&) {});
 
         std::printf("iex-deepplus: publishing to %s:%u\n", cfg.deepplus_feed.host.c_str(), (unsigned)cfg.deepplus_feed.port);
 
         std::uint64_t handled = 0;
         // Nothing to do means nothing to do: back off rather than spin a core.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("iex-deepplus");
+        auto finished = [&] {
+            return to_deepplus.finished(true);
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_deepplus.read([&](std::string_view message) { if (const auto asked = sim::book_end_of(message)) deepplus_rec.mark(*asked); deepplus_events.on_message(message); ++handled; }) || worked;
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));

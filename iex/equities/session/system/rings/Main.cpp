@@ -26,6 +26,8 @@ int main(int argc, char** argv) {
         else        sim::IpcRing::discard("gatewaytakerbasic -> sequencer");
         if (create) sim::IpcRing::create("day -> sequencer");
         else        sim::IpcRing::discard("day -> sequencer");
+        if (create) sim::IpcRing::create("store -> sequencer");
+        else        sim::IpcRing::discard("store -> sequencer");
         if (create) sim::IpcRing::create("sequencer -> engine");
         else        sim::IpcRing::discard("sequencer -> engine");
         if (create) sim::IpcRing::create("engine -> gatewaymakerbasic");
@@ -51,6 +53,6 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    std::printf("iex-rings: %s 13 links\n", create ? "created" : "discarded");
+    std::printf("iex-rings: %s 14 links\n", create ? "created" : "discarded");
     return 0;
 }

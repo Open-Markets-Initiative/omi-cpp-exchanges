@@ -47,3 +47,8 @@
 #include "types/ImbalanceDirection.hpp"
 #include "types/ReplacementId.hpp"
 #include "types/Arrival.hpp"
+#include "types/Reference.hpp"
+#include "types/Flags.hpp"
+#include "types/RoundLot.hpp"
+#include "types/LuldTier.hpp"
+#include "types/Listed.hpp"

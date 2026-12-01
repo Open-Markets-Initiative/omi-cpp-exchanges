@@ -72,7 +72,7 @@ public:
         switch (phase_) {
             case Phase::Closed: return false;
             case Phase::PreOpen: return engine_.on_cancel(id);
-            case Phase::LimitOnly: return engine_.on_cancel(id);
+            case Phase::LimitOnly: if (engine_.at_market(id)) return false; return engine_.on_cancel(id);
             case Phase::EntryClosed: return false;
             case Phase::Matched: return false;
             case Phase::Open: return engine_.on_cancel(id);
@@ -83,6 +83,8 @@ public:
     // A replace: the order as it now stands, under the id it already has. It is taken
     // out and given again as the phase it arrives in says, so it loses its place; one
     // that was not in the book to take out is refused.
+    // One that only lowers the quantity, at the price it rests at, is lowered where it
+    // stands, and keeps its place.
     // A replace: the replacement as it is to stand, under its own id, and the order it replaces.
     // One that only lowers the quantity, at the price the order rests at, is lowered where it
     // stands and keeps its place and its id. Any other takes the order out and gives the
@@ -92,11 +94,11 @@ public:
     void on_replace(Order order, [[maybe_unused]] std::uint64_t replaced) {
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
-            case Phase::PreOpen: if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.hold(order); engine_.replaced(order); return;
-            case Phase::LimitOnly: if (order.price == market(order.side)) { on_refused_(order, Reason::Type); return; } if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.hold(order); engine_.replaced(order); return;
+            case Phase::PreOpen: if (engine_.lower(replaced, replaced, order.price, order.qty)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.hold(order); engine_.replaced(order); return;
+            case Phase::LimitOnly: if (order.price == market(order.side)) { on_refused_(order, Reason::Type); return; } if (engine_.at_market(replaced)) { on_refused_(order); return; } if (engine_.lower(replaced, replaced, order.price, order.qty)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.hold(order); engine_.replaced(order); return;
             case Phase::EntryClosed: on_refused_(order); return;
             case Phase::Matched: on_refused_(order); return;
-            case Phase::Open: if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
+            case Phase::Open: if (engine_.lower(replaced, replaced, order.price, order.qty)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
         }
     }
 

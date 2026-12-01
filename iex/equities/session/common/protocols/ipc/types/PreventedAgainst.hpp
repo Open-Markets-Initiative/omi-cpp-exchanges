@@ -13,20 +13,20 @@ struct prevented_against {
     static constexpr std::size_t size = 8;
     static constexpr bool is_optional = false;
 
-    using result_type = required<std::int64_t>;
+    using result_type = required<std::uint64_t>;
     using storage_type = result_type;
 
     constexpr prevented_against()
      : value{ 0 } {}
 
-    constexpr prevented_against(std::int64_t v)
+    constexpr prevented_against(std::uint64_t v)
      : value{ v } {}
 
     [[nodiscard]] constexpr result_type get() const {
         return result_type{value};
     }
 
-    constexpr void set(std::int64_t v) {
+    constexpr void set(std::uint64_t v) {
         value = v;
     }
 
@@ -38,6 +38,6 @@ struct prevented_against {
     }
 
   protected:
-    std::int64_t value;
+    std::uint64_t value;
 };
 }

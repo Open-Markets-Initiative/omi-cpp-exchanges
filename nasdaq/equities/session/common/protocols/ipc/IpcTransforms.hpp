@@ -67,7 +67,7 @@ public:
         fact.mwcblevel3 = static_cast<std::int64_t>(m.mwcb_level_3.get().value());
         fact.marketcategory = std::string(1, static_cast<char>(m.market_category.get().value()));
         fact.financialstatus = std::string(1, static_cast<char>(m.financial_status.get().value()));
-        fact.roundlot = static_cast<std::int64_t>(m.round_lot.get().value());
+        fact.rulesroundlot = static_cast<std::int64_t>(m.round_lot.get().value());
         fact.roundlotsonly = std::string(1, static_cast<char>(m.round_lots_only.get().value()));
         fact.issueclassification = std::string(1, static_cast<char>(m.issue_classification.get().value()));
         fact.issuesubtype = std::string(m.issue_sub_type.get_trimmed().value());
@@ -79,10 +79,10 @@ public:
         fact.etpleverage = static_cast<std::int64_t>(m.etp_leverage.get().value());
         fact.inverse = std::string(1, static_cast<char>(m.inverse.get().value()));
         fact.regsho = std::string(1, static_cast<char>(m.reg_sho.get().value()));
-        fact.marketmaker = std::string(m.market_maker.get_trimmed().value());
-        fact.primarymarketmaker = std::string(1, static_cast<char>(m.primary_market_maker.get().value()));
-        fact.marketmakermode = std::string(1, static_cast<char>(m.market_maker_mode.get().value()));
-        fact.marketparticipantstate = std::string(1, static_cast<char>(m.market_participant_state.get().value()));
+        fact.memberrole = std::string(m.market_maker.get_trimmed().value());
+        fact.memberprimary = std::string(1, static_cast<char>(m.primary_market_maker.get().value()));
+        fact.membermode = std::string(1, static_cast<char>(m.market_maker_mode.get().value()));
+        fact.memberstate = std::string(1, static_cast<char>(m.market_participant_state.get().value()));
     }
 
     // The number a feed identifies the instrument by, as the store said it.
@@ -145,10 +145,10 @@ public:
         return fact != nullptr ? std::string_view{fact->financialstatus} : std::string_view{};
     }
 
-    // The instrument's RoundLot, as the store said it.
-    std::int64_t listing_roundlot_number(std::string_view instrument) const {
+    // The instrument's Rules/RoundLot, as the store said it.
+    std::int64_t listing_rulesroundlot_number(std::string_view instrument) const {
         const auto* fact = find(instrument);
-        return fact != nullptr ? std::int64_t{fact->roundlot} : std::int64_t{};
+        return fact != nullptr ? std::int64_t{fact->rulesroundlot} : std::int64_t{};
     }
 
     // The instrument's RoundLotsOnly, as the store said it.
@@ -217,28 +217,28 @@ public:
         return fact != nullptr ? std::string_view{fact->regsho} : std::string_view{};
     }
 
-    // The instrument's MarketMaker, as the store said it.
-    std::string_view listing_marketmaker(std::string_view instrument) const {
+    // The instrument's Member/Role, as the store said it.
+    std::string_view listing_memberrole(std::string_view instrument) const {
         const auto* fact = find(instrument);
-        return fact != nullptr ? std::string_view{fact->marketmaker} : std::string_view{};
+        return fact != nullptr ? std::string_view{fact->memberrole} : std::string_view{};
     }
 
-    // The instrument's PrimaryMarketMaker, as the store said it.
-    std::string_view listing_primarymarketmaker(std::string_view instrument) const {
+    // The instrument's Member/Primary, as the store said it.
+    std::string_view listing_memberprimary(std::string_view instrument) const {
         const auto* fact = find(instrument);
-        return fact != nullptr ? std::string_view{fact->primarymarketmaker} : std::string_view{};
+        return fact != nullptr ? std::string_view{fact->memberprimary} : std::string_view{};
     }
 
-    // The instrument's MarketMakerMode, as the store said it.
-    std::string_view listing_marketmakermode(std::string_view instrument) const {
+    // The instrument's Member/Mode, as the store said it.
+    std::string_view listing_membermode(std::string_view instrument) const {
         const auto* fact = find(instrument);
-        return fact != nullptr ? std::string_view{fact->marketmakermode} : std::string_view{};
+        return fact != nullptr ? std::string_view{fact->membermode} : std::string_view{};
     }
 
-    // The instrument's MarketParticipantState, as the store said it.
-    std::string_view listing_marketparticipantstate(std::string_view instrument) const {
+    // The instrument's Member/State, as the store said it.
+    std::string_view listing_memberstate(std::string_view instrument) const {
         const auto* fact = find(instrument);
-        return fact != nullptr ? std::string_view{fact->marketparticipantstate} : std::string_view{};
+        return fact != nullptr ? std::string_view{fact->memberstate} : std::string_view{};
     }
 
     // Every instrument it has been told of, in the order the store said them: what the start of the day lists.
@@ -256,7 +256,7 @@ private:
         std::int64_t mwcblevel3 = 0;
         std::string  marketcategory;
         std::string  financialstatus;
-        std::int64_t roundlot = 0;
+        std::int64_t rulesroundlot = 0;
         std::string  roundlotsonly;
         std::string  issueclassification;
         std::string  issuesubtype;
@@ -268,10 +268,10 @@ private:
         std::int64_t etpleverage = 0;
         std::string  inverse;
         std::string  regsho;
-        std::string  marketmaker;
-        std::string  primarymarketmaker;
-        std::string  marketmakermode;
-        std::string  marketparticipantstate;
+        std::string  memberrole;
+        std::string  memberprimary;
+        std::string  membermode;
+        std::string  memberstate;
     };
 
     const Facts* find(std::string_view instrument) const {
@@ -763,7 +763,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::stock_directory_message 
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
     out.fields.market_category.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_category.get().value())>>(listed.listing_marketcategory(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_marketcategory(m.symbol.get_trimmed().value()).front()));
     out.fields.financial_status_indicator.set(static_cast<std::remove_cvref_t<decltype(out.fields.financial_status_indicator.get().value())>>(listed.listing_financialstatus(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_financialstatus(m.symbol.get_trimmed().value()).front()));
-    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listed.listing_roundlot_number(m.symbol.get_trimmed().value())));
+    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listed.listing_rulesroundlot_number(m.symbol.get_trimmed().value())));
     out.fields.round_lots_only.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lots_only.get().value())>>(listed.listing_roundlotsonly(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_roundlotsonly(m.symbol.get_trimmed().value()).front()));
     out.fields.issue_classification.set(static_cast<std::remove_cvref_t<decltype(out.fields.issue_classification.get().value())>>(listed.listing_issueclassification(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_issueclassification(m.symbol.get_trimmed().value()).front()));
     out.fields.issue_sub_type.set(listed.listing_issuesubtype(m.symbol.get_trimmed().value()));
@@ -819,10 +819,10 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::market_participant_posit
     nasdaq::nsmequities::totalview::itch::v5_0_2026::market_participant_position_message out{};
     out.fields.stock_locate.set(static_cast<std::remove_cvref_t<decltype(out.fields.stock_locate.get().value())>>(listed.locate_of(m.symbol.get_trimmed().value())));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
-    out.fields.mpid.set(listed.listing_marketmaker(m.symbol.get_trimmed().value()));
-    out.fields.primary_market_maker.set(static_cast<std::remove_cvref_t<decltype(out.fields.primary_market_maker.get().value())>>(listed.listing_primarymarketmaker(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_primarymarketmaker(m.symbol.get_trimmed().value()).front()));
-    out.fields.market_maker_mode.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_maker_mode.get().value())>>(listed.listing_marketmakermode(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_marketmakermode(m.symbol.get_trimmed().value()).front()));
-    out.fields.market_participant_state.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_participant_state.get().value())>>(listed.listing_marketparticipantstate(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_marketparticipantstate(m.symbol.get_trimmed().value()).front()));
+    out.fields.mpid.set(listed.listing_memberrole(m.symbol.get_trimmed().value()));
+    out.fields.primary_market_maker.set(static_cast<std::remove_cvref_t<decltype(out.fields.primary_market_maker.get().value())>>(listed.listing_memberprimary(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_memberprimary(m.symbol.get_trimmed().value()).front()));
+    out.fields.market_maker_mode.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_maker_mode.get().value())>>(listed.listing_membermode(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_membermode(m.symbol.get_trimmed().value()).front()));
+    out.fields.market_participant_state.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_participant_state.get().value())>>(listed.listing_memberstate(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_memberstate(m.symbol.get_trimmed().value()).front()));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.stock.set(m.symbol.get().value());
     return out;

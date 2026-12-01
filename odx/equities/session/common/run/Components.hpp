@@ -8,6 +8,8 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <initializer_list>
@@ -52,6 +54,67 @@ public:
     // trader's login, written while the gateway was still coming up, waited for ever. So every
     // component calls this on the links it writes to, once a turn, whichever deployment it is in.
     virtual void deliver() {}
+};
+
+// A component that is a process of its own says it has begun reading its links, as it enters its
+// loop: launch.sh starts the next component only then, because a writer whose reader is still
+// getting ready waits unanswered, and a trader's session gives up for good on a logon nobody
+// answered. Said by making the file launch.sh names in SIM_READING; nothing is said when nothing
+// asked - a component run by hand, or by a compose file.
+inline void reading() {
+    const char* const said = std::getenv("SIM_READING");
+
+    if (said == nullptr) {
+        return;
+    }
+
+    if (std::FILE* const file = std::fopen(said, "w")) {
+        std::fclose(file);
+    }
+}
+
+// A component that is a process of its own, asked to stop, goes on until what is already on its
+// way to it has been read and handed on. One that stopped the moment it was asked would leave what
+// its writer said last unread, and a feed that drops the engine's last events no longer publishes
+// what the engine emitted. launch.sh stops a component's writers before it, so for those links
+// finished means the writer has hung up and nothing is left; for a link inside a cycle - a gateway
+// and its engine answer each other, and stop as one - it means nothing is left just then.
+//
+// Bounded: a writer that never hangs up - one killed, whose end of a ring is never given back -
+// would otherwise hold its reader for ever. Past the bound the component stops anyway and says so,
+// so a check can tell a stop that finished from one that gave up.
+class Stopping {
+public:
+    explicit Stopping(const char* who) : who_(who) {}
+
+    // Whether the loop goes on once the component has been asked to stop: until its links are
+    // finished, or the bound has passed.
+    bool owed(bool finished) {
+        if (finished) {
+            return false;
+        }
+
+        const auto now = std::chrono::steady_clock::now();
+        if (!asked_) {
+            asked_ = true;
+            until_ = now + std::chrono::seconds(bound_seconds);
+        }
+
+        if (now < until_) {
+            return true;
+        }
+
+        std::fprintf(stderr, "%s: stopped with messages still on its links %d s after it was asked to stop\n", who_, bound_seconds);
+        return false;
+    }
+
+private:
+    // Well inside the minute launch.sh gives a component before it kills it.
+    static constexpr int bound_seconds = 20;
+
+    const char*                           who_;
+    bool                                  asked_ = false;
+    std::chrono::steady_clock::time_point until_{};
 };
 
 // A link between two components: a bounded ring of framed ipc messages, written by one

@@ -62,6 +62,14 @@ services:
         labels:
             iex.tier: "matching"
 
+    # The instrument store: each instrument the venue lists, said once to the sequencer of the engine
+    # that trades it, which reads nothing else until every one is in order. It serves no one outside.
+    store:
+        <<: *component
+        entrypoint: ["./iex_distributed_store"]
+        labels:
+            iex.tier: "matching"
+
     # The trading day: it asks the engine for each change of phase on the clock, and what the
     # auction collecting would cross at. It keeps no book and serves no one outside.
     day:

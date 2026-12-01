@@ -71,8 +71,12 @@ int main(int argc, char** argv) {
         std::printf("nasdaq-totalviewtcp: serving stream of TotalView on port %u\n", (unsigned)cfg.totalviewtcp_replay_port);
 
         // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("nasdaq-totalviewtcp");
+        auto finished = [&] {
+            return to_totalviewtcp.finished(true);
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_totalviewtcp.read([&](std::string_view message) { totalviewtcp.on_message(message.data(), message.size()); }) || worked;
             worked = totalviewtcp_server.poll([&](int fd, std::string_view bytes) {

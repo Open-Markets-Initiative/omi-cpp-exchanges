@@ -192,8 +192,13 @@ int main(int argc, char** argv) {
 
         std::uint64_t handled = 0;
         // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("odx-itch");
+        auto finished = [&] {
+            return to_itch.finished(true)
+                && to_itchtcp.flushed();
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_itch.read([&](std::string_view message) { itch_events.on_message(message); ++handled; }) || worked;
             to_itchtcp.deliver();

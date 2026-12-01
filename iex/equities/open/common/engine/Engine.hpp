@@ -92,7 +92,7 @@ public:
     // was nothing there, which is what tells a component thread to back off.
     template <typename Inbound>
     bool step(Inbound& inbound) {
-        return inbound.read([this](std::string_view message) { server_.on_message(message); if (server_.book_asked()) told(server_.book_sequence()); });
+        return inbound.read([this](std::string_view message) { server_.on_message(message); listed(message); if (server_.book_asked()) told(server_.book_sequence()); });
     }
 
     // The book itself, for a test that puts an order in without going through a link.
@@ -128,6 +128,25 @@ public:
     }
 
     ~Engine() { if (dump_ != nullptr) std::fclose(dump_); }
+
+    // An instrument the venue's store said, put in order before anything about it and taken by the Ipc server as
+    // any message is, for its place in that order: one of its books, said on as it came to the gateways and the
+    // feeds; one it keeps no book of, said loudly and not said on. Any other message is left as it is.
+    void listed(std::string_view message) {
+        if (message.size() < 3 || message[2] != sim::IpcType::Instrument) return;
+        if (message.size() < 3 + sizeof(sim::ipc_ns::instrument_message)) {
+            std::printf("INSTRUMENT message of %zu bytes, too short to say one\n", message.size());
+            return;
+        }
+        const auto* m = sim::ipc_ns::instrument_message::parse(reinterpret_cast<const std::byte*>(message.data()) + 3);
+        const auto instrument = m->symbol.get_trimmed().value();
+        const bool kept = instrument == sim::instrument_symbol;
+        if (!kept) {
+            std::printf("INSTRUMENT %.*s is none this engine trades: not said on\n", static_cast<int>(instrument.size()), instrument.data());
+            return;
+        }
+        emit_(message.data(), message.size());
+    }
 
 
 private:

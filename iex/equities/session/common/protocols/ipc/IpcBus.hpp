@@ -21,6 +21,7 @@
 #include "structs/BookRequestMessage.hpp"
 #include "structs/BookOrderMessage.hpp"
 #include "structs/BookEndMessage.hpp"
+#include "structs/InstrumentMessage.hpp"
 #include "structs/CancelRefusedMessage.hpp"
 #include "structs/OrderRefusedMessage.hpp"
 #include "structs/PhaseAnnouncedMessage.hpp"
@@ -244,6 +245,7 @@ struct IpcType {
     static constexpr char BookRequest        = 'O';
     static constexpr char BookOrder          = 'F';
     static constexpr char BookEnd            = 'V';
+    static constexpr char Instrument         = 'i';
 };
 
 // The instrument the engine trades — stamped on the symbol field of every Ipc message.
@@ -263,6 +265,7 @@ inline bool stamp_sequence(char* frame, std::size_t length, std::uint64_t sequen
         case IpcType::ReplaceOrder: { if (length < 3 + sizeof(ipc_ns::replace_order_message)) return false; auto* m = ipc_ns::replace_order_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::Clock: { if (length < 3 + sizeof(ipc_ns::clock_message)) return false; auto* m = ipc_ns::clock_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::BookRequest: { if (length < 3 + sizeof(ipc_ns::book_request_message)) return false; auto* m = ipc_ns::book_request_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
+        case IpcType::Instrument: { if (length < 3 + sizeof(ipc_ns::instrument_message)) return false; auto* m = ipc_ns::instrument_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         default: return false;
     }
 }
@@ -280,6 +283,7 @@ inline std::uint64_t sequence_of(std::string_view bytes) {
         case IpcType::ReplaceOrder: return bytes.size() < 3 + sizeof(ipc_ns::replace_order_message) ? 0 : ipc_ns::replace_order_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::Clock: return bytes.size() < 3 + sizeof(ipc_ns::clock_message) ? 0 : ipc_ns::clock_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::BookRequest: return bytes.size() < 3 + sizeof(ipc_ns::book_request_message) ? 0 : ipc_ns::book_request_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
+        case IpcType::Instrument: return bytes.size() < 3 + sizeof(ipc_ns::instrument_message) ? 0 : ipc_ns::instrument_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         default: return 0;
     }
 }
@@ -297,6 +301,7 @@ inline std::int64_t time_of(std::string_view bytes) {
         case IpcType::ReplaceOrder: return bytes.size() < 3 + sizeof(ipc_ns::replace_order_message) ? 0 : static_cast<std::int64_t>(ipc_ns::replace_order_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::Clock: return bytes.size() < 3 + sizeof(ipc_ns::clock_message) ? 0 : static_cast<std::int64_t>(ipc_ns::clock_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::BookRequest: return bytes.size() < 3 + sizeof(ipc_ns::book_request_message) ? 0 : static_cast<std::int64_t>(ipc_ns::book_request_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
+        case IpcType::Instrument: return bytes.size() < 3 + sizeof(ipc_ns::instrument_message) ? 0 : static_cast<std::int64_t>(ipc_ns::instrument_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         default: return 0;
     }
 }
@@ -534,7 +539,7 @@ struct IgnoreEvent {
 
 // Event-side endpoint: decodes engine events off the bus and hands them to the
 // consumers (feed publishers / gateway exec reports) as matching types.
-template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent, typename OnCrossed = IgnoreEvent, typename OnIndicated = IgnoreEvent, typename OnReplaced = IgnoreEvent, typename OnCancelRefused = IgnoreEvent>
+template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent, typename OnCrossed = IgnoreEvent, typename OnIndicated = IgnoreEvent, typename OnReplaced = IgnoreEvent, typename OnCancelRefused = IgnoreEvent, typename OnInstrument = IgnoreEvent>
 class IpcEventServer {
 public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest)
@@ -543,8 +548,8 @@ public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled)
         : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled) {}
 
-    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced, OnCrossed on_crossed, OnIndicated on_indicated, OnReplaced on_replaced, OnCancelRefused on_cancel_refused)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced), on_crossed_(on_crossed), on_indicated_(on_indicated), on_replaced_(on_replaced), on_cancel_refused_(on_cancel_refused) {}
+    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced, OnCrossed on_crossed, OnIndicated on_indicated, OnReplaced on_replaced, OnCancelRefused on_cancel_refused, OnInstrument on_instrument)
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced), on_crossed_(on_crossed), on_indicated_(on_indicated), on_replaced_(on_replaced), on_cancel_refused_(on_cancel_refused), on_instrument_(on_instrument) {}
     bool on_message(std::string_view bytes) {
         if (bytes.size() < 3) return false;
         const std::byte* data = reinterpret_cast<const std::byte*>(bytes.data()) + 3;
@@ -605,6 +610,11 @@ public:
                 on_cancel_refused_(*ipc_ns::cancel_refused_message::parse(const_cast<std::byte*>(data)));
                 return true;
             }
+            case IpcType::Instrument: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::instrument_message)) return false;
+                on_instrument_(*ipc_ns::instrument_message::parse(const_cast<std::byte*>(data)));
+                return true;
+            }
             default:
                 return false;
         }
@@ -622,6 +632,7 @@ private:
     OnIndicated on_indicated_;
     OnReplaced  on_replaced_;
     OnCancelRefused on_cancel_refused_;
+    OnInstrument on_instrument_;
 };
 
 // Event-side encoders: matching-engine events as Ipc messages (consumed by feed

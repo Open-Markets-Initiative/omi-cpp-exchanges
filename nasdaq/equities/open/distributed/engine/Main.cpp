@@ -54,7 +54,17 @@ int main(int argc, char** argv) {
         std::printf("nasdaq-engine: matching, 1 in, 5 out\n");
 
         // Nothing to do means nothing to do: back off rather than spin a core.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("nasdaq-engine");
+        auto finished = [&] {
+            return sequenced.finished(false)
+                && to_clients_gatewaymakerbasic.flushed()
+                && to_clients_gatewaytakerbasic.flushed()
+                && to_clients_gatewayreplay.flushed()
+                && to_clients_gatewayrequests.flushed()
+                && to_totalview.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = engine.step(sequenced) || worked;
             to_clients_gatewaymakerbasic.deliver();

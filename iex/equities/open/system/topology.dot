@@ -20,6 +20,7 @@ digraph iex {
     gatewaytakerbasic [label = "gatewaytakerbasic\norder entry"];
     engine [label = "engine\nmatching"];
     sequencer [label = "sequencer\nsequencer"];
+    store [label = "store\ninstrument store"];
     tops [label = "tops\nfeed"];
     deep [label = "deep\nfeed"];
     deepplus [label = "deepplus\nfeed"];
@@ -33,6 +34,7 @@ digraph iex {
     // Between the components: a queue in one process, a ring across several, a socket across machines.
     gatewaymakerbasic -> sequencer [label = "ipc ring"];
     gatewaytakerbasic -> sequencer [label = "ipc ring"];
+    store -> sequencer [label = "ipc ring"];
     sequencer -> engine [label = "ipc ring"];
     engine -> gatewaymakerbasic [label = "ipc ring"];
     engine -> gatewaytakerbasic [label = "ipc ring"];

@@ -48,7 +48,15 @@ int main(int argc, char** argv) {
         std::printf("nse-engine: matching, 2 in, 2 out\n");
 
         // Nothing to do means nothing to do: back off rather than spin a core.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("nse-engine");
+        auto finished = [&] {
+            return to_engine.finished(false)
+                && from_day.finished(true)
+                && to_clients.flushed()
+                && to_mtbt.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = engine.step(to_engine) || worked;
             worked = engine.step(from_day) || worked;

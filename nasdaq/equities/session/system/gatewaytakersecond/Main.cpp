@@ -106,8 +106,15 @@ int main(int argc, char** argv) {
                     cfg.order_entry.host.c_str(), (unsigned)cfg.gatewaytakersecond_port);
 
         // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("nasdaq-gatewaytakersecond");
+        auto finished = [&] {
+            return to_clients_gatewaytakersecond.finished(false)
+                && from_takersecond.finished(false)
+                && to_sequencer_gatewaytakersecond.flushed()
+                && to_takersecond.flushed();
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_clients_gatewaytakersecond.read([&](std::string_view message) { gatewaytakersecond_events.on_message(message); }) || worked;
             worked = from_takersecond.read([&](std::string_view bytes) { gatewaytakersecond.on_bytes(takersecond_client, bytes.data(), bytes.size()); }) || worked;

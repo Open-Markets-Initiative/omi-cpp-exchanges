@@ -48,7 +48,12 @@ int main(int argc, char** argv) {
         std::printf("nse-recovery: serving range of Mtbt on port %u\n", (unsigned)cfg.recovery_replay_port);
 
         // Nothing to do means nothing to do: back off rather than spin a core.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("nse-recovery");
+        auto finished = [&] {
+            return to_recovery.finished(true);
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_recovery.read([&](std::string_view message) { recovery.on_message(message.data(), message.size()); }) || worked;
             worked = recovery_server.poll([&](int fd, std::string_view bytes) {

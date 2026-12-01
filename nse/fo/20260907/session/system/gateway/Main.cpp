@@ -82,8 +82,17 @@ int main(int argc, char** argv) {
                     cfg.order_entry.host.c_str(), (unsigned)cfg.order_entry.port);
 
         // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("nse-gateway");
+        auto finished = [&] {
+            return to_clients.finished(false)
+                && from_makerbasic.finished(false)
+                && from_takerbasic.finished(false)
+                && to_engine.flushed()
+                && to_makerbasic.flushed()
+                && to_takerbasic.flushed();
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_clients.read([&](std::string_view message) { client_events.on_message(message); }) || worked;
             worked = from_makerbasic.read([&](std::string_view bytes) { gateway.on_bytes(makerbasic_client, bytes.data(), bytes.size()); }) || worked;

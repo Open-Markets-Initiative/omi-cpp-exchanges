@@ -72,6 +72,9 @@ jobs:
       - name: Test Investors Exchange Equities Session Simulator
         run: ./build/iex/equities/session/simulator_tests
 
+      - name: Test Investors Exchange Equities Session Exchange
+        run: ./build/iex/equities/session/exchange_tests
+
       - name: Run Investors Exchange Equities Session Simulator
         working-directory: iex/equities/session
         run: ../../../build/iex/equities/session/iex_simulator
@@ -133,6 +136,9 @@ jobs:
       - name: Test Nse Futures and Options Session Simulator
         run: ./build/nse/fo/20260907/session/simulator_tests
 
+      - name: Test Nse Futures and Options Session Exchange
+        run: ./build/nse/fo/20260907/session/exchange_tests
+
       - name: Run Nse Futures and Options Session Simulator
         working-directory: nse/fo/20260907/session
         run: ../../../../build/nse/fo/20260907/session/nse_simulator
@@ -187,6 +193,9 @@ jobs:
 
       - name: Test Nasdaq Stock Market Session Simulator
         run: ./build/nasdaq/equities/session/simulator_tests
+
+      - name: Test Nasdaq Stock Market Session Exchange
+        run: ./build/nasdaq/equities/session/exchange_tests
 
       - name: Test Nasdaq Stock Market Session Fix Order Entry
         run: ./build/nasdaq/equities/session/simulator_tests_fix

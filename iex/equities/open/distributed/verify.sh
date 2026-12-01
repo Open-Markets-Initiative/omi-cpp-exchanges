@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated check of the Investors Exchange Equities Open venue as 9 separate processes, joined by sockets.
+# Generated check of the Investors Exchange Equities Open venue as 10 separate processes, joined by sockets.
 #
 # Usage: bash verify.sh [build-directory] [seconds]
 #
@@ -32,30 +32,45 @@ atleast() { if [ -n "$2" ] && [ "$2" -ge "$3" ] 2>/dev/null; then ok "$1 ($2)"; 
 # component whose own name has a digit in it does not count as one.
 number() { grep -m1 -- "$1" "$out" | sed "s/.*$1//" | grep -oE '[0-9]+' | sed -n "$2p"; }
 
-echo "verify: Investors Exchange Equities Open — distributed, 9 components, ${seconds}s"
+# How many of this run's components are still running: by the processes the launcher said it
+# started, not by their names, which another run or a build of the same venue may share.
+running() {
+    local left=0
+    for pid in $(sed -n 's/^launch: .* is pid \([0-9][0-9]*\)$/\1/p' "$out"); do
+        kill -0 "$pid" 2>/dev/null && left=$((left + 1))
+    done
+    echo "$left"
+}
+
+echo "verify: Investors Exchange Equities Open — distributed, 10 components, ${seconds}s"
 
 bash "$here/launch.sh" "$build" > "$out" 2>&1 &
 launcher=$!
 
-for _ in $(seq 1 80); do grep -q 'components up' "$out" 2>/dev/null && break; sleep 0.25; done
+# Up: the launcher says so once it has started every component. A loaded machine can take a while,
+# so it is given two minutes; one that never says so is a failure of its own, named, not a run of
+# seconds that sees nothing.
+for _ in $(seq 1 480); do grep -q 'components up' "$out" 2>/dev/null && break; kill -0 $launcher 2>/dev/null || break; sleep 0.25; done
 
-if ! kill -0 $launcher 2>/dev/null; then
-    echo "verify: the venue did not come up" >&2
+if ! grep -q 'components up' "$out" 2>/dev/null || ! kill -0 $launcher 2>/dev/null; then
+    echo "verify: the venue did not come up within 120 s" >&2
     cat "$out" >&2
+    kill -TERM $launcher 2>/dev/null
+    for _ in $(seq 1 1320); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
     exit 1
 fi
 
 sleep "$seconds"
 
-# How many were running before it was asked to stop: a component that died on its own would have
-# taken the venue down with it, and that is worth saying as its own failure rather than as a
-# missing count further down.
-up=$(pgrep -c -f "iex_distributed_" || true)
+# Whether the venue was still up when it was asked to stop: a component that died on its own takes
+# the venue down with it, which the launcher says by name (checked below).
+kill -0 $launcher 2>/dev/null && ran=yes || ran=no
 
 # SIGTERM, not SIGINT: a script started as a background job inherits SIGINT ignored, and bash
-# cannot trap a signal that was ignored when it started.
+# cannot trap a signal that was ignored when it started. The launcher waits for each component to
+# exit, a minute at most each, so it is waited on for as long as that could take.
 kill -TERM $launcher 2>/dev/null
-for _ in $(seq 1 120); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+for _ in $(seq 1 1320); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
 trades=$(number "iex-engine: stopped" 1)
@@ -69,12 +84,15 @@ deepplus_published=$(number "iex-deepplus: stopped" 2)
 makerbasic_entered=$(number "iex-makerbasic: stopped" 1)
 takerbasic_entered=$(number "iex-takerbasic: stopped" 1)
 echo "verify: what the venue did"
-same "components up while it ran" "$up" 9
+same "the venue stayed up until it was asked to stop" "$ran" yes
+quiet "stopped on its own" "no component stopped on its own"
+quiet "launch: killed" "every component stopped when asked, without being killed"
 said "launch: down" "the launcher brought it down in order"
 said "iex-gatewaymakerbasic: stopped" "gatewaymakerbasic ran and stopped cleanly"
 said "iex-gatewaytakerbasic: stopped" "gatewaytakerbasic ran and stopped cleanly"
 said "iex-engine: stopped" "engine ran and stopped cleanly"
 said "iex-sequencer: stopped" "sequencer ran and stopped cleanly"
+said "iex-store: stopped" "store ran and stopped cleanly"
 said "iex-tops: stopped" "tops ran and stopped cleanly"
 said "iex-deep: stopped" "deep ran and stopped cleanly"
 said "iex-deepplus: stopped" "deepplus ran and stopped cleanly"
@@ -91,8 +109,18 @@ atleast "takerbasic entered orders" "$takerbasic_entered" 1
 
 echo "verify: what it did not lose"
 quiet "gap(s) on" "no link reported a gap"
-same "components left running" "$(pgrep -c -f "iex_distributed_" || true)" 0
+quiet "still on its links" "every component read what was on its way to it before it stopped"
+same "components left running" "$(running)" 0
 
 echo "verify: $pass ok, $fail failed"
+
+# What the venue said is kept where something failed, beside the build, so the failure can be read
+# after the run rather than only reasoned about: which component stopped, how, and what it said.
+if [ "$fail" -ne 0 ]; then
+    kept="$build/verify-distributed.log"
+    cp -- "$out" "$kept" && echo "verify: what the venue said is kept in $kept"
+    grep -E 'launch: (killed|.* stopped on its own)|still on its links|: [a-z]+ error|cannot|refus' "$out" | head -20
+fi
+
 rm -f "$out"
 [ "$fail" -eq 0 ]

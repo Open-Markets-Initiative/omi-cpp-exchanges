@@ -44,7 +44,15 @@ int main(int argc, char** argv) {
         std::printf("odx-sequencer: sequencing, 3 in, 1 out\n");
 
         // A message off each producer in turn; nothing to do means back off rather than spin a core.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("odx-sequencer");
+        auto finished = [&] {
+            return to_sequencer_gatewaymakerbasic.finished(false)
+                && to_sequencer_gatewaytakerbasic.finished(false)
+                && from_day.finished(true)
+                && sequenced.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             const bool worked = sequencer.step(to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, from_day);
             sequenced.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));

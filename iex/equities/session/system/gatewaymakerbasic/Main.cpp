@@ -63,7 +63,8 @@ int main(int argc, char** argv) {
             [](const sim::ipc_ns::cross_completed_message&) {},
             [](const sim::ipc_ns::imbalance_indicated_message&) {},
             [&](const sim::ipc_ns::order_replaced_message& w) { gatewaymakerbasic.on_event(w); },
-            [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaymakerbasic.on_event(k); });
+            [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaymakerbasic.on_event(k); },
+            [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
 
         // A session per trader process, against the link that carries it. To the gateway a
         // trader on a link is what a client on a socket is: somewhere to write bytes.
@@ -78,8 +79,15 @@ int main(int argc, char** argv) {
                     cfg.order_entry.host.c_str(), (unsigned)cfg.gatewaymakerbasic_port);
 
         // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("iex-gatewaymakerbasic");
+        auto finished = [&] {
+            return to_clients_gatewaymakerbasic.finished(false)
+                && from_makerbasic.finished(false)
+                && to_sequencer_gatewaymakerbasic.flushed()
+                && to_makerbasic.flushed();
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_clients_gatewaymakerbasic.read([&](std::string_view message) { gatewaymakerbasic_events.on_message(message); }) || worked;
             worked = from_makerbasic.read([&](std::string_view bytes) { gatewaymakerbasic.on_bytes(makerbasic_client, bytes.data(), bytes.size()); }) || worked;

@@ -34,7 +34,9 @@ find_package(Boost REQUIRED)
 enable_testing()
 add_executable(simulator_tests common/tests/SimulatorTests.cpp)
 target_include_directories(simulator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
-target_link_libraries(simulator_tests PRIVATE Boost::headers Threads::Threads)
+target_link_libraries(simulator_tests PRIVATE Boost::headers Boost::program_options Threads::Threads)
+# A relative path to the venue's instruments file is relative to this directory, wherever a component runs.
+add_compile_definitions(SIM_EXCHANGE_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME simulator_tests COMMAND simulator_tests)
 
 # The per-component version (system/): every component is its own process, and the links between
@@ -64,6 +66,10 @@ target_link_libraries(iex_system_engine PRIVATE Boost::program_options Threads::
 add_executable(iex_system_sequencer system/sequencer/Main.cpp)
 target_include_directories(iex_system_sequencer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_system_sequencer PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_system_store system/store/Main.cpp)
+target_include_directories(iex_system_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_system_store PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(iex_system_tops system/tops/Main.cpp)
 target_include_directories(iex_system_tops PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
@@ -100,6 +106,10 @@ target_link_libraries(iex_distributed_engine PRIVATE Boost::program_options Thre
 add_executable(iex_distributed_sequencer distributed/sequencer/Main.cpp)
 target_include_directories(iex_distributed_sequencer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_distributed_sequencer PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_distributed_store distributed/store/Main.cpp)
+target_include_directories(iex_distributed_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_distributed_store PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(iex_distributed_tops distributed/tops/Main.cpp)
 target_include_directories(iex_distributed_tops PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})

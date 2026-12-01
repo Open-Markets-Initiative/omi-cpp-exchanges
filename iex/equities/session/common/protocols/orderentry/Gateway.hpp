@@ -1416,6 +1416,7 @@ public:
     // no session: that message names the comp id it is from, whose session it takes up - kept from
     // its last connection, or new. A comp id already carried on another connection is not taken up twice.
     void on_bytes(std::size_t connection, const char* data, std::size_t length) {
+        if (listing_ == 0 || listed_.size() < listing_) { early_.emplace_back(connection, std::string(data, length)); return; }   // nothing is taken of a client before every instrument is heard
         const auto found = connections_.find(connection);
         if (found == connections_.end()) return;
         auto& held = found->second;
@@ -1588,6 +1589,17 @@ public:
         close(m.order_id.get().value(), '8');   // refused: it never stood in the book
     }
 
+    // An instrument the venue's store said, as the engine said it on: kept, with each fact the risk controls read of
+    // its listing. Once every instrument the venue lists is heard, what its clients sent meanwhile is taken, in order.
+    void on_event(const ipc_ns::instrument_message& m) {
+        listing_ = static_cast<std::size_t>(m.listed.get().value());   // how many the store lists
+        listed_[std::string(m.symbol.get_trimmed().value())];
+        if (listing_ == 0 || listed_.size() < listing_ || early_.empty()) return;
+        auto early = std::move(early_);
+        early_.clear();
+        for (const auto& [client, bytes] : early) on_bytes(client, bytes.data(), bytes.size());
+    }
+
 private:
     static constexpr std::size_t npos = static_cast<std::size_t>(-1);
 
@@ -1691,7 +1703,7 @@ private:
             if (protocol::field(m, Tag::TimeInForce) == "2" && !([](std::string_view text) { double value = 0; const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value); return text.empty() || (error == std::errc{} && end == text.data() + text.size() && value >= 0 && value <= 0); }(protocol::field(m, Tag::MinQty)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_min_qty_on_open(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::TimeInForce) == "7" && !([](std::string_view text) { double value = 0; const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value); return text.empty() || (error == std::errc{} && end == text.data() + text.size() && value >= 0 && value <= 0); }(protocol::field(m, Tag::MinQty)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_min_qty_on_close(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::OrdType) == "2" && protocol::field(m, Tag::MaxFloor) != "0" && !([](std::string_view text) { double value = 0; const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value); return text.empty() || (error == std::errc{} && end == text.data() + text.size() && value >= 0 && value <= 0); }(protocol::field(m, Tag::MinQty)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_min_qty_limit(out, m, order, now, reported()); }, "8"); return; }
-            if (!(protocol::field(m, Tag::Symbol) == "ZIEXT")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_symbol(out, m, order, now, reported()); }, "8"); return; }
+            if (!(listed_.contains(protocol::field(m, Tag::Symbol)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_symbol(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::OrdType) == "2" && !(!protocol::field(m, Tag::Price).empty())) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_price(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::Side) == "5" && !(protocol::field(m, Tag::LocateReqd) == "N")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_locate_short(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::Side) == "6" && !(protocol::field(m, Tag::LocateReqd) == "N")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_locate_exempt(out, m, order, now, reported()); }, "8"); return; }
@@ -1865,6 +1877,12 @@ private:
     }
 
     Emit emit_;
+    // Each fact of an instrument's listing the risk controls read, as the store said it.
+    struct Known {
+    };
+    std::size_t listing_ = 0;   // how many instruments the venue's store lists, as each it says tells: none known before the first
+    std::map<std::string, Known, std::less<>> listed_;   // every instrument heard, by what a request names it by
+    std::vector<std::pair<std::size_t, std::string>> early_;   // what clients sent before every instrument was heard, in order
     Clock clock_;
     protocol::AcceptorConfig config_{};
     std::map<std::size_t, std::unique_ptr<Client>> clients_;

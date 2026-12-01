@@ -1,6 +1,7 @@
 #pragma once
 
 #include <boost/program_options.hpp>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -28,6 +29,7 @@ struct RuntimeConfig {
     // One endpoint per link: the reader listens there and the writer dials it.
     Endpoint to_sequencer_gatewaymakerbasic_link;
     Endpoint to_sequencer_gatewaytakerbasic_link;
+    Endpoint from_store_link;
     Endpoint sequenced_link;
     Endpoint to_clients_gatewaymakerbasic_link;
     Endpoint to_clients_gatewaytakerbasic_link;
@@ -38,6 +40,9 @@ struct RuntimeConfig {
     Endpoint from_makerbasic_link;
     Endpoint to_takerbasic_link;
     Endpoint from_takerbasic_link;
+    // The instruments the venue's store lists: the file it loads, and on each board the symbols it selects, in order.
+    std::string instruments_file;
+    std::array<std::string, 1> instruments_select;
     std::string recording_directory;
     // The engine's own book: the file it is also written to, none where empty, and when the day asks for it.
     std::string book_dump;
@@ -72,26 +77,30 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("link-to_sequencer_gatewaymakerbasic.port", po::value<unsigned short>(&c.to_sequencer_gatewaymakerbasic_link.port)->default_value(19000))
         ("link-to_sequencer_gatewaytakerbasic.host", po::value<std::string>(&c.to_sequencer_gatewaytakerbasic_link.host)->default_value("sequencer"))
         ("link-to_sequencer_gatewaytakerbasic.port", po::value<unsigned short>(&c.to_sequencer_gatewaytakerbasic_link.port)->default_value(19001))
+        ("link-from_store.host", po::value<std::string>(&c.from_store_link.host)->default_value("sequencer"))
+        ("link-from_store.port", po::value<unsigned short>(&c.from_store_link.port)->default_value(19002))
         ("link-sequenced.host", po::value<std::string>(&c.sequenced_link.host)->default_value("engine"))
-        ("link-sequenced.port", po::value<unsigned short>(&c.sequenced_link.port)->default_value(19002))
+        ("link-sequenced.port", po::value<unsigned short>(&c.sequenced_link.port)->default_value(19003))
         ("link-to_clients_gatewaymakerbasic.host", po::value<std::string>(&c.to_clients_gatewaymakerbasic_link.host)->default_value("gatewaymakerbasic"))
-        ("link-to_clients_gatewaymakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaymakerbasic_link.port)->default_value(19003))
+        ("link-to_clients_gatewaymakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaymakerbasic_link.port)->default_value(19004))
         ("link-to_clients_gatewaytakerbasic.host", po::value<std::string>(&c.to_clients_gatewaytakerbasic_link.host)->default_value("gatewaytakerbasic"))
-        ("link-to_clients_gatewaytakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaytakerbasic_link.port)->default_value(19004))
+        ("link-to_clients_gatewaytakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaytakerbasic_link.port)->default_value(19005))
         ("link-to_deep.host", po::value<std::string>(&c.to_deep_link.host)->default_value("deep"))
-        ("link-to_deep.port", po::value<unsigned short>(&c.to_deep_link.port)->default_value(19005))
+        ("link-to_deep.port", po::value<unsigned short>(&c.to_deep_link.port)->default_value(19006))
         ("link-to_tops.host", po::value<std::string>(&c.to_tops_link.host)->default_value("tops"))
-        ("link-to_tops.port", po::value<unsigned short>(&c.to_tops_link.port)->default_value(19006))
+        ("link-to_tops.port", po::value<unsigned short>(&c.to_tops_link.port)->default_value(19007))
         ("link-to_deepplus.host", po::value<std::string>(&c.to_deepplus_link.host)->default_value("deepplus"))
-        ("link-to_deepplus.port", po::value<unsigned short>(&c.to_deepplus_link.port)->default_value(19007))
+        ("link-to_deepplus.port", po::value<unsigned short>(&c.to_deepplus_link.port)->default_value(19008))
         ("link-to_makerbasic.host", po::value<std::string>(&c.to_makerbasic_link.host)->default_value("makerbasic"))
-        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19008))
+        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19009))
         ("link-from_makerbasic.host", po::value<std::string>(&c.from_makerbasic_link.host)->default_value("gatewaymakerbasic"))
-        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19009))
+        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19010))
         ("link-to_takerbasic.host", po::value<std::string>(&c.to_takerbasic_link.host)->default_value("takerbasic"))
-        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19010))
+        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19011))
         ("link-from_takerbasic.host", po::value<std::string>(&c.from_takerbasic_link.host)->default_value("gatewaytakerbasic"))
-        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19011))
+        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19012))
+        ("instruments.file", po::value<std::string>(&c.instruments_file)->default_value("../../instruments/Iex.IexEquities.ini"))
+        ("instruments.symbols", po::value<std::string>(&c.instruments_select[0])->default_value("ZIEXT"))
         ("recording.directory", po::value<std::string>(&c.recording_directory)->default_value("recordings"))
         ("book.dump", po::value<std::string>(&c.book_dump)->default_value(""))
         ("book.every", po::value<std::string>(&c.book_every)->default_value("none"))

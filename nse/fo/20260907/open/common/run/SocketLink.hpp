@@ -125,6 +125,19 @@ public:
     // adapters worth knowing rather than hiding.
     bool drained() const override { return pending_.empty(); }
 
+    // Reader side, for a component asked to stop (Stopping): is there nothing more to read? With
+    // `hung_up`, only once the writer has also hung up, which it does as it exits, after its last
+    // write. Without, nothing whole is waiting just then.
+    bool finished(bool hung_up) {
+        accept();
+        receive();
+        return (!hung_up || (hung_up_ && peer_ < 0)) && !holds_message();
+    }
+
+    // Writer side, for a component asked to stop: everything written is with the kernel, or there is
+    // no reader left to give it to - one already stopped is not coming back for it.
+    bool flushed() const { return pending_.empty() || peer_ < 0; }
+
     std::uint64_t written() const { return written_; }
     std::uint64_t read()    const { return read_; }
 
@@ -172,6 +185,7 @@ private:
         if (joined < 0) { return; }
 
         peer_ = joined;
+        hung_up_ = false;
         ::fcntl(peer_, F_SETFL, ::fcntl(peer_, F_GETFL, 0) | O_NONBLOCK);
         int yes = 1;
         ::setsockopt(peer_, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof yes);
@@ -253,15 +267,43 @@ private:
             const auto got = ::recv(peer_, bytes, sizeof bytes, 0);
 
             if (got > 0) { buffer_.append(bytes, static_cast<std::size_t>(got)); continue; }
-            if (got == 0) { reset("the peer closed the connection"); return; }
+            if (got == 0) { hang_up(); return; }
             if (errno == EAGAIN || errno == EWOULDBLOCK) { return; }
 
-            reset("the connection failed");
+            hang_up();
             return;
         }
     }
 
-    // The peer is gone. The socket goes and what was half-read goes with it.
+    // The peer is gone: it hung up, or the connection failed. What it sent before it went is still
+    // read - Tcp delivers a stream whole up to where it ends, and the last frames a writer sends as
+    // it exits arrive with its hang-up, in the same receive. Only a frame cut off at the end goes,
+    // so whatever arrives from a peer that joins later starts on a frame.
+    void hang_up() {
+        if (peer_ >= 0) { ::close(peer_); peer_ = -1; }
+        hung_up_ = true;
+
+        std::size_t whole = 0;
+        while (buffer_.size() - whole >= 4) {
+            std::uint32_t size = 0;
+            std::memcpy(&size, buffer_.data() + whole, 4);
+            if (buffer_.size() - whole - 4 < size) { break; }
+            whole += 4 + size;
+        }
+        buffer_.resize(whole);
+    }
+
+    // Is a whole message waiting to be read?
+    bool holds_message() const {
+        if (buffer_.size() < 4) { return false; }
+
+        std::uint32_t size = 0;
+        std::memcpy(&size, buffer_.data(), 4);
+        return buffer_.size() >= 4 + size;
+    }
+
+    // The stream cannot be trusted - a frame stated an impossible length. The socket goes and
+    // everything read from it with it.
     //
     // What is deliberately kept is the sequence expected next. A reader that forgot it would
     // accept whatever arrived after a reconnection as though the stream had been whole - and since
@@ -281,6 +323,7 @@ private:
     std::uint16_t            port_;
     int                      listener_ = -1;
     int                      peer_     = -1;
+    bool                     hung_up_  = false;   // the last peer hung up, or its connection failed
     std::string              buffer_;
     std::deque<std::string>  pending_;
     std::size_t              pending_bytes_ = 0;

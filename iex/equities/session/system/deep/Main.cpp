@@ -105,14 +105,19 @@ int main(int argc, char** argv) {
                 deep.flush();
             },
             [](const sim::ipc_ns::order_replaced_message&) {},
-            [](const sim::ipc_ns::cancel_refused_message&) {});
+            [](const sim::ipc_ns::cancel_refused_message&) {},
+            [](const sim::ipc_ns::instrument_message&) {});
 
         std::printf("iex-deep: publishing to %s:%u\n", cfg.deep_feed.host.c_str(), (unsigned)cfg.deep_feed.port);
 
         std::uint64_t handled = 0;
         // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("iex-deep");
+        auto finished = [&] {
+            return to_deep.finished(true);
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_deep.read([&](std::string_view message) { if (const auto asked = sim::book_end_of(message)) deep_rec.mark(*asked); deep_events.on_message(message); ++handled; }) || worked;
             deep.idle();

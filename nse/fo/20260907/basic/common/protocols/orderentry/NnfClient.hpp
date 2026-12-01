@@ -104,7 +104,7 @@ private:
                 break;   // nothing the chart answers here
             case ClientState::LoggingIn:
                 switch (value) {
-                    case static_cast<code>(5585): {
+                    case static_cast<code>(2301): {
                         if (length < sizeof(protocol::sign_on_request_out_message)) break;
                         const auto& reply = *protocol::sign_on_request_out_message::parse(reinterpret_cast<const std::byte*>(packet));
                         if (reply.header.error_code.get().value_or(decltype(reply.header.error_code)::null_value) != static_cast<std::remove_cvref_t<decltype(reply.header.error_code.get().value_or(decltype(reply.header.error_code)::null_value))>>(0)) {

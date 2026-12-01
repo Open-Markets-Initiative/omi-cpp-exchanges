@@ -20,6 +20,7 @@
 #include "run/Components.hpp"
 #include "engine/Engine.hpp"
 #include "sequencer/Sequencer.hpp"
+#include "store/Store.hpp"
 #include "day/Day.hpp"
 #include "MarketDataLog.hpp"
 #include "SimulatorConfiguration.hpp"
@@ -80,6 +81,7 @@ int main(int argc, char** argv) {
     sim::IpcQueue to_sequencer_gatewaymakerbasic("gatewaymakerbasic -> sequencer");
     sim::IpcQueue to_sequencer_gatewaytakerbasic("gatewaytakerbasic -> sequencer");
     sim::IpcQueue from_day("day -> sequencer");
+    sim::IpcQueue from_store("store -> sequencer");
     sim::IpcQueue sequenced("sequencer -> engine");
     sim::IpcQueue to_clients_gatewaymakerbasic("engine -> gatewaymakerbasic");
     sim::IpcQueue to_clients_gatewaytakerbasic("engine -> gatewaytakerbasic");
@@ -153,7 +155,8 @@ int main(int argc, char** argv) {
             deep.flush();
         },
         [](const sim::ipc_ns::order_replaced_message&) {},
-        [](const sim::ipc_ns::cancel_refused_message&) {});
+        [](const sim::ipc_ns::cancel_refused_message&) {},
+        [](const sim::ipc_ns::instrument_message&) {});
     sim::IpcEventServer tops_events(
         [](const sim::ipc_ns::trade_message&) {},
         [&](const sim::ipc_ns::order_rested_message& o) {
@@ -203,7 +206,8 @@ int main(int argc, char** argv) {
             tops.flush();
         },
         [](const sim::ipc_ns::order_replaced_message&) {},
-        [](const sim::ipc_ns::cancel_refused_message&) {});
+        [](const sim::ipc_ns::cancel_refused_message&) {},
+        [](const sim::ipc_ns::instrument_message&) {});
     sim::IpcEventServer deepplus_events(
         [&](const sim::ipc_ns::trade_message& t) {
             // trade_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
@@ -247,7 +251,8 @@ int main(int argc, char** argv) {
         },
         [](const sim::ipc_ns::imbalance_indicated_message&) {},
         [](const sim::ipc_ns::order_replaced_message&) {},
-        [](const sim::ipc_ns::cancel_refused_message&) {});
+        [](const sim::ipc_ns::cancel_refused_message&) {},
+        [](const sim::ipc_ns::instrument_message&) {});
 
     // MakerBasic's gateway: each client's session reaches the engine as framed Ipc messages.
     auto gatewaymakerbasic_emit = [&](const char* b, std::size_t n) {
@@ -268,7 +273,8 @@ int main(int argc, char** argv) {
         [](const sim::ipc_ns::cross_completed_message&) {},
         [](const sim::ipc_ns::imbalance_indicated_message&) {},
         [&](const sim::ipc_ns::order_replaced_message& w) { gatewaymakerbasic.on_event(w); },
-        [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaymakerbasic.on_event(k); });
+        [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaymakerbasic.on_event(k); },
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
 
     // TakerBasic's gateway: each client's session reaches the engine as framed Ipc messages.
     auto gatewaytakerbasic_emit = [&](const char* b, std::size_t n) {
@@ -289,7 +295,8 @@ int main(int argc, char** argv) {
         [](const sim::ipc_ns::cross_completed_message&) {},
         [](const sim::ipc_ns::imbalance_indicated_message&) {},
         [&](const sim::ipc_ns::order_replaced_message& w) { gatewaytakerbasic.on_event(w); },
-        [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaytakerbasic.on_event(k); });
+        [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaytakerbasic.on_event(k); },
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); });
 
     // The engine's events, framed onto every consumer's queue.
     auto event_emit = [&](const char* b, std::size_t n) {
@@ -318,6 +325,11 @@ int main(int argc, char** argv) {
     // order, each message stamped with its place in it and the time, and handed to the engine.
     auto sequencer_emit = [&](const char* b, std::size_t n) { sim::write_blocking(sequenced, b, n); };
     sim::components::Sequencer<decltype(sequencer_emit)> sequencer_component(sequencer_emit);
+    // The instrument store: each instrument the settings select of the venue's instruments file, said once as
+    // it starts, in the order selected, to the sequencer of the engine that trades it, which puts every one in its
+    // engine's order before anything else. A file not there, or a symbol it does not list, stops the venue here.
+    auto store_emit = [&](std::size_t, const char* b, std::size_t n) { sim::write_blocking(from_store, b, n); };
+    sim::components::Store<decltype(store_emit)> store_component(store_emit, sim::components::listed_or_stop(cfg.instruments_file, cfg.instruments_select));
 
     // Traders: each trades through the venue's own order entry, as a client session like any
     // other — its bytes reach the gateway over a queue instead of a socket.
@@ -365,7 +377,8 @@ int main(int argc, char** argv) {
     // One thread per component. Each owns its own state: the gateway its client sockets,
     // the engine its book, each feed its publisher — nothing is shared but the queues.
     sim::Component engine_thread("engine", [&] { return engine_component.step(sequenced); });
-    sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, from_day); });
+    sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, from_day); });
+    sim::Component store_thread("store", [&] { return store_component.step(); });
     sim::Component day_thread("day", [&] { return day_component.step(); });
     sim::Component deep_thread("deep", [&] {
         bool worked = to_deep.read([&](std::string_view message) { if (const auto asked = sim::book_end_of(message)) deep_rec.mark(*asked); deep_events.on_message(message); });
@@ -486,6 +499,7 @@ int main(int argc, char** argv) {
 
     engine_thread.start();
     sequencer_thread.start();
+    store_thread.start();   // before the day and the gateways, though its sequencer puts every instrument first whatever starts first
     day_thread.start();
     deep_thread.start();
     tops_thread.start();
@@ -499,26 +513,26 @@ int main(int argc, char** argv) {
     // same orders meet in the same order every time, whatever the threads' timing.
     if (!serve) {
         // Everyone is logged in before the first turn.
-        bool settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000));
+        bool settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000));
         for (int tick = 0; tick < 20; ++tick) {
             for (const auto& scheduled : decltype(day_component)::schedule) {
                 if (!(tick == scheduled.tick)) continue;
                 day_component.request(scheduled);
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
             }
             day_component.indicate();
-            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
             makerbasic_turn.ask();
             settled = makerbasic_turn.wait() && settled;
-            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
             takerbasic_turn.ask();
             settled = takerbasic_turn.wait() && settled;
-            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
         }
         for (const auto& scheduled : decltype(day_component)::schedule) {
             if (!(scheduled.tick >= 20)) continue;
             day_component.request(scheduled);
-            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_day, &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &day_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread }, std::chrono::milliseconds(5000)) && settled;
         }
         if (!settled)
             std::puts("iex-simulator: the run did not settle between turns — see the counts below");
@@ -546,7 +560,9 @@ int main(int argc, char** argv) {
     to_clients_gatewaytakerbasic.close();
     from_takerbasic.close();
     day_thread.stop();
+    store_thread.stop();
     sequencer_thread.stop();
+    from_store.close();
     to_sequencer_gatewaymakerbasic.close();
     to_sequencer_gatewaytakerbasic.close();
     from_day.close();

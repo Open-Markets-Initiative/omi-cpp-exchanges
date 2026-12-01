@@ -71,8 +71,12 @@ int main(int argc, char** argv) {
         std::printf("nasdaq-glimpse: serving snapshot of TotalView on port %u\n", (unsigned)cfg.glimpse_replay_port);
 
         // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("nasdaq-glimpse");
+        auto finished = [&] {
+            return to_glimpse.finished(true);
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_glimpse.read([&](std::string_view message) { glimpse.on_message(message.data(), message.size()); }) || worked;
             worked = glimpse_server.poll([&](int fd, std::string_view bytes) {

@@ -32,6 +32,7 @@ struct RuntimeConfig {
     Endpoint to_sequencer_gatewaymakerbasic_link;
     Endpoint to_sequencer_gatewaytakerbasic_link;
     Endpoint from_day_link;
+    Endpoint from_store_link;
     Endpoint sequenced_link;
     Endpoint to_clients_gatewaymakerbasic_link;
     Endpoint to_clients_gatewaytakerbasic_link;
@@ -48,6 +49,9 @@ struct RuntimeConfig {
     // Those resolved, once, as the venue starts: the seconds each change is asked for, and whether it is off.
     std::array<int, 10> day_at{};
     std::array<bool, 10> day_off{};
+    // The instruments the venue's store lists: the file it loads, and on each board the symbols it selects, in order.
+    std::string instruments_file;
+    std::array<std::string, 1> instruments_select;
     std::string recording_directory;
     // The engine's own book: the file it is also written to, none where empty, and when the day asks for it.
     std::string book_dump;
@@ -179,26 +183,28 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("link-to_sequencer_gatewaytakerbasic.port", po::value<unsigned short>(&c.to_sequencer_gatewaytakerbasic_link.port)->default_value(19001))
         ("link-from_day.host", po::value<std::string>(&c.from_day_link.host)->default_value("sequencer"))
         ("link-from_day.port", po::value<unsigned short>(&c.from_day_link.port)->default_value(19002))
+        ("link-from_store.host", po::value<std::string>(&c.from_store_link.host)->default_value("sequencer"))
+        ("link-from_store.port", po::value<unsigned short>(&c.from_store_link.port)->default_value(19003))
         ("link-sequenced.host", po::value<std::string>(&c.sequenced_link.host)->default_value("engine"))
-        ("link-sequenced.port", po::value<unsigned short>(&c.sequenced_link.port)->default_value(19003))
+        ("link-sequenced.port", po::value<unsigned short>(&c.sequenced_link.port)->default_value(19004))
         ("link-to_clients_gatewaymakerbasic.host", po::value<std::string>(&c.to_clients_gatewaymakerbasic_link.host)->default_value("gatewaymakerbasic"))
-        ("link-to_clients_gatewaymakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaymakerbasic_link.port)->default_value(19004))
+        ("link-to_clients_gatewaymakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaymakerbasic_link.port)->default_value(19005))
         ("link-to_clients_gatewaytakerbasic.host", po::value<std::string>(&c.to_clients_gatewaytakerbasic_link.host)->default_value("gatewaytakerbasic"))
-        ("link-to_clients_gatewaytakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaytakerbasic_link.port)->default_value(19005))
+        ("link-to_clients_gatewaytakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaytakerbasic_link.port)->default_value(19006))
         ("link-to_deep.host", po::value<std::string>(&c.to_deep_link.host)->default_value("deep"))
-        ("link-to_deep.port", po::value<unsigned short>(&c.to_deep_link.port)->default_value(19006))
+        ("link-to_deep.port", po::value<unsigned short>(&c.to_deep_link.port)->default_value(19007))
         ("link-to_tops.host", po::value<std::string>(&c.to_tops_link.host)->default_value("tops"))
-        ("link-to_tops.port", po::value<unsigned short>(&c.to_tops_link.port)->default_value(19007))
+        ("link-to_tops.port", po::value<unsigned short>(&c.to_tops_link.port)->default_value(19008))
         ("link-to_deepplus.host", po::value<std::string>(&c.to_deepplus_link.host)->default_value("deepplus"))
-        ("link-to_deepplus.port", po::value<unsigned short>(&c.to_deepplus_link.port)->default_value(19008))
+        ("link-to_deepplus.port", po::value<unsigned short>(&c.to_deepplus_link.port)->default_value(19009))
         ("link-to_makerbasic.host", po::value<std::string>(&c.to_makerbasic_link.host)->default_value("makerbasic"))
-        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19009))
+        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19010))
         ("link-from_makerbasic.host", po::value<std::string>(&c.from_makerbasic_link.host)->default_value("gatewaymakerbasic"))
-        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19010))
+        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19011))
         ("link-to_takerbasic.host", po::value<std::string>(&c.to_takerbasic_link.host)->default_value("takerbasic"))
-        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19011))
+        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19012))
         ("link-from_takerbasic.host", po::value<std::string>(&c.from_takerbasic_link.host)->default_value("gatewaytakerbasic"))
-        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19012))
+        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19013))
         ("day.preopen", po::value<std::string>(&c.day_given[0])->default_value("0"))
         ("day.openinglockin", po::value<std::string>(&c.day_given[1])->default_value("27"))
         ("day.openinglockout", po::value<std::string>(&c.day_given[2])->default_value("29"))
@@ -210,6 +216,8 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("day.close", po::value<std::string>(&c.day_given[8])->default_value("270"))
         ("day.end", po::value<std::string>(&c.day_given[9])->default_value("300"))
         ("clock.tick-milliseconds", po::value<int>(&c.clock_tick_milliseconds)->default_value(1000))
+        ("instruments.file", po::value<std::string>(&c.instruments_file)->default_value("../../instruments/Iex.IexEquities.ini"))
+        ("instruments.symbols", po::value<std::string>(&c.instruments_select[0])->default_value("ZIEXT"))
         ("recording.directory", po::value<std::string>(&c.recording_directory)->default_value("recordings"))
         ("book.dump", po::value<std::string>(&c.book_dump)->default_value(""))
         ("book.every", po::value<std::string>(&c.book_every)->default_value("none"))

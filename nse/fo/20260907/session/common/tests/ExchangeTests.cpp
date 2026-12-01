@@ -18,9 +18,9 @@
 namespace entry = ::nse::nsefo::orderentry::nnf::v9_50;
 namespace mtbt_ns = ::nse::nsefo::mtbt::tbt::v7_1;
 
-// The exchange tests of Nse.NseFo.FuturesAndOptions.MatchingEngine, as Nse.NseFo.FuturesAndOptions.MatchingEngine.Tests publishes them, run on Nse.NseFo.FuturesAndOptions.Session.Exchange: each
+// The exchange tests of Nse.NseFo.FuturesAndOptions.MatchingEngine, as Nse.NseFo.FuturesAndOptions.MatchingEngine.Exchange.Verification publishes them, run on Nse.NseFo.FuturesAndOptions.Session.Exchange: each
 // a series of messages that set the venue's state and check what it says, written from the evidence it quotes.
-// Compiled against Nse.NseFo.FuturesAndOptions.MatchingEngine (sha256:831a68af), Nse.NseFo.MatchingEngine.Ipc.v2026.Session (sha256:895fb8ac), Nse.NseFo.FuturesAndOptions.Session.Exchange (sha256:dad2ac3b).
+// Compiled against Nse.NseFo.FuturesAndOptions.MatchingEngine (sha256:667f4176), Nse.NseFo.MatchingEngine.Ipc.v2026.Session (sha256:895fb8ac), Nse.NseFo.FuturesAndOptions.Session.Exchange (sha256:51b12dfc).
 
 namespace {
 
@@ -257,6 +257,7 @@ BOOST_AUTO_TEST_CASE(VerifyPriceTimeTheEarlierOrderAtAPriceTradesFirst) {
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(3LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -264,6 +265,7 @@ BOOST_AUTO_TEST_CASE(VerifyPriceTimeTheEarlierOrderAtAPriceTradesFirst) {
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[1].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(4LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -345,6 +347,7 @@ BOOST_AUTO_TEST_CASE(VerifyPriceTimeTheBetterPriceTradesBeforeTheEarlierOrder) {
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(3LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -438,6 +441,7 @@ BOOST_AUTO_TEST_CASE(VerifyAmendPriorityChangingThePriceLosesTheOrdersPlace) {
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(3LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -531,6 +535,7 @@ BOOST_AUTO_TEST_CASE(VerifyAmendPriorityReducingTheQuantityKeepsTheOrdersPlace) 
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(3LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(60LL));
         }
@@ -579,13 +584,14 @@ BOOST_AUTO_TEST_CASE(VerifyCallAuctionOrdersAreCollectedAndNothingTradesWhileOrd
             const auto* m = sim::ipc_ns::order_rested_message::parse(reinterpret_cast<std::byte*>(ipc_order_rested_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'B');
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(0LL));
+            BOOST_CHECK(!m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
         {
             const auto* m = sim::ipc_ns::order_rested_message::parse(reinterpret_cast<std::byte*>(ipc_order_rested_message[1].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(2LL));
             BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'S');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -674,6 +680,7 @@ BOOST_AUTO_TEST_CASE(VerifyEquilibriumPriceTheAuctionCrossesWhereTheMostVolumeIs
         {
             const auto* m = sim::ipc_ns::cross_completed_message::parse(reinterpret_cast<std::byte*>(ipc_cross_completed_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<char>(m->cross.get().value()), 'O');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10050LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(200LL));
         }
@@ -684,6 +691,7 @@ BOOST_AUTO_TEST_CASE(VerifyEquilibriumPriceTheAuctionCrossesWhereTheMostVolumeIs
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(3LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10050LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -691,6 +699,7 @@ BOOST_AUTO_TEST_CASE(VerifyEquilibriumPriceTheAuctionCrossesWhereTheMostVolumeIs
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[1].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(2LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(4LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10050LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -777,6 +786,7 @@ BOOST_AUTO_TEST_CASE(VerifyEquilibriumPriceOfTheMostVolumeTheLeastImbalanceIsTak
         {
             const auto* m = sim::ipc_ns::cross_completed_message::parse(reinterpret_cast<std::byte*>(ipc_cross_completed_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<char>(m->cross.get().value()), 'O');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10100LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -787,6 +797,7 @@ BOOST_AUTO_TEST_CASE(VerifyEquilibriumPriceOfTheMostVolumeTheLeastImbalanceIsTak
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(3LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10100LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -851,6 +862,7 @@ BOOST_AUTO_TEST_CASE(VerifyEquilibriumPriceOfTheLeastImbalanceTheNearestThePrevi
         {
             const auto* m = sim::ipc_ns::cross_completed_message::parse(reinterpret_cast<std::byte*>(ipc_cross_completed_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<char>(m->cross.get().value()), 'O');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(9900LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -861,6 +873,7 @@ BOOST_AUTO_TEST_CASE(VerifyEquilibriumPriceOfTheLeastImbalanceTheNearestThePrevi
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(9900LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -925,6 +938,7 @@ BOOST_AUTO_TEST_CASE(VerifyEquilibriumPriceOnlyMarketOrdersMatchAtTheBasePrice) 
         {
             const auto* m = sim::ipc_ns::cross_completed_message::parse(reinterpret_cast<std::byte*>(ipc_cross_completed_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<char>(m->cross.get().value()), 'O');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -935,6 +949,7 @@ BOOST_AUTO_TEST_CASE(VerifyEquilibriumPriceOnlyMarketOrdersMatchAtTheBasePrice) 
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1022,6 +1037,7 @@ BOOST_AUTO_TEST_CASE(VerifyAuctionPriorityMarketOrdersMatchEachOtherBeforeLimitO
         {
             const auto* m = sim::ipc_ns::cross_completed_message::parse(reinterpret_cast<std::byte*>(ipc_cross_completed_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<char>(m->cross.get().value()), 'O');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10050LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(200LL));
         }
@@ -1032,6 +1048,7 @@ BOOST_AUTO_TEST_CASE(VerifyAuctionPriorityMarketOrdersMatchEachOtherBeforeLimitO
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(3LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(4LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10050LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1039,6 +1056,7 @@ BOOST_AUTO_TEST_CASE(VerifyAuctionPriorityMarketOrdersMatchEachOtherBeforeLimitO
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[1].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10050LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1114,6 +1132,7 @@ BOOST_AUTO_TEST_CASE(VerifyAuctionPriorityAMarketOrderTradesBeforeAnEarlierLimit
         {
             const auto* m = sim::ipc_ns::cross_completed_message::parse(reinterpret_cast<std::byte*>(ipc_cross_completed_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<char>(m->cross.get().value()), 'O');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1124,6 +1143,7 @@ BOOST_AUTO_TEST_CASE(VerifyAuctionPriorityAMarketOrderTradesBeforeAnEarlierLimit
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(2LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(3LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1227,6 +1247,7 @@ BOOST_AUTO_TEST_CASE(VerifyMarketOrderCarryWhatIsLeftOfAMarketOrderRestsAtTheEqu
         {
             const auto* m = sim::ipc_ns::cross_completed_message::parse(reinterpret_cast<std::byte*>(ipc_cross_completed_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<char>(m->cross.get().value()), 'O');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1238,6 +1259,7 @@ BOOST_AUTO_TEST_CASE(VerifyMarketOrderCarryWhatIsLeftOfAMarketOrderRestsAtTheEqu
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->replacement_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'B');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1248,6 +1270,7 @@ BOOST_AUTO_TEST_CASE(VerifyMarketOrderCarryWhatIsLeftOfAMarketOrderRestsAtTheEqu
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(3LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1255,6 +1278,7 @@ BOOST_AUTO_TEST_CASE(VerifyMarketOrderCarryWhatIsLeftOfAMarketOrderRestsAtTheEqu
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[1].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(4LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1262,6 +1286,7 @@ BOOST_AUTO_TEST_CASE(VerifyMarketOrderCarryWhatIsLeftOfAMarketOrderRestsAtTheEqu
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[2].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(5LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1354,6 +1379,7 @@ BOOST_AUTO_TEST_CASE(VerifyMarketOrderCarryWithNoEquilibriumPriceAMarketOrderIsC
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->replacement_id.get().value()), static_cast<std::int64_t>(1LL));
             BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'B');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1364,6 +1390,7 @@ BOOST_AUTO_TEST_CASE(VerifyMarketOrderCarryWithNoEquilibriumPriceAMarketOrderIsC
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(3LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }
@@ -1371,6 +1398,7 @@ BOOST_AUTO_TEST_CASE(VerifyMarketOrderCarryWithNoEquilibriumPriceAMarketOrderIsC
             const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[1].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(3LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(9900LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(50LL));
         }
@@ -1492,6 +1520,7 @@ BOOST_AUTO_TEST_CASE(VerifyLimitOnlyAMarketOrderIsRefusedAndALimitOrderTaken) {
             const auto* m = sim::ipc_ns::order_rested_message::parse(reinterpret_cast<std::byte*>(ipc_order_rested_message[0].data()) + 3);
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(2LL));
             BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'B');
+            BOOST_REQUIRE(m->price.get().has_value());
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
             BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
         }

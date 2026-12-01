@@ -71,8 +71,12 @@ int main(int argc, char** argv) {
 
         std::uint64_t handled = 0;
         // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("nse-mtbt");
+        auto finished = [&] {
+            return to_mtbt.finished(true);
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_mtbt.read([&](std::string_view message) { mtbt_events.on_message(message); ++handled; }) || worked;
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));

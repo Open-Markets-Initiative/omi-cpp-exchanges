@@ -22,6 +22,7 @@ would be the wrong place for it.
 | `iex_distributed_engine` | `engine/` | `matching` | the book: it matches what it is sent and emits what happened |
 | `iex_distributed_sequencer` | `sequencer/` | `matching` | its engine's sequencer: everything bound for the engine, from every gateway and the day, put in one order and stamped with its place and time |
 | `iex_distributed_day` | `day/` | `day` | the trading day: each change of phase asked of the engine on the clock, and the auction collecting asked what it would cross at |
+| `iex_distributed_store` | `store/` | `matching` | the instrument store: each instrument the venue lists said once as it starts, to the sequencer of the engine that trades it, which puts every one first; the engine says each on to the gateways and the feeds |
 | `iex_distributed_deep` | `deep/` | `data` | the deep feed: engine events through its transforms, out as multicast and into the recording |
 | `iex_distributed_tops` | `tops/` | `data` | the tops feed: engine events through its transforms, out as multicast and into the recording |
 | `iex_distributed_deepplus` | `deepplus/` | `data` | the deepplus feed: engine events through its transforms, out as multicast and into the recording |
@@ -40,6 +41,7 @@ flowchart LR
     subgraph tier_matching[matching]
     engine["engine<br/><small>matching</small>"]
     sequencer["sequencer<br/><small>sequencer</small>"]
+    store["store<br/><small>instrument store</small>"]
     end
     subgraph tier_day[day]
     day["day<br/><small>trading day</small>"]
@@ -61,6 +63,7 @@ flowchart LR
     gatewaymakerbasic -->|ipc Tcp| sequencer
     gatewaytakerbasic -->|ipc Tcp| sequencer
     day -->|ipc Tcp| sequencer
+    store -->|ipc Tcp| sequencer
     sequencer -->|ipc Tcp| engine
     engine -->|ipc Tcp| gatewaymakerbasic
     engine -->|ipc Tcp| gatewaytakerbasic

@@ -51,7 +51,22 @@ int main(int argc, char** argv) {
         std::printf("nasdaq-sequencer: sequencing, 10 in, 1 out\n");
 
         // A message off each producer in turn; nothing to do means back off rather than spin a core.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("nasdaq-sequencer");
+        auto finished = [&] {
+            return from_store.finished(true)
+                && to_sequencer_gatewaymakerbasic.finished(false)
+                && to_sequencer_gatewaytakerbasic.finished(false)
+                && to_sequencer_gatewayreplay.finished(false)
+                && to_sequencer_gatewayrequests.finished(false)
+                && to_sequencer_gatewaymakersecond.finished(false)
+                && to_sequencer_gatewaytakersecond.finished(false)
+                && to_sequencer_gatewayfixmaker.finished(false)
+                && to_sequencer_gatewayfixtaker.finished(false)
+                && from_day.finished(true)
+                && sequenced.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             const bool worked = sequencer.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, to_sequencer_gatewayreplay, to_sequencer_gatewayrequests, to_sequencer_gatewaymakersecond, to_sequencer_gatewaytakersecond, to_sequencer_gatewayfixmaker, to_sequencer_gatewayfixtaker, from_day);
             sequenced.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));

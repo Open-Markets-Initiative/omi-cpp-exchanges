@@ -89,7 +89,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::add_order_message to_deepplus_a
     iex::iexequities::deepplus::iextp::v1_05::add_order_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
-    out.fields.order_id.set(m.order_id.get().value());
+    out.fields.order_id.set(static_cast<value_of<decltype(out.fields.order_id)>>(m.order_id.get().value()));
     out.fields.price.set(m.price.get().value());
     out.fields.size.set(m.quantity.get().value());
     return out;

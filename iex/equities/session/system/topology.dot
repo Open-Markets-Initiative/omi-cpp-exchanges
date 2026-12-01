@@ -20,6 +20,7 @@ digraph iex {
     gatewaytakerbasic [label = "gatewaytakerbasic\norder entry"];
     engine [label = "engine\nmatching"];
     sequencer [label = "sequencer\nsequencer"];
+    store [label = "store\ninstrument store"];
     day [label = "day\ntrading day"];
     tops [label = "tops\nfeed"];
     deep [label = "deep\nfeed"];
@@ -35,6 +36,7 @@ digraph iex {
     gatewaymakerbasic -> sequencer [label = "ipc ring"];
     gatewaytakerbasic -> sequencer [label = "ipc ring"];
     day -> sequencer [label = "ipc ring"];
+    store -> sequencer [label = "ipc ring"];
     sequencer -> engine [label = "ipc ring"];
     engine -> gatewaymakerbasic [label = "ipc ring"];
     engine -> gatewaytakerbasic [label = "ipc ring"];

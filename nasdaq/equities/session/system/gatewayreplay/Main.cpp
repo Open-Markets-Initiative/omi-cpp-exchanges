@@ -106,8 +106,15 @@ int main(int argc, char** argv) {
                     cfg.order_entry.host.c_str(), (unsigned)cfg.gatewayreplay_port);
 
         // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("nasdaq-gatewayreplay");
+        auto finished = [&] {
+            return to_clients_gatewayreplay.finished(false)
+                && from_replay.finished(false)
+                && to_sequencer_gatewayreplay.flushed()
+                && to_replay.flushed();
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_clients_gatewayreplay.read([&](std::string_view message) { gatewayreplay_events.on_message(message); }) || worked;
             worked = from_replay.read([&](std::string_view bytes) { gatewayreplay.on_bytes(replay_client, bytes.data(), bytes.size()); }) || worked;

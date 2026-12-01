@@ -94,8 +94,8 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 **AmendPriority** - NNF Protocol 9.50, Effect of Modifying the Terms of an Order (on Price/Time Priority)
 
 - The venue: Price: "Changing the order price will always result in the order losing its time priority." Quantity: "The quantity of an order can be reduced any number of times without the order losing its time priority. However, increasing the quantity of an order will always result in the order losing its time priority."
-- The engine: In the normal market a replace takes the order out and gives it again as an order entered then, so it rests behind every order already at its price (the chart's Send.Book.Cross for Receive.Order.Replace).
-- Not built: A replace that only reduces the quantity keeping the order's time priority: the engine takes it out and rests it again, behind the orders at its price. NNF's Order Modification Request is not mapped to the Ipc by the gateway (NseFo.Session.Ipc.Transforms.xml), so only the Ipc's Replace Order reaches the engine.
+- The engine: A replace that only lowers an order's quantity, at the price it rests at, lowers it where it stands: it keeps its place and its id (the Session declaration's Lowered: Kept). Any other replace takes the order out and gives it again as an order entered then, so it rests behind every order already at its price (the chart's Send.Book.Cross for Receive.Order.Replace). The always open day answers no replace: its chart takes none, so a Replace Order reaching its engine changes nothing.
+- Not built: NNF's Order Modification Request is not mapped to the Ipc by the gateway (NseFo.Session.Ipc.Transforms.xml), so only the Ipc's Replace Order reaches the engine: an NNF client cannot modify an order.
 
 **CallAuction** - F&O consolidated circular NSE/FAOP/73928, 1.1 D, Trading session; NSE/FAOP/74970 A, Session Timings
 
@@ -105,7 +105,7 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 **EquilibriumPrice** - F&O consolidated circular NSE/FAOP/73928, 1.1 E, Determination of Equilibrium / Opening price
 
 - The venue: "The equilibrium price is the price at which the maximum volume is executable." "In case more than one price meets the said criteria, the equilibrium price is the price at which there is minimum order imbalance quantity (unmatched order quantity)." "In case more than one price has same minimum order imbalance quantity, the equilibrium price is the price closest to the previous day's closing price." "Both limit and market orders reckon for computation of equilibrium price." "In case of only market orders exist both in the buy and sell side, then order is matched at base price. Therefore, Base price is the opening price."
-- The engine: The call auction crosses at the price executing the most, then leaving the least unmatched, then nearest the base price - the reference the declaration states, the previous day's close - then the higher (the declaration's Uncross: Volume, Surplus, Reference, Higher). Only prices limit orders rest at are weighed, and a market order is counted at every one of them.
+- The engine: The call auction crosses at the price executing the most, then leaving the least unmatched, then nearest the base price - the reference the declaration states, the previous day's close - then the higher (the declaration's Uncross: Volume, Surplus, Reference, Higher). Only prices limit orders rest at are weighed, and a market order is counted at every one of them. Where none of those prices executes anything and market orders were collected on both sides, the base price is weighed, and they match there (the Session chart's Send.Uncross.Opening, Markets 'Reference').
 - Judgement: Where the base price is midway between the two prices nearest it, NSE takes the base price itself; the engine weighs only prices orders rest at, and takes the higher, as the declaration says.
 
 **AuctionPriority** - NSE/FAOP/74970 B, Order matching priority during the Pre-Open session
@@ -122,7 +122,7 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 **LimitOnly** - NSE/FAOP/74970 A, Session Timings, and Additional Note b
 
 - The venue: 9:05 am - 9:10 am: "Order entry, Modification and Cancellation for limit orders only" "No modification/ cancellation allowed for market orders" Additional Note: "During Order entry period when market orders are restricted, any market order placed shall be rejected by the Exchange with an appropriate error message on NEAT: "Market orders are currently not allowed""
-- The engine: Once pre-open order entry takes limit orders alone, a market order entered, or a replace to one, is refused for its type (Order Refused, Type Not Allowed); a limit order is held for the call auction as before.
+- The engine: Once pre-open order entry takes limit orders alone, a market order entered, or a replace to one, is refused for its type (Order Refused, Type Not Allowed); a limit order is held for the call auction as before. A market order collected before then is locked in: its cancel is refused (Cancel Refused), and so is its modification (Order Refused) (the Session chart's Locked 'Market').
 
 **EntryClose** - NSE/FAOP/74970, Annexure A, FAQ Version 2.0, questions 2, 8 and 9
 

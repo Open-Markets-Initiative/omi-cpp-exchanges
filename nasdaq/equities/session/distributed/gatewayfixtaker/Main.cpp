@@ -106,7 +106,15 @@ int main(int argc, char** argv) {
                     cfg.order_entry.host.c_str(), (unsigned)cfg.gatewayfixtaker_port);
 
         // Nothing to do means nothing to do: back off rather than spin a core.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("nasdaq-gatewayfixtaker");
+        auto finished = [&] {
+            return to_clients_gatewayfixtaker.finished(false)
+                && from_fixtaker.finished(false)
+                && to_sequencer_gatewayfixtaker.flushed()
+                && to_fixtaker.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_clients_gatewayfixtaker.read([&](std::string_view message) { gatewayfixtaker_events.on_message(message); }) || worked;
             worked = from_fixtaker.read([&](std::string_view bytes) { gatewayfixtaker.on_bytes(fixtaker_client, bytes.data(), bytes.size()); }) || worked;

@@ -32,8 +32,8 @@ using code = typename wire_code<std::remove_cvref_t<decltype(std::declval<const 
 // One flat set, because the same struct is read from both ends: a client reading a
 // code called "received" would be reading the server's word for what it sends.
 struct Code {
-    static constexpr code login_request = static_cast<code>(5584);
-    static constexpr code login_accepted = static_cast<code>(5585);
+    static constexpr code login_request = static_cast<code>(2300);
+    static constexpr code login_accepted = static_cast<code>(2301);
     static constexpr code session_logout_received = static_cast<code>(2320);
     static constexpr code session_heartbeat = static_cast<code>(23506);
     static constexpr code session_logout_sent = static_cast<code>(2321);

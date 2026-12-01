@@ -44,6 +44,7 @@
 #include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
 #include "protocols/ipc/structs/OrderReplacedMessage.hpp"
 #include "protocols/ipc/structs/ClockMessage.hpp"
+#include "protocols/ipc/structs/InstrumentMessage.hpp"
 #include "protocols/ipc/IpcBus.hpp"
 
 using namespace iexiexequities::order_entry;
@@ -489,6 +490,13 @@ BOOST_AUTO_TEST_CASE(ipc_clock_message_compiles_and_parses) {
     ipc_ns::clock_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
     BOOST_CHECK(ipc_ns::clock_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_instrument_message_compiles_and_parses) {
+    ipc_ns::instrument_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::instrument_message::parse(buffer) == &m);
     BOOST_CHECK(sizeof m > 0u);
 }
 

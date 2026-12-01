@@ -41,7 +41,7 @@ inline std::int64_t listing_reference_number(std::string_view instrument) {
 
 // Each instrument's LuldTier, as its listing states it.
 inline std::int64_t listing_luldtier_number(std::string_view instrument) {
-    if (instrument == "ZIEXT") return std::int64_t{1};
+    if (instrument == "ZIEXT") return std::int64_t{2};
     return {};
 }
 
@@ -107,7 +107,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::add_order_message to_deepplus_a
     out.fields.side.set(static_cast<value_of<decltype(out.fields.side)>>([](char value) { switch (value) { case 'B': return '8'; case 'S': return '5'; default: return value; } }(static_cast<char>(m.side.get().value()))));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
-    out.fields.order_id.set(m.order_id.get().value());
+    out.fields.order_id.set(static_cast<value_of<decltype(out.fields.order_id)>>(m.order_id.get().value()));
     out.fields.size.set(m.quantity.get().value());
     out.fields.price.set(m.price.get().value());
     return out;
@@ -118,7 +118,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplu
     iex::iexequities::deepplus::iextp::v1_05::order_delete_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
-    out.fields.order_id_reference.set(m.replaced_order_id.get().value());
+    out.fields.order_id_reference.set(static_cast<value_of<decltype(out.fields.order_id_reference)>>(m.replaced_order_id.get().value()));
     return out;
 }
 
@@ -128,7 +128,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_executed_message to_deepp
     out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>(0));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
-    out.fields.order_id_reference.set(m.resting_order_id.get().value());
+    out.fields.order_id_reference.set(static_cast<value_of<decltype(out.fields.order_id_reference)>>(m.resting_order_id.get().value()));
     out.fields.size.set(m.quantity.get().value());
     out.fields.price.set(m.price.get().value());
     out.fields.trade_id.set(m.execution_id.get().value());
@@ -140,7 +140,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplu
     iex::iexequities::deepplus::iextp::v1_05::order_delete_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
-    out.fields.order_id_reference.set(m.order_id.get().value());
+    out.fields.order_id_reference.set(static_cast<value_of<decltype(out.fields.order_id_reference)>>(m.order_id.get().value()));
     return out;
 }
 
@@ -149,7 +149,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplu
     iex::iexequities::deepplus::iextp::v1_05::order_delete_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
-    out.fields.order_id_reference.set(m.order_id.get().value());
+    out.fields.order_id_reference.set(static_cast<value_of<decltype(out.fields.order_id_reference)>>(m.order_id.get().value()));
     return out;
 }
 
@@ -159,7 +159,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::add_order_message to_deepplus_r
     out.fields.side.set(static_cast<value_of<decltype(out.fields.side)>>([](char value) { switch (value) { case 'B': return '8'; case 'S': return '5'; default: return value; } }(static_cast<char>(m.side.get().value()))));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
-    out.fields.order_id.set(m.replacement_id.get().value());
+    out.fields.order_id.set(static_cast<value_of<decltype(out.fields.order_id)>>(m.replacement_id.get().value()));
     out.fields.size.set(m.quantity.get().value());
     out.fields.price.set(m.price.get().value());
     return out;

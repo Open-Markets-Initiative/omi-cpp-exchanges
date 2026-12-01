@@ -38,8 +38,12 @@ int main(int argc, char** argv) {
         std::printf("odx-day: serving the day, %zu change(s)\n", day.due());
 
         // A pass with nothing due is a pass the day had nothing to ask; it waits a moment rather than spin.
+        sim::Stopping stopping("odx-day");
+        auto finished = [&] {
+            return from_day.flushed();
+        };
         sim::reading();   // launch.sh starts the next component once this one reads its links
-        while (running.load(std::memory_order_acquire)) {
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             const bool worked = day.step();
             from_day.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::milliseconds(1));

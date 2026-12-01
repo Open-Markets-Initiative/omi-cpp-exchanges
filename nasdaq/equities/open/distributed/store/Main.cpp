@@ -36,7 +36,12 @@ int main(int argc, char** argv) {
         std::printf("nasdaq-store: listing %zu instrument(s)\n", store.listed());
 
         // Everything said on the first pass; after it, only what a link still owes its reader is handed on.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("nasdaq-store");
+        auto finished = [&] {
+            return from_store.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             const bool worked = store.step();
             from_store.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::milliseconds(1));

@@ -141,12 +141,12 @@ inline ipc_ns::instrument_message message_of(const Stated& s) {
             refuse(s, "it states no Reference, which its Instrument Message holds in Reference (a field marked Instrument = Reference) and cannot leave unstated");
         }
     }
-    {   // Round Lot: Instrument = RoundLot
+    {   // Round Lot: Instrument = Rules/RoundLot
         using held = std::remove_cvref_t<decltype(m.round_lot.get().value())>;
-        if (const std::string* text = stated(s, "RoundLot")) {
-            m.round_lot.set(whole<held>(s, "RoundLot", *text));
+        if (const std::string* text = stated(s, "Rules/RoundLot")) {
+            m.round_lot.set(whole<held>(s, "Rules/RoundLot", *text));
         } else {
-            refuse(s, "it states no RoundLot, which its Instrument Message holds in Round Lot (a field marked Instrument = RoundLot) and cannot leave unstated");
+            refuse(s, "it states no Rules/RoundLot, which its Instrument Message holds in Round Lot (a field marked Instrument = Rules/RoundLot) and cannot leave unstated");
         }
     }
     {   // Round Lots Only: Instrument = RoundLotsOnly
@@ -631,12 +631,18 @@ inline ipc_ns::instrument_message message_of(const Stated& s) {
             refuse(s, "it states no ShortSaleThreshold, which its Instrument Message holds in Short Sale Threshold (a field marked Instrument = ShortSaleThreshold) and cannot leave unstated");
         }
     }
-    {   // Short Sale Restricted: Instrument = ShortSaleRestricted
+    {   // Short Sale Restricted: Instrument = State/ShortSaleTest
         using held = std::remove_cvref_t<decltype(m.short_sale_restricted.get().value())>;
-        if (const std::string* text = stated(s, "ShortSaleRestricted")) {
-            m.short_sale_restricted.set(static_cast<held>(character_of(s, "ShortSaleRestricted", *text)));
+        if (const std::string* text = stated(s, "State/ShortSaleTest")) {
+            if (*text == "True") {
+                m.short_sale_restricted.set(ipc_ns::short_sale_restricted::enum_type::restricted);
+            } else if (*text == "False") {
+                m.short_sale_restricted.set(ipc_ns::short_sale_restricted::enum_type::not_restricted);
+            } else {
+                refuse(s, "its State/ShortSaleTest is '" + *text + "', and no value of the Instrument Message's Short Sale Restricted is marked State/ShortSaleTest = it (they are marked True, False)");
+            }
         } else {
-            refuse(s, "it states no ShortSaleRestricted, which its Instrument Message holds in Short Sale Restricted (a field marked Instrument = ShortSaleRestricted) and cannot leave unstated");
+            refuse(s, "it states no State/ShortSaleTest, which its Instrument Message holds in Short Sale Restricted (a field marked Instrument = State/ShortSaleTest) and cannot leave unstated");
         }
     }
     {   // Reg Sho: Instrument = RegSho
@@ -789,35 +795,31 @@ inline ipc_ns::instrument_message message_of(const Stated& s) {
             refuse(s, "it states no Inverse, which its Instrument Message holds in Inverse (a field marked Instrument = Inverse) and cannot leave unstated");
         }
     }
-    {   // Market Maker: Instrument = MarketMaker
+    {   // Market Maker: Instrument = Member/Role
         using held = std::remove_cvref_t<decltype(m.market_maker.get().value())>;
-        if (const std::string* text = stated(s, "MarketMaker")) {
-            m.market_maker.set(text_of(s, "MarketMaker", *text, 4));
+        if (const std::string* text = stated(s, "Member/Role")) {
+            m.market_maker.set(text_of(s, "Member/Role", *text, 4));
         } else {
-            refuse(s, "it states no MarketMaker, which its Instrument Message holds in Market Maker (a field marked Instrument = MarketMaker) and cannot leave unstated");
+            refuse(s, "it states no Member/Role, which its Instrument Message holds in Market Maker (a field marked Instrument = Member/Role) and cannot leave unstated");
         }
     }
-    {   // Primary Market Maker: Instrument = PrimaryMarketMaker
+    {   // Primary Market Maker: Instrument = Member/Primary
         using held = std::remove_cvref_t<decltype(m.primary_market_maker.get().value())>;
-        if (const std::string* text = stated(s, "PrimaryMarketMaker")) {
-            if (*text == "Y") {
-                m.primary_market_maker.set(static_cast<held>('Y'));
-            } else if (*text == "N") {
-                m.primary_market_maker.set(static_cast<held>('N'));
-            } else if (*text == "Primary") {
-                m.primary_market_maker.set(static_cast<held>('Y'));
-            } else if (*text == "Non Primary") {
-                m.primary_market_maker.set(static_cast<held>('N'));
+        if (const std::string* text = stated(s, "Member/Primary")) {
+            if (*text == "True") {
+                m.primary_market_maker.set(ipc_ns::primary_market_maker::enum_type::primary);
+            } else if (*text == "False") {
+                m.primary_market_maker.set(ipc_ns::primary_market_maker::enum_type::non_primary);
             } else {
-                refuse(s, "its PrimaryMarketMaker is '" + *text + "', and the Instrument Message's Primary Market Maker codes no such value (it codes 'Y', 'N')");
+                refuse(s, "its Member/Primary is '" + *text + "', and no value of the Instrument Message's Primary Market Maker is marked Member/Primary = it (they are marked True, False)");
             }
         } else {
-            refuse(s, "it states no PrimaryMarketMaker, which its Instrument Message holds in Primary Market Maker (a field marked Instrument = PrimaryMarketMaker) and cannot leave unstated");
+            refuse(s, "it states no Member/Primary, which its Instrument Message holds in Primary Market Maker (a field marked Instrument = Member/Primary) and cannot leave unstated");
         }
     }
-    {   // Market Maker Mode: Instrument = MarketMakerMode
+    {   // Market Maker Mode: Instrument = Member/Mode
         using held = std::remove_cvref_t<decltype(m.market_maker_mode.get().value())>;
-        if (const std::string* text = stated(s, "MarketMakerMode")) {
+        if (const std::string* text = stated(s, "Member/Mode")) {
             if (*text == "N") {
                 m.market_maker_mode.set(static_cast<held>('N'));
             } else if (*text == "P") {
@@ -839,15 +841,15 @@ inline ipc_ns::instrument_message message_of(const Stated& s) {
             } else if (*text == "Penalty") {
                 m.market_maker_mode.set(static_cast<held>('L'));
             } else {
-                refuse(s, "its MarketMakerMode is '" + *text + "', and the Instrument Message's Market Maker Mode codes no such value (it codes 'N', 'P', 'S', 'R', 'L')");
+                refuse(s, "its Member/Mode is '" + *text + "', and the Instrument Message's Market Maker Mode codes no such value (it codes 'N', 'P', 'S', 'R', 'L')");
             }
         } else {
-            refuse(s, "it states no MarketMakerMode, which its Instrument Message holds in Market Maker Mode (a field marked Instrument = MarketMakerMode) and cannot leave unstated");
+            refuse(s, "it states no Member/Mode, which its Instrument Message holds in Market Maker Mode (a field marked Instrument = Member/Mode) and cannot leave unstated");
         }
     }
-    {   // Market Participant State: Instrument = MarketParticipantState
+    {   // Market Participant State: Instrument = Member/State
         using held = std::remove_cvref_t<decltype(m.market_participant_state.get().value())>;
-        if (const std::string* text = stated(s, "MarketParticipantState")) {
+        if (const std::string* text = stated(s, "Member/State")) {
             if (*text == "A") {
                 m.market_participant_state.set(static_cast<held>('A'));
             } else if (*text == "E") {
@@ -869,10 +871,10 @@ inline ipc_ns::instrument_message message_of(const Stated& s) {
             } else if (*text == "Deleted") {
                 m.market_participant_state.set(static_cast<held>('D'));
             } else {
-                refuse(s, "its MarketParticipantState is '" + *text + "', and the Instrument Message's Market Participant State codes no such value (it codes 'A', 'E', 'W', 'S', 'D')");
+                refuse(s, "its Member/State is '" + *text + "', and the Instrument Message's Market Participant State codes no such value (it codes 'A', 'E', 'W', 'S', 'D')");
             }
         } else {
-            refuse(s, "it states no MarketParticipantState, which its Instrument Message holds in Market Participant State (a field marked Instrument = MarketParticipantState) and cannot leave unstated");
+            refuse(s, "it states no Member/State, which its Instrument Message holds in Market Participant State (a field marked Instrument = Member/State) and cannot leave unstated");
         }
     }
     {   // Mwcb Level 1: Instrument = MwcbLevel1

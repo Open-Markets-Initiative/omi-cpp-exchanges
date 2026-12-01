@@ -129,6 +129,14 @@ public:
         return true;
     }
 
+    // A replace that only lowers a resting order's quantity, at the price it rests at: it keeps
+    // its place, under the id it is now given. The owner hears what any replace tells it - the
+    // order under its old id left, and under its new one rests. False, and nothing changes, when
+    // no such order rests at that price or the replace does more than lower it.
+    bool lower(std::uint64_t id, std::uint64_t now, std::int64_t price, std::uint64_t qty) {
+        return lowered(bids_, id, now, price, qty) || lowered(asks_, id, now, price, qty);
+    }
+
     // A replace, raised as one event: the order replaced, as what of it now rests. Its old order is
     // taken out without a word, and the replacement given as the phase it arrives in gives an
     // order; where it rests, that rest is the replace. Returns false, and nothing changes, when no
@@ -198,6 +206,16 @@ public:
     // order is limited to - one beyond the band at the limit it is willing at, a buy above the
     // ceiling at the ceiling and a sell below the floor at the floor; a market order has no price
     // of its own:
+    // Is the order resting under this id a market order: one a phase may lock in, its cancel and its
+    // modification refused. The book holds a market order at the price market(side).
+    bool at_market(std::uint64_t id) const {
+        const auto is = [id](const Order& o) { return o.id == id; };
+        const auto bid = bids_.find(market(Side::Buy));
+        if (bid != bids_.end() && std::any_of(bid->second.begin(), bid->second.end(), is)) return true;
+        const auto ask = asks_.find(market(Side::Sell));
+        return ask != asks_.end() && std::any_of(ask->second.begin(), ask->second.end(), is);
+    }
+
     //   the most quantity executable,
     //   then the least surplus left on the heavier side,
     //   then the nearest the reference price,
@@ -234,6 +252,7 @@ public:
         for (const auto& level : asks_) {
             if (level.first != market(Side::Sell) && level.first <= ceiling) take(std::max(level.first, floor));
         }
+        if (best.qty == 0 && reference >= floor && reference <= ceiling) take(reference);  // market orders alone, on both sides: they cross at the reference, the base price
         return best;
     }
 
@@ -334,6 +353,21 @@ private:
                     return true;
                 }
             }
+        }
+        return false;
+    }
+
+    template <typename Book>
+    bool lowered(Book& book, std::uint64_t id, std::uint64_t now, std::int64_t price, std::uint64_t qty) {
+        (void)now;   // it keeps its own id, as Genium keeps its OrderID
+        const auto level = book.find(price);
+        if (level == book.end()) return false;
+        for (auto& o : level->second) {
+            if (o.id != id) continue;
+            if (qty == 0 || qty >= o.qty) return false;
+            o.qty = qty;
+            on_replaced_(id, o);
+            return true;
         }
         return false;
     }

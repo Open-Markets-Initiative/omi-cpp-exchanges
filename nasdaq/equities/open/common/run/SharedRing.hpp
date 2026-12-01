@@ -127,6 +127,18 @@ public:
     std::uint64_t written() const { return layout_->written.load(std::memory_order_relaxed); }
     std::uint64_t read()    const { return layout_->read.load(std::memory_order_relaxed); }
 
+    // Reader side, for a component asked to stop (Stopping): is there nothing more to read? With
+    // `hung_up`, only once the writer has also given its end back, which it does as it exits - and
+    // since it gives it back after its last write, a reader that sees the end given back and then an
+    // empty ring has read everything. Without, nothing is waiting just then.
+    bool finished(bool hung_up) const {
+        const bool gone = !hung_up || !layout_->writer.load(std::memory_order_acquire);
+        return gone && drained();
+    }
+
+    // Writer side: nothing waits in a ring - a write either fits or the writer is told it does not.
+    bool flushed() const { return true; }
+
     // Creates the ring, empty, and leaves it there for the components to attach to. Done once
     // per link before anything starts, which is also what makes a run reproducible: a ring left
     // over from a previous run would otherwise be attached to with its counters where they
@@ -176,13 +188,19 @@ private:
     static_assert(std::atomic<std::uint64_t>::is_always_lock_free,
                   "a ring between processes needs lock-free counters: a lock would live in one process's memory");
 
-    // A link's name as a shared object: "/" and then the name with anything but a letter or a
-    // digit turned into an underscore, because a shared object name is one path segment.
+    // A link's name as a shared object: "/", the run's prefix, and then the name, with anything but a
+    // letter or a digit turned into an underscore, because a shared object name is one path segment.
+    // The prefix (SIM_RING_PREFIX, which launch.sh sets for every component it starts and for the
+    // rings binary) keeps one run's rings apart from another's - another venue's, or this venue run
+    // twice at once - whose links have the same names. Unset, as for a component run by hand, the
+    // name is the link's alone.
     static std::string object_name(const std::string& name) {
         std::string object = "/";
-        for (const char letter : name)
+        const char* prefix = std::getenv("SIM_RING_PREFIX");
+        for (const char letter : std::string(prefix ? prefix : "") + name) {
             object += (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z')
                    || (letter >= '0' && letter <= '9') ? letter : '_';
+        }
         return object;
     }
 
@@ -195,21 +213,5 @@ private:
 // The same two link kinds the single-process venue has, between processes instead.
 using IpcRing     = SharedRing<ipc_slot_bytes, 4096>;
 using MessageRing = SharedRing<512, 4096>;
-
-// A component says it has begun reading its links, as it enters its loop: launch.sh starts the next
-// component only then, because a writer whose reader is still getting ready waits unanswered, and a
-// trader's session gives up for good on a logon nobody answered. Said by making the file launch.sh
-// names in SIM_READING; nothing is said when nothing asked.
-inline void reading() {
-    const char* const said = std::getenv("SIM_READING");
-
-    if (said == nullptr) {
-        return;
-    }
-
-    if (std::FILE* const file = std::fopen(said, "w")) {
-        std::fclose(file);
-    }
-}
 
 }

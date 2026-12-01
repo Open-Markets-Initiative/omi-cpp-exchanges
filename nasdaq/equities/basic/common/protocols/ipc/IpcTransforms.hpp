@@ -36,8 +36,8 @@ inline std::string_view listing_financialstatus(std::string_view instrument) {
     return {};
 }
 
-// Each instrument's RoundLot, as its listing states it.
-inline std::int64_t listing_roundlot_number(std::string_view instrument) {
+// Each instrument's Rules/RoundLot, as its listing states it.
+inline std::int64_t listing_rulesroundlot_number(std::string_view instrument) {
     if (instrument == "ZVZZT") return std::int64_t{100};
     return {};
 }
@@ -50,7 +50,7 @@ inline std::string_view listing_roundlotsonly(std::string_view instrument) {
 
 // Each instrument's IssueClassification, as its listing states it.
 inline std::string_view listing_issueclassification(std::string_view instrument) {
-    if (instrument == "ZVZZT") return "C";
+    if (instrument == "ZVZZT") return "W";
     return {};
 }
 
@@ -104,7 +104,7 @@ inline std::string_view listing_inverse(std::string_view instrument) {
 
 // The number a feed identifies each instrument by, as the venue declares it.
 inline std::int64_t locate_of(std::string_view instrument) {
-    if (instrument == "ZVZZT") return 1;
+    if (instrument == "ZVZZT") return 13167;
     return {};
 }
 
@@ -149,7 +149,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::stock_directory_message 
     out.fields.stock.set(instrument);
     out.fields.market_category.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_category.get().value())>>(listing_marketcategory(instrument).empty() ? ' ' : listing_marketcategory(instrument).front()));
     out.fields.financial_status_indicator.set(static_cast<std::remove_cvref_t<decltype(out.fields.financial_status_indicator.get().value())>>(listing_financialstatus(instrument).empty() ? ' ' : listing_financialstatus(instrument).front()));
-    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listing_roundlot_number(instrument)));
+    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listing_rulesroundlot_number(instrument)));
     out.fields.round_lots_only.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lots_only.get().value())>>(listing_roundlotsonly(instrument).empty() ? ' ' : listing_roundlotsonly(instrument).front()));
     out.fields.issue_classification.set(static_cast<std::remove_cvref_t<decltype(out.fields.issue_classification.get().value())>>(listing_issueclassification(instrument).empty() ? ' ' : listing_issueclassification(instrument).front()));
     out.fields.issue_sub_type.set(listing_issuesubtype(instrument));
@@ -187,7 +187,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::system_event_message to_
 // order_rested_message -> totalview:add_order_no_mpid_attribution_message  (NsmEquities.Basic.Ipc.Transforms.xml: totalview_add_order)
 inline nasdaq::nsmequities::totalview::itch::v5_0_2026::add_order_no_mpid_attribution_message to_totalview_add_order(const ipc_ns::order_rested_message& m) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::add_order_no_mpid_attribution_message out{};
-    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(13167));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.order_reference_number.set(m.order_id.get().value());
@@ -201,7 +201,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::add_order_no_mpid_attrib
 // trade_message -> totalview:order_delete_message  (NsmEquities.Basic.Ipc.Transforms.xml: totalview_replaced_traded)
 inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message to_totalview_replaced_traded(const ipc_ns::trade_message& m) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message out{};
-    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(13167));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.order_reference_number.set(m.replaced_order_id.get().value());
@@ -211,7 +211,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message to_
 // trade_message -> totalview:order_executed_message  (NsmEquities.Basic.Ipc.Transforms.xml: totalview_order_executed)
 inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_executed_message to_totalview_order_executed(const ipc_ns::trade_message& m) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::order_executed_message out{};
-    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(13167));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.order_reference_number.set(m.resting_order_id.get().value());
@@ -223,7 +223,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_executed_message t
 // order_canceled_message -> totalview:order_delete_message  (NsmEquities.Basic.Ipc.Transforms.xml: totalview_order_delete)
 inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message to_totalview_order_delete(const ipc_ns::order_canceled_message& m) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message out{};
-    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(13167));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.order_reference_number.set(m.order_id.get().value());
@@ -233,7 +233,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message to_
 // order_replaced_message -> totalview:order_replace_message  (NsmEquities.Basic.Ipc.Transforms.xml: totalview_order_replace)
 inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_replace_message to_totalview_order_replace(const ipc_ns::order_replaced_message& m) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::order_replace_message out{};
-    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(13167));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.original_order_reference_number.set(m.order_id.get().value());
@@ -246,7 +246,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_replace_message to
 // order_replaced_message -> totalview:order_delete_message  (NsmEquities.Basic.Ipc.Transforms.xml: totalview_order_replaced_away)
 inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message to_totalview_order_replaced_away(const ipc_ns::order_replaced_message& m) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message out{};
-    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(13167));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.order_reference_number.set(m.order_id.get().value());

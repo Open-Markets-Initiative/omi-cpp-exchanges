@@ -106,7 +106,15 @@ int main(int argc, char** argv) {
                     cfg.order_entry.host.c_str(), (unsigned)cfg.gatewayrequests_port);
 
         // Nothing to do means nothing to do: back off rather than spin a core.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("nasdaq-gatewayrequests");
+        auto finished = [&] {
+            return to_clients_gatewayrequests.finished(false)
+                && from_requests.finished(false)
+                && to_sequencer_gatewayrequests.flushed()
+                && to_requests.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_clients_gatewayrequests.read([&](std::string_view message) { gatewayrequests_events.on_message(message); }) || worked;
             worked = from_requests.read([&](std::string_view bytes) { gatewayrequests.on_bytes(requests_client, bytes.data(), bytes.size()); }) || worked;

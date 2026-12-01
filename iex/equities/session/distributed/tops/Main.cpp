@@ -92,13 +92,19 @@ int main(int argc, char** argv) {
                 tops.flush();
             },
             [](const sim::ipc_ns::order_replaced_message&) {},
-            [](const sim::ipc_ns::cancel_refused_message&) {});
+            [](const sim::ipc_ns::cancel_refused_message&) {},
+            [](const sim::ipc_ns::instrument_message&) {});
 
         std::printf("iex-tops: publishing to %s:%u\n", cfg.tops_feed.host.c_str(), (unsigned)cfg.tops_feed.port);
 
         std::uint64_t handled = 0;
         // Nothing to do means nothing to do: back off rather than spin a core.
-        while (running.load(std::memory_order_acquire)) {
+        sim::Stopping stopping("iex-tops");
+        auto finished = [&] {
+            return to_tops.finished(true);
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
             worked = to_tops.read([&](std::string_view message) { if (const auto asked = sim::book_end_of(message)) tops_rec.mark(*asked); tops_events.on_message(message); ++handled; }) || worked;
             tops.idle();
