@@ -13,6 +13,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace sim::components {
 
@@ -30,7 +31,7 @@ class Engine {
     struct OnTrade {
         Engine*     self;
         std::size_t book;
-        void operator()(const matching::Trade& trade) const { self->matched(trade, book); }
+        void operator()(const matching::Trade& trade) const { self->matched(trade, book); self->tested(trade.price, book); }
     };
 
     struct OnRested {
@@ -42,31 +43,31 @@ class Engine {
     struct OnCanceled {
         Engine*     self;
         std::size_t book;
-        void operator()(const matching::Order& order) const { sim::emit_canceled(self->emit_, order, Traded[book]); }
+        void operator()(const matching::Order& order) const { self->gone(order); sim::emit_canceled(self->emit_, order, Traded[book]); }
     };
 
     struct OnEliminated {
         Engine*     self;
         std::size_t book;
-        void operator()(const matching::Order& order) const { sim::emit_eliminated(self->emit_, order, Traded[book]); }
+        void operator()(const matching::Order& order) const { self->gone(order); sim::emit_eliminated(self->emit_, order, Traded[book]); }
     };
 
     struct OnAccepted {
         Engine*     self;
         std::size_t book;
-        void operator()(const matching::Order& order) const { sim::emit_accepted(self->emit_, order, Traded[book]); }
+        void operator()(const matching::Order& order) const { self->acknowledge(order, 0, book); }
     };
 
     struct OnReplaced {
         Engine*     self;
         std::size_t book;
-        void operator()(std::uint64_t replaced, const matching::Order& order) const { sim::emit_replaced(self->emit_, replaced, order, Traded[book]); }
+        void operator()(std::uint64_t replaced, const matching::Order& order) const { self->acknowledge(order, replaced, book, self->books_[book].shown_by(order)); }
     };
 
     struct OnReduced {
         Engine*     self;
         std::size_t book;
-        void operator()(const matching::Order& order, std::uint64_t taken) const { sim::emit_reduced(self->emit_, order, taken, Traded[book]); }
+        void operator()(const matching::Order& order, std::uint64_t taken) const { self->lowered(order, taken); sim::emit_reduced(self->emit_, order, taken, Traded[book]); }
     };
 
     using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnEliminated, OnAccepted, OnReplaced, OnReduced>;
@@ -143,7 +144,7 @@ class Engine {
     struct OnAnnounced {
         Engine* self;
         std::size_t book;
-        void operator()(matching::Announcement announcement) const { sim::emit_announced(self->emit_, announcement, self->server_.phase_reason(), self->server_.phase_release(), self->days_[book].collar_reference(), self->days_[book].collar_upper(), self->days_[book].collar_lower(), self->days_[book].collar_extension(), Traded[book]); }
+        void operator()(matching::Announcement announcement) const { sim::emit_announced(self->emit_, announcement, (*self->days_[book].announced_reason() != '\0' ? std::string_view(self->days_[book].announced_reason()) : self->server_.phase_reason()), self->server_.phase_release(), self->days_[book].collar_reference(), self->days_[book].collar_upper(), self->days_[book].collar_lower(), self->days_[book].collar_extension(), Traded[book]); }
     };
 
     struct OnCrossed {
@@ -161,9 +162,10 @@ class Engine {
     // names, and each change of phase is made in every day.
     class Days {
     public:
-        Days(Engine* self, Books& books) : days_(made(self, books, std::make_index_sequence<Traded.size()>{})) {}
+        Days(Engine* self, Books& books) : self_(self), days_(made(self, books, std::make_index_sequence<Traded.size()>{})) {}
 
         void on_new_order(const matching::Order& order, std::string_view instrument) {
+            const Arrival arrival(self_);   // what the order raises, held until it is done
             if (Day* day = find(instrument)) day->on_new_order(order);
             else std::printf("UNTRADED instrument: order %llu left alone\n", (unsigned long long)order.id);
         }
@@ -175,6 +177,7 @@ class Engine {
 
                   // A replace, to the day of the instrument it names: the replacement, and the order it replaces.
                   void on_replace(const matching::Order& order, std::uint64_t replaced, std::string_view instrument) {
+                      const Arrival arrival(self_);   // what the replace raises, held until it is done
                       // A day whose chart describes no replace takes none: the venue's Ipc may carry
                       // one its basic day does not answer.
                       if constexpr (requires(Day& day) { day.on_replace(order, replaced); }) {
@@ -193,7 +196,7 @@ class Engine {
                   }
 
         // An order or a cancel that names no instrument - a test's - is for the venue's first.
-        void on_new_order(const matching::Order& order) { days_[0].on_new_order(order); }
+        void on_new_order(const matching::Order& order) { const Arrival arrival(self_); days_[0].on_new_order(order); }
         bool on_cancel(std::uint64_t id) { return days_[0].on_cancel(id); }
 
         bool preopen() { bool moved = false; for (auto& day : days_) moved = day.preopen() || moved; return moved; }
@@ -211,7 +214,7 @@ class Engine {
         bool closingfreeze() { bool moved = false; for (auto& day : days_) moved = day.closingfreeze() || moved; return moved; }
         bool extendedtradingcloseend() { bool moved = false; for (auto& day : days_) moved = day.extendedtradingcloseend() || moved; return moved; }
         bool end() { bool moved = false; for (auto& day : days_) moved = day.end() || moved; return moved; }
-        void indicate(bool early) { for (auto& day : days_) day.indicate(early); }
+        void indicate(bool early, matching::Cross asked) { for (auto& day : days_) day.indicate(early, asked); }
         void at(std::int64_t now) { for (auto& day : days_) day.at(now); }
         void clock(std::int64_t now) { for (auto& day : days_) day.clock(now); }
 
@@ -238,6 +241,7 @@ class Engine {
             return nullptr;
         }
 
+        Engine*                        self_;   // the engine, whose arrival each order's call into the days is
         std::array<Day, Traded.size()> days_;
     };
 
@@ -260,7 +264,7 @@ public:
     // thread to back off.
     template <typename Inbound>
     bool step(Inbound& inbound) {
-        return inbound.read([this](std::string_view message) { server_.on_message(message); if (server_.book_asked()) told(server_.book_sequence()); if (const auto asked = server_.break_asked()) broke(asked->first, asked->second); });
+        return inbound.read([this](std::string_view message) { arriving(); server_.on_message(message); listed(message); arrived(); if (server_.book_asked()) told(server_.book_sequence()); if (const auto asked = server_.break_asked()) broke(asked->first, asked->second); });
     }
 
     // A book, for a test that puts an order in without going through a link: the venue's first
@@ -298,10 +302,31 @@ public:
 
     ~Engine() { if (dump_ != nullptr) std::fclose(dump_); }
 
+    // An instrument the venue's store said, put in order before anything about it and taken by the Ipc server as
+    // any message is, for its place in that order: one of its books, said on as it came to the gateways and the
+    // feeds; one it keeps no book of, said loudly and not said on. Any other message is left as it is.
+    void listed(std::string_view message) {
+        if (message.size() < 3 || message[2] != sim::IpcType::Instrument) return;
+        if (message.size() < 3 + sizeof(sim::ipc_ns::instrument_message)) {
+            std::printf("INSTRUMENT message of %zu bytes, too short to say one\n", message.size());
+            return;
+        }
+        const auto* m = sim::ipc_ns::instrument_message::parse(reinterpret_cast<const std::byte*>(message.data()) + 3);
+        const auto instrument = m->symbol.get_trimmed().value();
+        bool kept = false;
+        for (const auto& traded : Traded) kept = kept || traded == instrument;
+        if (!kept) {
+            std::printf("INSTRUMENT %.*s is none this engine trades: not said on\n", static_cast<int>(instrument.size()), instrument.data());
+            return;
+        }
+        emit_(message.data(), message.size());
+    }
+
 
 private:
     void matched(const matching::Trade& trade, std::size_t book) {
         trades_.fetch_add(1, std::memory_order_relaxed);
+                  noted(trade);   // what it takes of an order not yet acknowledged
         std::printf("TRADE aggressor=%llu resting=%llu px=%lld qty=%llu\n",
                     (unsigned long long)trade.aggressor_id, (unsigned long long)trade.resting_id,
                     (long long)trade.price, (unsigned long long)trade.qty);
@@ -340,7 +365,127 @@ private:
 
     std::unordered_map<std::uint64_t, Made> made_;
 
-    Emit                        emit_;
+    // What the engine says, held from an order's acknowledgement until the order's arrival is done,
+    // each event as it was framed, and handed on then in the order it was said.
+    template <typename To>
+    struct Holding {
+        explicit Holding(Emit emit) : to(std::move(emit)) {}
+
+        void operator()(const char* bytes, std::size_t length) {
+            if (!holding) {
+                to(bytes, length);
+                return;
+            }
+            held.append(bytes, length);
+            ends.push_back(held.size());
+        }
+
+        // What was held, handed on an event at a time; kept so it costs no allocation once grown.
+        void release() {
+            holding = false;
+            std::size_t from = 0;
+            for (const std::size_t end : ends) {
+                to(held.data() + from, end - from);
+                from = end;
+            }
+            held.clear();
+            ends.clear();
+        }
+
+        To                       to;
+        bool                     holding = false;
+        std::string              held;   // the events said since the acknowledgement, one after another
+        std::vector<std::size_t> ends;   // where each ends
+    };
+
+    // An order acknowledged - accepted, or a replace of one, its old id beside it - held while the engine
+    // goes on with it: OUCH 5.0's Order State says whether it is still live then.
+    void acknowledge(const matching::Order& order, std::uint64_t replaced, std::size_t book, matching::Showing showing = matching::Showing::Continued) {
+        acknowledged();   // one held before it is said first
+        acknowledged_ = order;
+        acknowledged_showing_ = showing;   // what the book showed of a replace
+        acknowledged_replaced_ = replaced;
+        acknowledged_book_ = book;
+        acknowledged_taken_ = 0;
+        acknowledged_gone_ = order.qty == 0;   // a replacement with nothing left of it
+        acknowledged_told_ = false;
+        acknowledging_ = true;
+        emit_.holding = true;
+        if (arriving_ == 0) {   // raised outside any arrival - a test's call straight into a book: nothing would end it,
+            acknowledged();     // so it is said at once, as the order stands, and what follows is said as it is raised
+        }
+    }
+
+    // An order's arrival, as long as what it raises is held: from where the engine is handed it - a message off
+    // its link, or a call into its days - to where that is done. Arrivals nest, a message's around its day's, and
+    // what was held is said as the outermost ends, whichever path reached the engine.
+    void arriving() { ++arriving_; }
+    void arrived() {
+        if (--arriving_ == 0) {
+            acknowledged();
+        }
+    }
+
+    // An arrival open for as long as a call into the days lasts, however it returns.
+    struct Arrival {
+        explicit Arrival(Engine* engine) : self(engine) { self->arriving(); }
+        ~Arrival() { self->arrived(); }
+        Arrival(const Arrival&)            = delete;
+        Arrival& operator=(const Arrival&) = delete;
+        Engine* self;
+    };
+
+    // What the engine takes of the order acknowledged, either side of a trade, and the order taken out.
+    void noted(const matching::Trade& trade) {
+        if (acknowledging_ && (trade.aggressor_id == acknowledged_.id || trade.resting_id == acknowledged_.id)) acknowledged_taken_ += trade.qty;
+    }
+    void gone(const matching::Order& order) {
+        if (acknowledging_ && order.id == acknowledged_.id) {
+            acknowledged_gone_ = true;
+            acknowledged_told_ = order.prevented.qty > 0;   // a prevented match took it out, which a message of its own tells
+        }
+    }
+    void lowered(const matching::Order& order, std::uint64_t taken) {
+        if (acknowledging_ && order.id == acknowledged_.id) acknowledged_taken_ += taken;
+    }
+
+    // The arrival done: the acknowledgement said, and then what followed it. It is said done where the order was
+    // taken out having traded nothing, and nothing more is to be told of it - "Order Dead means that the order
+    // was accepted and automatically canceled", after which "no additional messages will be received for that
+    // order" (OUCH 5.0, 3.2): an IOC that traded nothing. One that traded is live, its fills and what took out
+    // the rest told after it (user ruling 2026-11-22: Order State D only where nothing follows).
+    void acknowledged() {
+        if (!acknowledging_) return;
+        acknowledging_ = false;
+        emit_.holding = false;
+        const bool done = acknowledged_gone_ && acknowledged_taken_ == 0 && !acknowledged_told_;
+        if (acknowledged_replaced_ == 0) sim::emit_accepted(emit_.to, acknowledged_, Traded[acknowledged_book_], done);
+        else sim::emit_replaced(emit_.to, acknowledged_replaced_, acknowledged_, Traded[acknowledged_book_], done, acknowledged_showing_);
+        emit_.release();
+    }
+
+    matching::Order acknowledged_{};             // the order acknowledged, as the engine took it
+    std::uint64_t   acknowledged_replaced_ = 0;  // the id it replaced, where it is a replacement
+    std::size_t     acknowledged_book_ = 0;      // the book it is in
+    std::uint64_t   acknowledged_taken_ = 0;     // what has been taken of it since: filled, or lowered
+    bool            acknowledged_gone_ = false;  // has it been taken out: canceled, or eliminated
+    bool            acknowledged_told_ = false;  // was it a prevented match that took it out
+    bool            acknowledging_ = false;      // is an acknowledgement held
+    std::size_t     arriving_ = 0;               // the arrivals open, one inside another
+    matching::Showing acknowledged_showing_ = matching::Showing::Continued;   // what the book showed of it, where it is a replacement
+
+    // A trade at or below its security's trigger - its declared percent under its reference - puts the security
+    // under the short sale price test for the rest of the day, said once (Rule 201 of Regulation SHO): the
+    // trade's price times 10000 against its reference times what is left of 10000 hundredths of a percent.
+    void tested(std::int64_t price, std::size_t book) {
+        static constexpr std::array<std::int64_t, 3> triggers{ 90000000LL, 90000000LL, 90000000LL };
+        auto& traded = books_[book];
+        if (traded.restricted() || price * 10000 > triggers[book]) return;
+        traded.restricted(true);
+        sim::emit_price_test(emit_, Traded[book]);
+    }
+
+    Holding<Emit>               emit_;
     std::atomic<std::uint64_t>& trades_;
     Books                       books_;
     std::uint64_t               matched_ = 0;   // the last match number it gave, one count over all its books

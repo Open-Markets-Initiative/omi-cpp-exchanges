@@ -93,11 +93,15 @@ struct FixTag {
 
     static constexpr uint32_t PegDifference                      =  211;
 
+    static constexpr uint32_t RefMsgType                         =  372;
+
     static constexpr uint32_t SessionRejectReason                =  373;
 
     static constexpr uint32_t ContraBroker                       =  375;
 
     static constexpr uint32_t ExecRestatementReason              =  378;
+
+    static constexpr uint32_t BusinessRejectReason               =  380;
 
     static constexpr uint32_t NoContraBrokers                    =  382;
 

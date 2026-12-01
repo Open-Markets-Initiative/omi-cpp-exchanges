@@ -44,7 +44,8 @@ COPY docker/simulator.ini ./simulator.ini
 RUN mkdir -p recordings
 
 # Order entry, and the replay services a client logs in to.
-EXPOSE 9101
+EXPOSE 9111
+EXPOSE 9112
 # Deep snapshot
 EXPOSE 11479
 # Tops snapshot

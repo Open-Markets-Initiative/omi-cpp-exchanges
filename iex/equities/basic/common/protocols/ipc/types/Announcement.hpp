@@ -15,20 +15,10 @@ struct announcement {
     enum class enum_type : char {
         start_of_messages = 'O',
         start_of_system_hours = 'S',
-        start_of_market_hours = 'Q',
-        end_of_market_hours = 'M',
-        end_of_system_hours = 'E',
-        end_of_messages = 'C',
-        halted = 'H',
-        resumed = 'T'
+        start_of_market_hours = 'Q'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 8> from_string_map = {{
-        {"End Of Market Hours", enum_type::end_of_market_hours},
-        {"End Of Messages", enum_type::end_of_messages},
-        {"End Of System Hours", enum_type::end_of_system_hours},
-        {"Halted", enum_type::halted},
-        {"Resumed", enum_type::resumed},
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 3> from_string_map = {{
         {"Start Of Market Hours", enum_type::start_of_market_hours},
         {"Start Of Messages", enum_type::start_of_messages},
         {"Start Of System Hours", enum_type::start_of_system_hours}
@@ -39,11 +29,6 @@ struct announcement {
             case enum_type::start_of_messages: return "Start Of Messages";
             case enum_type::start_of_system_hours: return "Start Of System Hours";
             case enum_type::start_of_market_hours: return "Start Of Market Hours";
-            case enum_type::end_of_market_hours: return "End Of Market Hours";
-            case enum_type::end_of_system_hours: return "End Of System Hours";
-            case enum_type::end_of_messages: return "End Of Messages";
-            case enum_type::halted: return "Halted";
-            case enum_type::resumed: return "Resumed";
             default: return "unknown";
         }
     }
@@ -86,7 +71,7 @@ struct announcement {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::resumed);
+            set(enum_type::start_of_market_hours);
     }
 
   protected:

@@ -7,28 +7,25 @@
 #include <string_view>
 #include "../cache/Required.hpp"
 
-namespace iex::iexequities::matchingengine::ipc::v2026 {
+namespace iex::iexequities::basicmatchingengine::ipc::v2026 {
 
 // order_type
 struct order_type {
 
     enum class enum_type : char {
         market = '1',
-        limit = '2',
-        pegged = 'P'
+        limit = '2'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 3> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 2> from_string_map = {{
         {"Limit", enum_type::limit},
-        {"Market", enum_type::market},
-        {"Pegged", enum_type::pegged}
+        {"Market", enum_type::market}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
         switch (value) {
             case enum_type::market: return "Market";
             case enum_type::limit: return "Limit";
-            case enum_type::pegged: return "Pegged";
             default: return "unknown";
         }
     }
@@ -71,7 +68,7 @@ struct order_type {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::pegged);
+            set(enum_type::limit);
     }
 
   protected:

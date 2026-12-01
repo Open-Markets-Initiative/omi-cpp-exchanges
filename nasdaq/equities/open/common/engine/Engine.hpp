@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace sim::components {
 
@@ -36,27 +37,27 @@ class Engine {
 
     struct OnCanceled {
         Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_canceled(self->emit_, order); }
+        void operator()(const matching::Order& order) const { self->gone(order); sim::emit_canceled(self->emit_, order); }
     };
 
     struct OnEliminated {
         Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_eliminated(self->emit_, order); }
+        void operator()(const matching::Order& order) const { self->gone(order); sim::emit_eliminated(self->emit_, order); }
     };
 
     struct OnAccepted {
         Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_accepted(self->emit_, order); }
+        void operator()(const matching::Order& order) const { self->acknowledge(order, 0, 0); }
     };
 
     struct OnReplaced {
         Engine* self;
-        void operator()(std::uint64_t replaced, const matching::Order& order) const { sim::emit_replaced(self->emit_, replaced, order); }
+        void operator()(std::uint64_t replaced, const matching::Order& order) const { self->acknowledge(order, replaced, 0, self->book_.shown_by(order)); }
     };
 
     struct OnReduced {
         Engine* self;
-        void operator()(const matching::Order& order, std::uint64_t taken) const { sim::emit_reduced(self->emit_, order, taken); }
+        void operator()(const matching::Order& order, std::uint64_t taken) const { self->lowered(order, taken); sim::emit_reduced(self->emit_, order, taken); }
     };
 
     using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnEliminated, OnAccepted, OnReplaced, OnReduced>;
@@ -101,7 +102,7 @@ public:
     // was nothing there, which is what tells a component thread to back off.
     template <typename Inbound>
     bool step(Inbound& inbound) {
-        return inbound.read([this](std::string_view message) { server_.on_message(message); if (server_.book_asked()) told(server_.book_sequence()); });
+        return inbound.read([this](std::string_view message) { arriving(); server_.on_message(message); listed(message); arrived(); if (server_.book_asked()) told(server_.book_sequence()); });
     }
 
     // The book itself, for a test that puts an order in without going through a link.
@@ -138,17 +139,146 @@ public:
 
     ~Engine() { if (dump_ != nullptr) std::fclose(dump_); }
 
+    // An instrument the venue's store said, put in order before anything about it and taken by the Ipc server as
+    // any message is, for its place in that order: one of its books, said on as it came to the gateways and the
+    // feeds; one it keeps no book of, said loudly and not said on. Any other message is left as it is.
+    void listed(std::string_view message) {
+        if (message.size() < 3 || message[2] != sim::IpcType::Instrument) return;
+        if (message.size() < 3 + sizeof(sim::ipc_ns::instrument_message)) {
+            std::printf("INSTRUMENT message of %zu bytes, too short to say one\n", message.size());
+            return;
+        }
+        const auto* m = sim::ipc_ns::instrument_message::parse(reinterpret_cast<const std::byte*>(message.data()) + 3);
+        const auto instrument = m->symbol.get_trimmed().value();
+        const bool kept = instrument == sim::instrument_symbol;
+        if (!kept) {
+            std::printf("INSTRUMENT %.*s is none this engine trades: not said on\n", static_cast<int>(instrument.size()), instrument.data());
+            return;
+        }
+        emit_(message.data(), message.size());
+    }
+
 
 private:
     void matched(const matching::Trade& trade) {
         trades_.fetch_add(1, std::memory_order_relaxed);
+                  noted(trade);   // what it takes of an order not yet acknowledged
         std::printf("TRADE aggressor=%llu resting=%llu px=%lld qty=%llu\n",
                     (unsigned long long)trade.aggressor_id, (unsigned long long)trade.resting_id,
                     (long long)trade.price, (unsigned long long)trade.qty);
         sim::emit_trade(emit_, trade);
     }
 
-    Emit                        emit_;
+    // What the engine says, held from an order's acknowledgement until the order's arrival is done,
+    // each event as it was framed, and handed on then in the order it was said.
+    template <typename To>
+    struct Holding {
+        explicit Holding(Emit emit) : to(std::move(emit)) {}
+
+        void operator()(const char* bytes, std::size_t length) {
+            if (!holding) {
+                to(bytes, length);
+                return;
+            }
+            held.append(bytes, length);
+            ends.push_back(held.size());
+        }
+
+        // What was held, handed on an event at a time; kept so it costs no allocation once grown.
+        void release() {
+            holding = false;
+            std::size_t from = 0;
+            for (const std::size_t end : ends) {
+                to(held.data() + from, end - from);
+                from = end;
+            }
+            held.clear();
+            ends.clear();
+        }
+
+        To                       to;
+        bool                     holding = false;
+        std::string              held;   // the events said since the acknowledgement, one after another
+        std::vector<std::size_t> ends;   // where each ends
+    };
+
+    // An order acknowledged - accepted, or a replace of one, its old id beside it - held while the engine
+    // goes on with it: OUCH 5.0's Order State says whether it is still live then.
+    void acknowledge(const matching::Order& order, std::uint64_t replaced, std::size_t book, matching::Showing showing = matching::Showing::Continued) {
+        acknowledged();   // one held before it is said first
+        acknowledged_ = order;
+        acknowledged_showing_ = showing;   // what the book showed of a replace
+        acknowledged_replaced_ = replaced;
+        acknowledged_book_ = book;
+        acknowledged_taken_ = 0;
+        acknowledged_gone_ = order.qty == 0;   // a replacement with nothing left of it
+        acknowledged_told_ = false;
+        acknowledging_ = true;
+        emit_.holding = true;
+        if (arriving_ == 0) {   // raised outside any arrival - a test's call straight into a book: nothing would end it,
+            acknowledged();     // so it is said at once, as the order stands, and what follows is said as it is raised
+        }
+    }
+
+    // An order's arrival, as long as what it raises is held: from where the engine is handed it - a message off
+    // its link, or a call into its days - to where that is done. Arrivals nest, a message's around its day's, and
+    // what was held is said as the outermost ends, whichever path reached the engine.
+    void arriving() { ++arriving_; }
+    void arrived() {
+        if (--arriving_ == 0) {
+            acknowledged();
+        }
+    }
+
+    // An arrival open for as long as a call into the days lasts, however it returns.
+    struct Arrival {
+        explicit Arrival(Engine* engine) : self(engine) { self->arriving(); }
+        ~Arrival() { self->arrived(); }
+        Arrival(const Arrival&)            = delete;
+        Arrival& operator=(const Arrival&) = delete;
+        Engine* self;
+    };
+
+    // What the engine takes of the order acknowledged, either side of a trade, and the order taken out.
+    void noted(const matching::Trade& trade) {
+        if (acknowledging_ && (trade.aggressor_id == acknowledged_.id || trade.resting_id == acknowledged_.id)) acknowledged_taken_ += trade.qty;
+    }
+    void gone(const matching::Order& order) {
+        if (acknowledging_ && order.id == acknowledged_.id) {
+            acknowledged_gone_ = true;
+            acknowledged_told_ = order.prevented.qty > 0;   // a prevented match took it out, which a message of its own tells
+        }
+    }
+    void lowered(const matching::Order& order, std::uint64_t taken) {
+        if (acknowledging_ && order.id == acknowledged_.id) acknowledged_taken_ += taken;
+    }
+
+    // The arrival done: the acknowledgement said, and then what followed it. It is said done where the order was
+    // taken out having traded nothing, and nothing more is to be told of it - "Order Dead means that the order
+    // was accepted and automatically canceled", after which "no additional messages will be received for that
+    // order" (OUCH 5.0, 3.2): an IOC that traded nothing. One that traded is live, its fills and what took out
+    // the rest told after it (user ruling 2026-11-22: Order State D only where nothing follows).
+    void acknowledged() {
+        if (!acknowledging_) return;
+        acknowledging_ = false;
+        emit_.holding = false;
+        const bool done = acknowledged_gone_ && acknowledged_taken_ == 0 && !acknowledged_told_;
+        if (acknowledged_replaced_ == 0) sim::emit_accepted(emit_.to, acknowledged_, done);
+        else sim::emit_replaced(emit_.to, acknowledged_replaced_, acknowledged_, done, acknowledged_showing_);
+        emit_.release();
+    }
+
+    matching::Order acknowledged_{};             // the order acknowledged, as the engine took it
+    std::uint64_t   acknowledged_replaced_ = 0;  // the id it replaced, where it is a replacement
+    std::size_t     acknowledged_book_ = 0;      // the book it is in
+    std::uint64_t   acknowledged_taken_ = 0;     // what has been taken of it since: filled, or lowered
+    bool            acknowledged_gone_ = false;  // has it been taken out: canceled, or eliminated
+    bool            acknowledged_told_ = false;  // was it a prevented match that took it out
+    bool            acknowledging_ = false;      // is an acknowledgement held
+    std::size_t     arriving_ = 0;               // the arrivals open, one inside another
+    matching::Showing acknowledged_showing_ = matching::Showing::Continued;   // what the book showed of it, where it is a replacement
+
+    Holding<Emit>               emit_;
     std::atomic<std::uint64_t>& trades_;
     Book                        book_;
     Day                         day_;

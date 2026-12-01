@@ -14,8 +14,10 @@
 #include <utility>
 #include <vector>
 #include "messages/OrderEntryRequestMessage.hpp"
+#include "messages/OrderModificationRequestMessage.hpp"
 #include "messages/OrderCancellationRequestMessage.hpp"
 #include "messages/OrderConfirmationMessage.hpp"
+#include "messages/OrderModificationConfirmationMessage.hpp"
 #include "messages/OrderCancellationConfirmationOrderEntryBody.hpp"
 #include "messages/TradeConfirmationMessage.hpp"
 #include "structs/MessageHeader.hpp"
@@ -23,9 +25,13 @@
 #include "NnfSession.hpp"
 #include "../ipc/IpcBus.hpp"
 #include "../ipc/structs/NewOrderMessage.hpp"
+#include "../ipc/structs/ReplaceOrderMessage.hpp"
 #include "../ipc/structs/CancelOrderMessage.hpp"
 #include "../ipc/structs/OrderCanceledMessage.hpp"
+#include "../ipc/structs/OrderEliminatedMessage.hpp"
 #include "../ipc/structs/TradeMessage.hpp"
+#include "../ipc/structs/OrderAcceptedMessage.hpp"
+#include "../ipc/structs/OrderReplacedMessage.hpp"
 
 namespace sim::orderentry {
 
@@ -51,9 +57,32 @@ struct Order {
     std::uint64_t remaining = 0;
     std::size_t account = 0;
     protocol::order_entry_request_message::fields_type entered{};   // what the client entered it with, which a response restates
+    protocol::order_entry_request_message request{};   // the request that admitted it, answered once the engine has it
+    std::uint64_t executed = 0;   // the shares it has executed, which an intended size counts
+    std::uint64_t replaced_id = 0;   // the order a replacement replaces, its number; 0 for an order entered
+    std::uint64_t replaced_reference{};   // and the reference it was known by
+    protocol::order_modification_request_message replace{};   // the replace that gave it, answered once the engine has it
 };
 
-// order_entry_request_message -> new_order_message  (NseFo.Ipc.Transforms.xml: nnf_order_entry)
+// The size an intended order size leaves open. OUCH 5.0's is "the maximum number of shares
+// that can potentially be executed in total", so it counts what the order has executed; what
+// it leaves open is that less those, and never more than the order has open now. It is an
+// approximation, to be revisited: it counts the executions the gateway has heard of, so one the
+// engine makes after the request and before the request reaches it is not counted. Being exact
+// needs the engine to count what each order has executed and work this out itself.
+inline std::uint64_t intended(std::uint64_t size, const Order& order) {
+    const std::uint64_t open = size > order.executed ? size - order.executed : 0;
+    return open < order.remaining ? open : order.remaining;
+}
+
+// The size a replace leaves open. OUCH 5.0's is the "Total number of shares liable, inclusive
+// of previous executions" on the order chain, which its replacement carries on; a replace may
+// raise it, so what it leaves open is that less those alone.
+inline std::uint64_t liable(std::uint64_t size, const Order& order) {
+    return size > order.executed ? size - order.executed : 0;
+}
+
+// order_entry_request_message -> new_order_message  (NseFo.Basic.Ipc.Transforms.xml: nnf_order_entry)
 inline ipc_ns::new_order_message to_nnf_order_entry(const protocol::order_entry_request_message& m, const Order& order) {
     (void)m;
     (void)order;
@@ -61,13 +90,30 @@ inline ipc_ns::new_order_message to_nnf_order_entry(const protocol::order_entry_
     out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.id));
     out.side.set(static_cast<value_of<decltype(out.side)>>([](auto value) { switch (static_cast<long long>(value)) { case 1: return 'B'; case 2: return 'S'; default: return 'B'; } }(m.fields.order_entry_body.buy_sell_indicator.get().value())));
     out.quantity.set(static_cast<value_of<decltype(out.quantity)>>(m.fields.order_entry_body.volume.get().value()));
-    out.price.set(static_cast<value_of<decltype(out.price)>>(m.fields.order_entry_body.price.get().value()));
+    out.price.set(static_cast<long long>(m.fields.order_entry_body.price.get().value()) == 0 ? std::nullopt : std::make_optional<value_of<decltype(out.price)>>(static_cast<value_of<decltype(out.price)>>(m.fields.order_entry_body.price.get().value())));
     out.token.set(m.fields.order_entry_body.token_no.get().value());
+    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>(((m.fields.order_entry_body.st_order_flags.has_ioc()) ? 1 : 0)));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
 
-// order_cancellation_request_message -> cancel_order_message  (NseFo.Ipc.Transforms.xml: nnf_order_cancel)
+// order_modification_request_message -> replace_order_message  (NseFo.Basic.Ipc.Transforms.xml: nnf_order_modification)
+inline ipc_ns::replace_order_message to_nnf_order_modification(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    ipc_ns::replace_order_message out{};
+    out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.replaced_id));
+    out.replacement_id.set(static_cast<value_of<decltype(out.replacement_id)>>(order.id));
+    out.token.set(order.entered.order_entry_body.token_no.get().value());
+    out.side.set(static_cast<value_of<decltype(out.side)>>([](auto value) { switch (static_cast<long long>(value)) { case 1: return 'B'; case 2: return 'S'; default: return 'B'; } }(order.entered.order_entry_body.buy_sell_indicator.get().value())));
+    out.quantity.set(static_cast<value_of<decltype(out.quantity)>>(liable(static_cast<std::uint64_t>(m.fields.order_entry_body.volume.get().value()), order)));
+    out.price.set(static_cast<long long>(m.fields.order_entry_body.price.get().value()) == 0 ? std::nullopt : std::make_optional<value_of<decltype(out.price)>>(static_cast<value_of<decltype(out.price)>>(m.fields.order_entry_body.price.get().value())));
+    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>(((m.fields.order_entry_body.st_order_flags.has_ioc()) ? 1 : 0)));
+    out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
+    return out;
+}
+
+// order_cancellation_request_message -> cancel_order_message  (NseFo.Basic.Ipc.Transforms.xml: nnf_order_cancel)
 inline ipc_ns::cancel_order_message to_nnf_order_cancel(const protocol::order_cancellation_request_message& m, const Order& order) {
     (void)m;
     (void)order;
@@ -77,7 +123,7 @@ inline ipc_ns::cancel_order_message to_nnf_order_cancel(const protocol::order_ca
     return out;
 }
 
-// order_entry_request_message -> order_confirmation_message  (NseFo.Ipc.Transforms.xml: nnf_order_confirmation)
+// order_entry_request_message -> order_confirmation_message  (NseFo.Basic.Ipc.Transforms.xml: nnf_order_confirmation)
 inline protocol::order_confirmation_message to_nnf_order_confirmation(const protocol::order_entry_request_message& m, const Order& order) {
     (void)m;
     (void)order;
@@ -86,11 +132,27 @@ inline protocol::order_confirmation_message to_nnf_order_confirmation(const prot
     out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
     out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
     out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.total_volume_remaining.set(m.fields.order_entry_body.volume.get().value());
     out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    out.fields.order_entry_body.st_order_flags.set(m.fields.order_entry_body.st_order_flags.get().value());
     return out;
 }
 
-// order_canceled_message -> order_cancellation_confirmation_order_entry_body  (NseFo.Ipc.Transforms.xml: nnf_cancel_confirmation)
+// order_modification_request_message -> order_modification_confirmation_message  (NseFo.Basic.Ipc.Transforms.xml: nnf_modification_confirmation)
+inline protocol::order_modification_confirmation_message to_nnf_modification_confirmation(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_modification_confirmation_message out{};
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.id));
+    out.fields.order_entry_body.token_no.set(order.entered.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    out.fields.order_entry_body.st_order_flags.set(m.fields.order_entry_body.st_order_flags.get().value());
+    return out;
+}
+
+// order_canceled_message -> order_cancellation_confirmation_order_entry_body  (NseFo.Basic.Ipc.Transforms.xml: nnf_cancel_confirmation)
 inline protocol::order_cancellation_confirmation_order_entry_body to_nnf_cancel_confirmation(const ipc_ns::order_canceled_message& m, const Order& order) {
     (void)m;
     (void)order;
@@ -101,7 +163,18 @@ inline protocol::order_cancellation_confirmation_order_entry_body to_nnf_cancel_
     return out;
 }
 
-// trade_message -> trade_confirmation_message  (NseFo.Ipc.Transforms.xml: nnf_trade_resting)
+// order_eliminated_message -> order_cancellation_confirmation_order_entry_body  (NseFo.Basic.Ipc.Transforms.xml: nnf_eliminated)
+inline protocol::order_cancellation_confirmation_order_entry_body to_nnf_eliminated(const ipc_ns::order_eliminated_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_cancellation_confirmation_order_entry_body out{};
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.total_volume_remaining.set(static_cast<value_of<decltype(out.fields.order_entry_body.total_volume_remaining)>>(m.quantity.get().value()));
+    return out;
+}
+
+// trade_message -> trade_confirmation_message  (NseFo.Basic.Ipc.Transforms.xml: nnf_trade_resting)
 inline protocol::trade_confirmation_message to_nnf_trade_resting(const ipc_ns::trade_message& m, const Order& order) {
     (void)m;
     (void)order;
@@ -109,13 +182,13 @@ inline protocol::trade_confirmation_message to_nnf_trade_resting(const ipc_ns::t
     out.fields.response_order_number.set(static_cast<value_of<decltype(out.fields.response_order_number)>>(order.reference));
     out.fields.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
     out.fields.fill_quantity.set(static_cast<value_of<decltype(out.fields.fill_quantity)>>(m.quantity.get().value()));
-    out.fields.fill_price.set(static_cast<value_of<decltype(out.fields.fill_price)>>(m.price.get().value()));
+    out.fields.fill_price.set(static_cast<value_of<decltype(out.fields.fill_price)>>(m.price.get().value_or(0)));
     out.fields.token.set(m.token.get().value());
     out.fields.fill_number.set(static_cast<value_of<decltype(out.fields.fill_number)>>(m.execution_id.get().value()));
     return out;
 }
 
-// trade_message -> trade_confirmation_message  (NseFo.Ipc.Transforms.xml: nnf_trade_aggressor)
+// trade_message -> trade_confirmation_message  (NseFo.Basic.Ipc.Transforms.xml: nnf_trade_aggressor)
 inline protocol::trade_confirmation_message to_nnf_trade_aggressor(const ipc_ns::trade_message& m, const Order& order) {
     (void)m;
     (void)order;
@@ -123,7 +196,7 @@ inline protocol::trade_confirmation_message to_nnf_trade_aggressor(const ipc_ns:
     out.fields.response_order_number.set(static_cast<value_of<decltype(out.fields.response_order_number)>>(order.reference));
     out.fields.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
     out.fields.fill_quantity.set(static_cast<value_of<decltype(out.fields.fill_quantity)>>(m.quantity.get().value()));
-    out.fields.fill_price.set(static_cast<value_of<decltype(out.fields.fill_price)>>(m.price.get().value()));
+    out.fields.fill_price.set(static_cast<value_of<decltype(out.fields.fill_price)>>(m.price.get().value_or(0)));
     out.fields.token.set(m.token.get().value());
     out.fields.fill_number.set(static_cast<value_of<decltype(out.fields.fill_number)>>(m.execution_id.get().value()));
     return out;
@@ -137,7 +210,13 @@ class Gateway {
 public:
     using Send = std::function<void(const char*, std::size_t)>;
 
-    explicit Gateway(Emit emit) : emit_(emit) {}
+    // One of the venue's gateways, a gateway for each client. Each numbers the orders it admits
+    // in an interleave of its own - the k-th of n gateways k, k + n, k + 2n ... - so no two of them
+    // give one number, and none has to ask another what it gave. The simulator's own scheme:
+    // Nasdaq's feeds show orders numbered by the engine as they arrive, not by any gateway.
+    // A gateway on its own - a test's - numbers from one, as the one gateway does.
+    // Its place in that interleave is its port's too, and so names the Account the port is bound to.
+    explicit Gateway(Emit emit, std::uint64_t first = 1, std::uint64_t step = 1) : emit_(emit), account_(first), next_id_(first), step_(step) {}
 
     // A login the gateway accepts; with none registered, any login is accepted.
     void allow(std::string username, std::string password) { credentials_[std::move(username)] = std::move(password); }
@@ -173,12 +252,32 @@ public:
         fill(m.order_id.get().value(), m.quantity.get().value());
     }
 
+    // The engine's order_eliminated_message: answered to the client owning each order it names.
+    void on_event(const ipc_ns::order_eliminated_message& m) {
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_nnf_eliminated(m, found->second));
+        fill(m.order_id.get().value(), m.quantity.get().value());
+    }
+
     // The engine's trade_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::trade_message& m) {
         if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) respond(to_nnf_trade_resting(m, found->second));
         if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) respond(to_nnf_trade_aggressor(m, found->second));
+        if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
         fill(m.resting_order_id.get().value(), m.quantity.get().value());
+        if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
         fill(m.aggressor_order_id.get().value(), m.quantity.get().value());
+    }
+
+    // The engine's order_accepted_message: answered to the client owning each order it names.
+    void on_event(const ipc_ns::order_accepted_message& m) {
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_nnf_order_confirmation(found->second.request, found->second));
+    }
+
+    // The engine's order_replaced_message: answered to the client owning each order it names.
+    void on_event(const ipc_ns::order_replaced_message& m) {
+        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) respond(to_nnf_modification_confirmation(found->second.replace, found->second));
+        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) found->second.remaining = m.quantity.get().value();
+        if (m.order_id.get().value() != m.replacement_id.get().value()) close(m.order_id.get().value());
     }
 
 private:
@@ -220,14 +319,33 @@ private:
             case static_cast<decltype(selector)>(2000): {
                 if (packet.size() < fixed_size<protocol::order_entry_request_message>()) return;
                 const auto& m = *protocol::order_entry_request_message::parse(bytes);
-                Order order{ ++next_id_, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ };
+                Order order{ numbered(), static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ };
+                order.reference = static_cast<decltype(order.reference)>(order.id);   // the number the venue gave it, which its client names it by
                 auto ipc = to_nnf_order_entry(m, order);
                 order.remaining = ipc.quantity.get().value();
                 order.entered = m.fields;
+                std::memcpy(&order.request, packet.data(), std::min(packet.size(), sizeof order.request));   // as much of it as arrived
                 orders_[order.id] = order;
                 references_[order.reference] = order.id;
-                respond(to_nnf_order_confirmation(m, order));
                 detail_ipc::emit_framed(emit_, 'N', ipc);
+                return;
+            }
+            case static_cast<decltype(selector)>(2040): {
+                if (packet.size() < fixed_size<protocol::order_modification_request_message>()) return;
+                const auto& m = *protocol::order_modification_request_message::parse(bytes);
+                const auto key = static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value());
+                const auto found = references_.find(key);
+                if (found == references_.end()) return;
+                const Order& replaced = orders_.at(found->second);
+                Order order = replaced;
+                order.replaced_id = replaced.id;
+                order.replaced_reference = replaced.reference;
+                std::memcpy(&order.replace, packet.data(), std::min(packet.size(), sizeof order.replace));   // as much of it as arrived
+                auto ipc = to_nnf_order_modification(m, order);
+                order.remaining = ipc.quantity.get().value();
+                orders_[order.id] = order;
+                references_[order.reference] = order.id;
+                detail_ipc::emit_framed(emit_, 'M', ipc);
                 return;
             }
             case static_cast<decltype(selector)>(2070): {
@@ -270,14 +388,22 @@ private:
         orders_.erase(found);
     }
 
+    // The number of the next order admitted, and the gateway's next after it.
+    std::uint64_t numbered() {
+        const std::uint64_t id = next_id_;
+        next_id_ += step_;
+        return id;
+    }
+
     Emit emit_;
     std::map<std::size_t, std::unique_ptr<Client>> clients_;
     std::size_t next_client_ = 0;   // session numbers, never reused
     std::map<std::string, std::string, std::less<>> credentials_;
-    std::size_t account_ = 0;   // the Account its port is bound to: the venue's one gateway's
+    std::size_t account_;   // the Account its port is bound to: the gateway's place among the venue's gateways
     std::map<std::uint64_t, Order> orders_;
     std::map<std::uint64_t, std::uint64_t> references_;   // each open order, by the reference the Account entered it under
-    std::uint64_t next_id_ = 0;
+    std::uint64_t next_id_;   // the number the next order admitted is given
+    std::uint64_t step_;      // how many gateways number in turn
 };
 
 }

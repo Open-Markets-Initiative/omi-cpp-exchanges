@@ -11,7 +11,7 @@
 namespace matching {
 
 // The phases the chart states. The day starts in the first of them.
-enum class Phase : std::uint8_t { Continuous, Closed };
+enum class Phase : std::uint8_t { Continuous };
 
 // The trading day. An order is given to the phase the venue is in, which
 // crosses it, takes it out of the book, or refuses it, as the chart says.
@@ -30,7 +30,6 @@ public:
     void on_new_order(Order order) {
         switch (phase_) {
             case Phase::Continuous: engine_.on_new_order(order); return;
-            case Phase::Closed: on_refused_(order); return;
         }
     }
 
@@ -39,21 +38,23 @@ public:
     bool on_cancel(std::uint64_t id) {
         switch (phase_) {
             case Phase::Continuous: return engine_.on_cancel(id);
-            case Phase::Closed: return false;
         }
         return false;
     }
 
-    // Close: Continuous to Closed
-    bool close() {
-        if (moved(Phase::Continuous, Phase::Closed)) return true;
-        return false;
-    }
-
-    // Open: Closed to Continuous
-    bool open() {
-        if (moved(Phase::Closed, Phase::Continuous)) return true;
-        return false;
+    // A replace: the order as it now stands, under the id it already has. It is taken
+    // out and given again as the phase it arrives in says, so it loses its place; one
+    // that was not in the book to take out is refused.
+    // A replace: the replacement as it is to stand, under its own id, and the order it replaces.
+    // One that only lowers the quantity, at the price the order rests at, is lowered where it
+    // stands and keeps its place and its id. Any other takes the order out and gives the
+    // replacement as the phase it arrives in gives an order: what of it rests is the replace,
+    // and one that rests nothing is the replace with nothing left. A refusal leaves the order
+    // as it rests.
+    void on_replace(Order order, [[maybe_unused]] std::uint64_t replaced) {
+        switch (phase_) {
+            case Phase::Continuous: if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
+        }
     }
 
 private:

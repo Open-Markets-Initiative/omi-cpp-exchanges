@@ -3,6 +3,7 @@
 #include <cstddef>
 #include "../types/Timestamp.hpp"
 #include "../types/OrderId.hpp"
+#include "../types/Symbol.hpp"
 
 namespace iex::iexequities::basicmatchingengine::ipc::v2026 {
 
@@ -14,6 +15,7 @@ struct order_canceled_message {
 
     ipc_basicmatchingengine::timestamp timestamp;
     ipc_basicmatchingengine::order_id order_id;
+    ipc_basicmatchingengine::symbol symbol;
 
     // parse method
     static order_canceled_message* parse(std::byte* buffer) {
@@ -29,7 +31,8 @@ struct order_canceled_message {
 // layout verification
 static_assert(offsetof(order_canceled_message, timestamp) == 0, "unexpected offset of order_canceled_message::timestamp");
 static_assert(offsetof(order_canceled_message, order_id) == 8, "unexpected offset of order_canceled_message::order_id");
-static_assert(sizeof(order_canceled_message) == 16, "unexpected sizeof order_canceled_message");
+static_assert(offsetof(order_canceled_message, symbol) == 16, "unexpected offset of order_canceled_message::symbol");
+static_assert(sizeof(order_canceled_message) == 24, "unexpected sizeof order_canceled_message");
 
 #pragma pack(pop)
 }

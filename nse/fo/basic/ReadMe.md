@@ -1,7 +1,7 @@
 # Nse Futures and Options Basic Simulator
 
-Generated exchange simulator for Nse Futures and Options Basic: an order-entry gateway, an always open price-time matching engine,
-market data feed publishers
+Generated exchange simulator for Nse Futures and Options Basic: an order-entry gateway for each client, an always open price-time matching engine,
+a market data feed publisher
 and traders that exercise the exchange end to end. Every link between two components carries
 framed Nse.NseFo.BasicMatchingEngine.Ipc.v2026 messages: the gateway owns the client sockets, the engine owns the
 book, and each feed owns its market data.
@@ -33,6 +33,26 @@ process/               one binary, a thread per component - deterministic, the r
 | Always Open | Nse.NseFo.FuturesAndOptions.Basic.TradingSession |
 | Internal Messaging | Nse.NseFo.BasicMatchingEngine.Ipc.v2026 |
 
+## Orders and Clients
+
+What a new order may be, as the venue's internal messaging carries it:
+
+| Order | What it may be |
+| --- | --- |
+| Type | Market, Limit |
+| Time in force | Day (`0`), Ioc (`1`) |
+
+The clients the order entry admits, each at every gateway, and the port each logs in at: a port of
+its own where the venue runs a gateway for each client, its traders' where it runs one for each
+trader - any, for a client no trader logs in as - and the order entry's own where its gateway is
+shared:
+
+| Client | Logs in at | Traders |
+| --- | --- | --- |
+| 10001 | Nnf 10901 | MakerBasic |
+| 10002 | Nnf 10902 | TakerBasic |
+| 10003 | Nnf 10903 | - |
+
 ## Always Open
 
 The engine runs `Nse.NseFo.FuturesAndOptions.Basic.TradingSession`: one phase, whatever the time, in which an order
@@ -60,7 +80,7 @@ Runtime endpoints are read from simulator.ini at process start:
 
 | Connection | Default |
 | --- | --- |
-| Order entry (Tcp) | 127.0.0.1:10900 |
+| Order entry (Tcp) | 127.0.0.1:10901 (MakerBasic), 10902 (TakerBasic), 10903 (10003) |
 | Mtbt feed (Udp multicast) | 239.70.70.61:17761 |
 
 Recording output (order-entry log, market data captures) lands under `recordings/`.

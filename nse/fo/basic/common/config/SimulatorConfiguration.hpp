@@ -16,6 +16,10 @@ struct Endpoint { std::string host; unsigned short port; };
 
 struct RuntimeConfig {
     Endpoint order_entry;
+    // Each client's gateway listens on a port of its own, on the order entry's host.
+    unsigned short gateway10001_port;
+    unsigned short gateway10002_port;
+    unsigned short gateway10003_port;
     Endpoint mtbt_feed;
     std::string recording_directory;
     // How the venue keeps time: its mode, the time of day its day starts at, and the zone that is in.
@@ -33,6 +37,9 @@ inline RuntimeConfig load_config(int argc, char** argv) {
     options.add_options()
         ("order-entry.host", po::value<std::string>(&c.order_entry.host)->default_value("127.0.0.1"))
         ("order-entry.port", po::value<unsigned short>(&c.order_entry.port)->default_value(10900))
+        ("gateway-10001.port", po::value<unsigned short>(&c.gateway10001_port)->default_value(10901))
+        ("gateway-10002.port", po::value<unsigned short>(&c.gateway10002_port)->default_value(10902))
+        ("gateway-10003.port", po::value<unsigned short>(&c.gateway10003_port)->default_value(10903))
         ("feed-mtbt.group", po::value<std::string>(&c.mtbt_feed.host)->default_value("239.70.70.61"))
         ("feed-mtbt.port", po::value<unsigned short>(&c.mtbt_feed.port)->default_value(17761))
         ("recording.directory", po::value<std::string>(&c.recording_directory)->default_value("recordings"))

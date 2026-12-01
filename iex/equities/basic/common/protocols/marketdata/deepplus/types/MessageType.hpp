@@ -16,33 +16,17 @@ struct message_type {
         system_event_message = 'S',
         security_directory_message = 'D',
         trading_status_message = 'H',
-        retail_liquidity_indicator_message = 'I',
-        operational_halt_status_message = 'O',
-        short_sale_price_test_status_message = 'P',
-        security_event_message = 'E',
         add_order_message = 'a',
-        order_modify_message = 'M',
         order_delete_message = 'R',
-        order_executed_message = 'L',
-        trade_message = 'T',
-        trade_break_message = 'B',
-        clear_book_message = 'C'
+        order_executed_message = 'L'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 14> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 6> from_string_map = {{
         {"Add Order Message", enum_type::add_order_message},
-        {"Clear Book Message", enum_type::clear_book_message},
-        {"Operational Halt Status Message", enum_type::operational_halt_status_message},
         {"Order Delete Message", enum_type::order_delete_message},
         {"Order Executed Message", enum_type::order_executed_message},
-        {"Order Modify Message", enum_type::order_modify_message},
-        {"Retail Liquidity Indicator Message", enum_type::retail_liquidity_indicator_message},
         {"Security Directory Message", enum_type::security_directory_message},
-        {"Security Event Message", enum_type::security_event_message},
-        {"Short Sale Price Test Status Message", enum_type::short_sale_price_test_status_message},
         {"System Event Message", enum_type::system_event_message},
-        {"Trade Break Message", enum_type::trade_break_message},
-        {"Trade Message", enum_type::trade_message},
         {"Trading Status Message", enum_type::trading_status_message}
     }};
 
@@ -51,17 +35,9 @@ struct message_type {
             case enum_type::system_event_message: return "System Event Message";
             case enum_type::security_directory_message: return "Security Directory Message";
             case enum_type::trading_status_message: return "Trading Status Message";
-            case enum_type::retail_liquidity_indicator_message: return "Retail Liquidity Indicator Message";
-            case enum_type::operational_halt_status_message: return "Operational Halt Status Message";
-            case enum_type::short_sale_price_test_status_message: return "Short Sale Price Test Status Message";
-            case enum_type::security_event_message: return "Security Event Message";
             case enum_type::add_order_message: return "Add Order Message";
-            case enum_type::order_modify_message: return "Order Modify Message";
             case enum_type::order_delete_message: return "Order Delete Message";
             case enum_type::order_executed_message: return "Order Executed Message";
-            case enum_type::trade_message: return "Trade Message";
-            case enum_type::trade_break_message: return "Trade Break Message";
-            case enum_type::clear_book_message: return "Clear Book Message";
             default: return "unknown";
         }
     }
@@ -104,7 +80,7 @@ struct message_type {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::clear_book_message);
+            set(enum_type::order_executed_message);
     }
 
   protected:

@@ -91,38 +91,59 @@ jobs:
         run: python3 common/tests/Connections.py
 
       - name: Configure Nse Futures and Options Basic Simulator
-        run: cmake -S nse/fo/basic -B build/nse/fo/basic -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S nse/fo/20260907/basic -B build/nse/fo/20260907/basic -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Nse Futures and Options Basic Simulator
-        run: cmake --build build/nse/fo/basic --parallel $(nproc)
+        run: cmake --build build/nse/fo/20260907/basic --parallel $(nproc)
 
       - name: Test Nse Futures and Options Basic Simulator
-        run: ./build/nse/fo/basic/simulator_tests
+        run: ./build/nse/fo/20260907/basic/simulator_tests
 
       - name: Run Nse Futures and Options Basic Simulator
-        working-directory: nse/fo/basic
-        run: ../../../build/nse/fo/basic/nse_simulator
+        working-directory: nse/fo/20260907/basic
+        run: ../../../../build/nse/fo/20260907/basic/nse_simulator
 
       - name: Configure Nse Futures and Options Simulator
-        run: cmake -S nse/fo -B build/nse/fo -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S nse/fo/20260907/open -B build/nse/fo/20260907/open -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Nse Futures and Options Simulator
-        run: cmake --build build/nse/fo --parallel $(nproc)
+        run: cmake --build build/nse/fo/20260907/open --parallel $(nproc)
 
       - name: Test Nse Futures and Options Simulator
-        run: ./build/nse/fo/simulator_tests
+        run: ./build/nse/fo/20260907/open/simulator_tests
 
       - name: Run Nse Futures and Options Simulator
-        working-directory: nse/fo
-        run: ../../build/nse/fo/nse_simulator
+        working-directory: nse/fo/20260907/open
+        run: ../../../../build/nse/fo/20260907/open/nse_simulator
 
       - name: Verify Nse Futures and Options Components (system)
-        working-directory: nse/fo/system
-        run: bash verify.sh ../../../build/nse/fo 8
+        working-directory: nse/fo/20260907/open/system
+        run: bash verify.sh ../../../../../build/nse/fo/20260907/open 8
 
       - name: Verify Nse Futures and Options Components (distributed)
-        working-directory: nse/fo/distributed
-        run: bash verify.sh ../../../build/nse/fo 8
+        working-directory: nse/fo/20260907/open/distributed
+        run: bash verify.sh ../../../../../build/nse/fo/20260907/open 8
+
+      - name: Configure Nse Futures and Options Session Simulator
+        run: cmake -S nse/fo/20260907/session -B build/nse/fo/20260907/session -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Nse Futures and Options Session Simulator
+        run: cmake --build build/nse/fo/20260907/session --parallel $(nproc)
+
+      - name: Test Nse Futures and Options Session Simulator
+        run: ./build/nse/fo/20260907/session/simulator_tests
+
+      - name: Run Nse Futures and Options Session Simulator
+        working-directory: nse/fo/20260907/session
+        run: ../../../../build/nse/fo/20260907/session/nse_simulator
+
+      - name: Verify Nse Futures and Options Session Components (system)
+        working-directory: nse/fo/20260907/session/system
+        run: bash verify.sh ../../../../../build/nse/fo/20260907/session 8
+
+      - name: Verify Nse Futures and Options Session Components (distributed)
+        working-directory: nse/fo/20260907/session/distributed
+        run: bash verify.sh ../../../../../build/nse/fo/20260907/session 8
 
       - name: Configure Nasdaq Stock Market Basic Simulator
         run: cmake -S nasdaq/equities/basic -B build/nasdaq/equities/basic -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14

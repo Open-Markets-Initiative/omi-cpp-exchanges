@@ -16,16 +16,11 @@ struct Endpoint { std::string host; unsigned short port; };
 
 struct RuntimeConfig {
     Endpoint order_entry;
-    // Each trader's gateway listens on a port of its own, on the order entry's host.
-    unsigned short gatewaymakerbasic_port;
-    unsigned short gatewaytakerbasic_port;
-    unsigned short gatewayreplay_port;
-    unsigned short gatewayrequests_port;
+    // Each client's gateway listens on a port of its own, on the order entry's host.
+    unsigned short gatewaymaker1_port;
+    unsigned short gatewaytaker1_port;
+    unsigned short gatewaytester_port;
     Endpoint totalview_feed;
-    std::string glimpse_replay_host;   // the interface its clients dial
-    unsigned short glimpse_replay_port;
-    std::string totalviewtcp_replay_host;   // the interface its clients dial
-    unsigned short totalviewtcp_replay_port;
     std::string recording_directory;
     // How the venue keeps time: its mode, the time of day its day starts at, and the zone that is in.
     std::string clock_mode;
@@ -42,16 +37,11 @@ inline RuntimeConfig load_config(int argc, char** argv) {
     options.add_options()
         ("order-entry.host", po::value<std::string>(&c.order_entry.host)->default_value("127.0.0.1"))
         ("order-entry.port", po::value<unsigned short>(&c.order_entry.port)->default_value(15001))
-        ("gateway-makerbasic.port", po::value<unsigned short>(&c.gatewaymakerbasic_port)->default_value(15011))
-        ("gateway-takerbasic.port", po::value<unsigned short>(&c.gatewaytakerbasic_port)->default_value(15012))
-        ("gateway-replay.port", po::value<unsigned short>(&c.gatewayreplay_port)->default_value(15013))
-        ("gateway-requests.port", po::value<unsigned short>(&c.gatewayrequests_port)->default_value(15014))
+        ("gateway-maker1.port", po::value<unsigned short>(&c.gatewaymaker1_port)->default_value(15011))
+        ("gateway-taker1.port", po::value<unsigned short>(&c.gatewaytaker1_port)->default_value(15012))
+        ("gateway-tester.port", po::value<unsigned short>(&c.gatewaytester_port)->default_value(15013))
         ("feed-totalview.group", po::value<std::string>(&c.totalview_feed.host)->default_value("233.54.12.111"))
         ("feed-totalview.port", po::value<unsigned short>(&c.totalview_feed.port)->default_value(26477))
-        ("replay-glimpse.host", po::value<std::string>(&c.glimpse_replay_host)->default_value("127.0.0.1"))
-        ("replay-glimpse.port", po::value<unsigned short>(&c.glimpse_replay_port)->default_value(15002))
-        ("replay-totalviewtcp.host", po::value<std::string>(&c.totalviewtcp_replay_host)->default_value("127.0.0.1"))
-        ("replay-totalviewtcp.port", po::value<unsigned short>(&c.totalviewtcp_replay_port)->default_value(15003))
         ("recording.directory", po::value<std::string>(&c.recording_directory)->default_value("recordings"))
         ("clock.mode", po::value<std::string>(&c.clock_mode)->default_value("Elapsed"))
         ("clock.start", po::value<std::string>(&c.clock_start)->default_value("09:30"))

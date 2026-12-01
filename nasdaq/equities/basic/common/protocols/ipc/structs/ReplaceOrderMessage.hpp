@@ -10,36 +10,24 @@
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
 #include "../types/TimeInForce.hpp"
-#include "../types/Display.hpp"
-#include "../types/CrossType.hpp"
-#include "../types/Peg.hpp"
-#include "../types/MinQty.hpp"
-#include "../types/PegOffset.hpp"
-#include "../types/PostOnly.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::basicmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_basicmatchingengine = ::nasdaq::nsmequities::basicmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct replace_order_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::sequence sequence;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::replacement_id replacement_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::side side;
-    ipc_matchingengine::price price;
-    ipc_matchingengine::quantity quantity;
-    ipc_matchingengine::time_in_force time_in_force;
-    ipc_matchingengine::display display;
-    ipc_matchingengine::cross_type cross_type;
-    ipc_matchingengine::peg peg;
-    ipc_matchingengine::min_qty min_qty;
-    ipc_matchingengine::peg_offset peg_offset;
-    ipc_matchingengine::post_only post_only;
+    ipc_basicmatchingengine::timestamp timestamp;
+    ipc_basicmatchingengine::sequence sequence;
+    ipc_basicmatchingengine::order_id order_id;
+    ipc_basicmatchingengine::replacement_id replacement_id;
+    ipc_basicmatchingengine::symbol symbol;
+    ipc_basicmatchingengine::side side;
+    ipc_basicmatchingengine::price price;
+    ipc_basicmatchingengine::quantity quantity;
+    ipc_basicmatchingengine::time_in_force time_in_force;
 
     // parse method
     static replace_order_message* parse(std::byte* buffer) {
@@ -62,13 +50,7 @@ static_assert(offsetof(replace_order_message, side) == 40, "unexpected offset of
 static_assert(offsetof(replace_order_message, price) == 41, "unexpected offset of replace_order_message::price");
 static_assert(offsetof(replace_order_message, quantity) == 49, "unexpected offset of replace_order_message::quantity");
 static_assert(offsetof(replace_order_message, time_in_force) == 53, "unexpected offset of replace_order_message::time_in_force");
-static_assert(offsetof(replace_order_message, display) == 54, "unexpected offset of replace_order_message::display");
-static_assert(offsetof(replace_order_message, cross_type) == 55, "unexpected offset of replace_order_message::cross_type");
-static_assert(offsetof(replace_order_message, peg) == 56, "unexpected offset of replace_order_message::peg");
-static_assert(offsetof(replace_order_message, min_qty) == 57, "unexpected offset of replace_order_message::min_qty");
-static_assert(offsetof(replace_order_message, peg_offset) == 61, "unexpected offset of replace_order_message::peg_offset");
-static_assert(offsetof(replace_order_message, post_only) == 65, "unexpected offset of replace_order_message::post_only");
-static_assert(sizeof(replace_order_message) == 66, "unexpected sizeof replace_order_message");
+static_assert(sizeof(replace_order_message) == 54, "unexpected sizeof replace_order_message");
 
 #pragma pack(pop)
 }

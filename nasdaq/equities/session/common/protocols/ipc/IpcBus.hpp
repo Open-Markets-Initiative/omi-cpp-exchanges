@@ -26,6 +26,8 @@
 #include "structs/BookEndMessage.hpp"
 #include "structs/BreakTradeMessage.hpp"
 #include "structs/TradeBrokenMessage.hpp"
+#include "structs/PriceTestMessage.hpp"
+#include "structs/InstrumentMessage.hpp"
 #include "structs/CancelPendingMessage.hpp"
 #include "structs/ReduceRefusedMessage.hpp"
 #include "structs/OrderRefusedMessage.hpp"
@@ -234,6 +236,19 @@ constexpr std::optional<matching::Cross> cross_of(Code code) {
     }
 }
 
+// The auction a question asks about, as the internal messaging model codes it; none for a code it does not know,
+// which no day collects for.
+inline matching::Cross asked_about(char code) {
+    switch (code) {
+        case 'O': return matching::Cross::Opening;
+        case 'I': return matching::Cross::Intraday;
+        case 'C': return matching::Cross::Closing;
+        case 'A': return matching::Cross::Extended;
+        default: break;
+    }
+    return matching::Cross::None;
+}
+
 
 // Why the engine refused an order: its type, or how long it lives, is none the engine has.
 enum class Refusal { Lifetime, Phase, Cross, Peg, Type, Aggressive, Unreferenced, Slid, FatFinger, LimitProtection };
@@ -282,6 +297,8 @@ struct IpcType {
     static constexpr char BookEnd            = 'V';
     static constexpr char BreakTrade         = 'k';
     static constexpr char TradeBroken        = 'b';
+    static constexpr char PriceTest          = 'r';
+    static constexpr char Instrument         = 'i';
 };
 
 // The instruments the engine trades, a book for each, in the order the venue declares them:
@@ -307,6 +324,7 @@ inline bool stamp_sequence(char* frame, std::size_t length, std::uint64_t sequen
         case IpcType::Clock: { if (length < 3 + sizeof(ipc_ns::clock_message)) return false; auto* m = ipc_ns::clock_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::BookRequest: { if (length < 3 + sizeof(ipc_ns::book_request_message)) return false; auto* m = ipc_ns::book_request_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::BreakTrade: { if (length < 3 + sizeof(ipc_ns::break_trade_message)) return false; auto* m = ipc_ns::break_trade_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
+        case IpcType::Instrument: { if (length < 3 + sizeof(ipc_ns::instrument_message)) return false; auto* m = ipc_ns::instrument_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         default: return false;
     }
 }
@@ -326,6 +344,7 @@ inline std::uint64_t sequence_of(std::string_view bytes) {
         case IpcType::Clock: return bytes.size() < 3 + sizeof(ipc_ns::clock_message) ? 0 : ipc_ns::clock_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::BookRequest: return bytes.size() < 3 + sizeof(ipc_ns::book_request_message) ? 0 : ipc_ns::book_request_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::BreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::break_trade_message) ? 0 : ipc_ns::break_trade_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
+        case IpcType::Instrument: return bytes.size() < 3 + sizeof(ipc_ns::instrument_message) ? 0 : ipc_ns::instrument_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         default: return 0;
     }
 }
@@ -345,6 +364,7 @@ inline std::int64_t time_of(std::string_view bytes) {
         case IpcType::Clock: return bytes.size() < 3 + sizeof(ipc_ns::clock_message) ? 0 : static_cast<std::int64_t>(ipc_ns::clock_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::BookRequest: return bytes.size() < 3 + sizeof(ipc_ns::book_request_message) ? 0 : static_cast<std::int64_t>(ipc_ns::book_request_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::BreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::break_trade_message) ? 0 : static_cast<std::int64_t>(ipc_ns::break_trade_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
+        case IpcType::Instrument: return bytes.size() < 3 + sizeof(ipc_ns::instrument_message) ? 0 : static_cast<std::int64_t>(ipc_ns::instrument_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         default: return 0;
     }
 }
@@ -522,7 +542,7 @@ public:
                     *peg,
                     market ? matching::market(side) : m->price.get().value(),
                     static_cast<std::int64_t>(m->peg_offset.get().value()),
-                    0,
+                    (m->expire_time.get().value() == 0 ? std::int64_t{0} : static_cast<std::int64_t>(m->timestamp.get().value()) + static_cast<std::int64_t>(m->expire_time.get().value()) * 1000000000),
                     static_cast<std::uint64_t>(m->min_qty.get().value()),
                     (static_cast<char>(m->post_only.get().value()) == 'P' || static_cast<char>(m->post_only.get().value()) == 'C'),
                     static_cast<char>(m->trade_now.get().value()) == 'Y',
@@ -579,10 +599,21 @@ public:
                 }
             }
             case IpcType::ImbalanceRequest: {
-                if constexpr (requires { engine_.indicate(bool{}); }) {
+                if constexpr (requires { engine_.indicate(bool{}, matching::Cross{}); }) {
                     if (bytes.size() < 3 + sizeof(ipc_ns::imbalance_request_message)) return false;
                     const auto* m = ipc_ns::imbalance_request_message::parse(const_cast<std::byte*>(data));
-                    engine_.indicate(static_cast<char>(m->early.get().value()) == 'Y');   // asked for early: no indicative prices
+                    const auto asked = asked_about(static_cast<char>(m->cross.get().value()));   // the auction asked about; early, without indicative prices
+                    if (const auto named = m->symbol.get_trimmed().value(); named != decltype(named){}) {   // one security's day alone
+                        if constexpr (requires { engine_.of(named); }) {
+                            auto* one = engine_.of(named);
+                            if (one == nullptr) return false;
+                            one->indicate(static_cast<char>(m->early.get().value()) == 'Y', asked);
+                            return true;
+                        } else {
+                            return false;
+                        }
+                    }
+                    engine_.indicate(static_cast<char>(m->early.get().value()) == 'Y', asked);
                     return true;
                 } else {
                     return false;
@@ -645,7 +676,7 @@ struct IgnoreEvent {
 
 // Event-side endpoint: decodes engine events off the bus and hands them to the
 // consumers (feed publishers / gateway exec reports) as matching types.
-template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent, typename OnCrossed = IgnoreEvent, typename OnIndicated = IgnoreEvent, typename OnReplaced = IgnoreEvent, typename OnReduced = IgnoreEvent, typename OnCancelPending = IgnoreEvent, typename OnReduceRefused = IgnoreEvent, typename OnBroken = IgnoreEvent>
+template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent, typename OnCrossed = IgnoreEvent, typename OnIndicated = IgnoreEvent, typename OnReplaced = IgnoreEvent, typename OnReduced = IgnoreEvent, typename OnCancelPending = IgnoreEvent, typename OnReduceRefused = IgnoreEvent, typename OnBroken = IgnoreEvent, typename OnPriceTest = IgnoreEvent, typename OnInstrument = IgnoreEvent>
 class IpcEventServer {
 public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest)
@@ -654,8 +685,8 @@ public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled)
         : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled) {}
 
-    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced, OnCrossed on_crossed, OnIndicated on_indicated, OnReplaced on_replaced, OnReduced on_reduced, OnCancelPending on_cancel_pending, OnReduceRefused on_reduce_refused, OnBroken on_broken)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced), on_crossed_(on_crossed), on_indicated_(on_indicated), on_replaced_(on_replaced), on_reduced_(on_reduced), on_cancel_pending_(on_cancel_pending), on_reduce_refused_(on_reduce_refused), on_broken_(on_broken) {}
+    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced, OnCrossed on_crossed, OnIndicated on_indicated, OnReplaced on_replaced, OnReduced on_reduced, OnCancelPending on_cancel_pending, OnReduceRefused on_reduce_refused, OnBroken on_broken, OnPriceTest on_price_test, OnInstrument on_instrument)
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced), on_crossed_(on_crossed), on_indicated_(on_indicated), on_replaced_(on_replaced), on_reduced_(on_reduced), on_cancel_pending_(on_cancel_pending), on_reduce_refused_(on_reduce_refused), on_broken_(on_broken), on_price_test_(on_price_test), on_instrument_(on_instrument) {}
     bool on_message(std::string_view bytes) {
         if (bytes.size() < 3) return false;
         const std::byte* data = reinterpret_cast<const std::byte*>(bytes.data()) + 3;
@@ -731,6 +762,16 @@ public:
                 on_broken_(*ipc_ns::trade_broken_message::parse(const_cast<std::byte*>(data)));
                 return true;
             }
+            case IpcType::PriceTest: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::price_test_message)) return false;
+                on_price_test_(*ipc_ns::price_test_message::parse(const_cast<std::byte*>(data)));
+                return true;
+            }
+            case IpcType::Instrument: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::instrument_message)) return false;
+                on_instrument_(*ipc_ns::instrument_message::parse(const_cast<std::byte*>(data)));
+                return true;
+            }
             default:
                 return false;
         }
@@ -751,6 +792,8 @@ private:
     OnCancelPending on_cancel_pending_;
     OnReduceRefused on_reduce_refused_;
     OnBroken    on_broken_;
+    OnPriceTest on_price_test_;
+    OnInstrument on_instrument_;
 };
 
 // Event-side encoders: matching-engine events as Ipc messages (consumed by feed
@@ -769,6 +812,8 @@ inline void emit_trade(Emit& emit, const matching::Trade& trade, std::string_vie
     m.resting_display.set(static_cast<std::remove_cvref_t<decltype(m.resting_display.get().value())>>(trade.resting_shown ? 'Y' : 'N'));
     m.aggressor_display.set(static_cast<std::remove_cvref_t<decltype(m.aggressor_display.get().value())>>(trade.aggressor_shown ? 'Y' : 'N'));
     m.resting_midpoint.set(static_cast<std::remove_cvref_t<decltype(m.resting_midpoint.get().value())>>(trade.resting_midpoint ? 'Y' : 'N'));
+    m.resting_reserve.set(static_cast<std::remove_cvref_t<decltype(m.resting_reserve.get().value())>>(trade.resting_reserve ? 'Y' : 'N'));
+    m.replaced_order_id.set(trade.replaced);
     detail_ipc::emit_framed(emit, IpcType::Trade, m);
 }
 
@@ -805,12 +850,13 @@ inline void emit_canceled(Emit& emit, const matching::Order& order, std::string_
 }
 
 template <typename Emit>
-inline void emit_accepted(Emit& emit, const matching::Order& order, std::string_view instrument = instrument_symbol) {
+inline void emit_accepted(Emit& emit, const matching::Order& order, std::string_view instrument = instrument_symbol, bool done = false) {
     ipc_ns::order_accepted_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
     m.symbol.set(instrument);
     m.price.set((order.peg == matching::Peg::None ? order.price : order.limit) == matching::market(order.side) ? std::nullopt : std::make_optional(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>((order.peg == matching::Peg::None ? order.price : order.limit))));
+    m.order_state.set(static_cast<std::remove_cvref_t<decltype(m.order_state.get().value())>>(done ? 'D' : 'L'));
     detail_ipc::emit_framed(emit, IpcType::OrderAccepted, m);
 }
 
@@ -832,7 +878,7 @@ inline void emit_eliminated(Emit& emit, const matching::Order& order, std::strin
 
 
 template <typename Emit>
-inline void emit_replaced(Emit& emit, std::uint64_t replaced, const matching::Order& order, std::string_view instrument = instrument_symbol) {
+inline void emit_replaced(Emit& emit, std::uint64_t replaced, const matching::Order& order, std::string_view instrument = instrument_symbol, bool done = false, matching::Showing showing = matching::Showing::Continued) {
     ipc_ns::order_replaced_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(replaced);
@@ -843,6 +889,9 @@ inline void emit_replaced(Emit& emit, std::uint64_t replaced, const matching::Or
     m.quantity.set(static_cast<std::uint32_t>(matching::showing(order)));
     m.open_quantity.set(static_cast<std::uint32_t>(order.qty));
     m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.shown ? 'Y' : 'N'));
+    m.arrival.set(static_cast<std::remove_cvref_t<decltype(m.arrival.get().value())>>(order.traded_arriving ? 'Y' : 'N'));
+    m.order_state.set(static_cast<std::remove_cvref_t<decltype(m.order_state.get().value())>>(done ? 'D' : 'L'));
+    m.showing.set(static_cast<std::remove_cvref_t<decltype(m.showing.get().value())>>(showing == matching::Showing::Continued ? 'C' : showing == matching::Showing::Withdrawn ? 'W' : showing == matching::Showing::Added ? 'A' : showing == matching::Showing::Moved ? 'M' : 'U'));
     detail_ipc::emit_framed(emit, IpcType::OrderReplaced, m);
 }
 
@@ -932,6 +981,15 @@ inline void emit_trade_broken(Emit& emit, std::uint64_t execution, std::uint64_t
     m.break_reason.set(static_cast<std::remove_cvref_t<decltype(m.break_reason.get().value())>>(reason));
     detail_ipc::emit_framed(emit, IpcType::TradeBroken, m);
 }
+
+// A security the engine put under its short sale price test: a trade printed at or below its declared trigger.
+template <typename Emit>
+inline void emit_price_test(Emit& emit, std::string_view instrument = instrument_symbol) {
+    ipc_ns::price_test_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.symbol.set(instrument);
+    detail_ipc::emit_framed(emit, IpcType::PriceTest, m);
+}
 // The trading day's events: an order the engine did not take - the phase it arrived in does not,
 // or its type or time in force is none the engine has - and why, and what the venue announces as
 // its phases change, each as the internal messaging model codes it.
@@ -1018,10 +1076,14 @@ inline void emit_crossed(Emit& emit, matching::Cross cross, const matching::Indi
 
 // The day's question of the engine: what would the auction it collects for cross at now?
 // Asked for early, the answer states no indicative prices; a question that does not say is not.
+// It names the auction it asks about, which only a day collecting for that auction answers.
+// Of the one security it names, or of every security where it names none.
 template <typename Emit>
-inline void emit_imbalance_request(Emit& emit, bool early = false) {
+inline void emit_imbalance_request(Emit& emit, matching::Cross cross, bool early = false, std::string_view instrument = {}) {
     ipc_ns::imbalance_request_message m{};
     m.timestamp.set(send_time_nanos());
+    m.symbol.set(instrument);
+    m.cross.set(static_cast<std::remove_cvref_t<decltype(m.cross.get().value())>>(crossed(cross)));
     m.early.set(static_cast<std::remove_cvref_t<decltype(m.early.get().value())>>(early ? 'Y' : 'N'));
     detail_ipc::emit_framed(emit, IpcType::ImbalanceRequest, m);
 }

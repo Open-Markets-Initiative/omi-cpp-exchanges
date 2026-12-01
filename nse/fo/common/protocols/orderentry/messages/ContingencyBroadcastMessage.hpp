@@ -3,7 +3,7 @@
 #include <cstddef>
 #include "../structs/MessageHeader.hpp"
 #include "../types/StreamNumber.hpp"
-#include "../types/Status.hpp"
+#include "../types/OutageStatus.hpp"
 #include "../types/Reserved200.hpp"
 
 namespace nse::nsefo::orderentry::nnf::v9_50 {
@@ -17,7 +17,7 @@ struct contingency_broadcast_message {
 
     struct fields_type {
         nnf_orderentry::stream_number stream_number;
-        nnf_orderentry::status status;
+        nnf_orderentry::outage_status outage_status;
         nnf_orderentry::reserved_200 reserved_200;
     };
 
@@ -39,7 +39,7 @@ struct contingency_broadcast_message {
 
 // layout verification
 static_assert(offsetof(contingency_broadcast_message::fields_type, stream_number) == 0, "unexpected offset of contingency_broadcast_message::fields_type::stream_number");
-static_assert(offsetof(contingency_broadcast_message::fields_type, status) == 2, "unexpected offset of contingency_broadcast_message::fields_type::status");
+static_assert(offsetof(contingency_broadcast_message::fields_type, outage_status) == 2, "unexpected offset of contingency_broadcast_message::fields_type::outage_status");
 static_assert(offsetof(contingency_broadcast_message::fields_type, reserved_200) == 4, "unexpected offset of contingency_broadcast_message::fields_type::reserved_200");
 static_assert(sizeof(contingency_broadcast_message::fields_type) == 204, "unexpected sizeof contingency_broadcast_message::fields_type");
 static_assert(sizeof(contingency_broadcast_message) == sizeof(nnf_orderentry::message_header) + 204, "unexpected sizeof contingency_broadcast_message");

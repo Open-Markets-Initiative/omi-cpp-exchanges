@@ -76,7 +76,7 @@ public:
     // as it rests.
     void on_replace(Order order, [[maybe_unused]] std::uint64_t replaced) {
         switch (phase_) {
-            case Phase::Continuous: if (fat_fingered(order)) { on_refused_(order, Reason::FatFinger); return; } if (unprotected(order)) { on_refused_(order, Reason::LimitProtection); return; } if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } order.expires = engine_.expires_replaced(); engine_.on_new_order(order); engine_.replaced(order); return;
+            case Phase::Continuous: if (fat_fingered(order)) { on_refused_(order, Reason::FatFinger); return; } if (unprotected(order)) { on_refused_(order, Reason::LimitProtection); return; } if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
         }
     }
 

@@ -12,12 +12,16 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 #include "FixAcceptor.hpp"
 #include "../ipc/IpcBus.hpp"
 #include "../ipc/structs/NewOrderMessage.hpp"
 #include "../ipc/structs/CancelOrderMessage.hpp"
+#include "../ipc/structs/ReplaceOrderMessage.hpp"
 #include "../ipc/structs/TradeMessage.hpp"
 #include "../ipc/structs/OrderCanceledMessage.hpp"
+#include "../ipc/structs/OrderEliminatedMessage.hpp"
+#include "../ipc/structs/OrderReplacedMessage.hpp"
 
 namespace sim::orderentry {
 
@@ -32,6 +36,7 @@ using value_of = std::remove_cvref_t<decltype(std::declval<const Field&>().get()
 struct Tag {
     static constexpr std::uint32_t Account = 1;
     static constexpr std::uint32_t AvgPrice = 6;
+    static constexpr std::uint32_t BusinessRejectReason = 380;
     static constexpr std::uint32_t ClOrdID = 11;
     static constexpr std::uint32_t ContraBroker = 375;
     static constexpr std::uint32_t CumQty = 14;
@@ -48,6 +53,8 @@ struct Tag {
     static constexpr std::uint32_t LastShares = 32;
     static constexpr std::uint32_t LeavesQty = 151;
     static constexpr std::uint32_t MinQty = 110;
+    static constexpr std::uint32_t MsgSeqNum = 34;
+    static constexpr std::uint32_t MsgType = 35;
     static constexpr std::uint32_t NoContraBrokers = 382;
     static constexpr std::uint32_t OrdRejReason = 103;
     static constexpr std::uint32_t OrdStatus = 39;
@@ -57,6 +64,8 @@ struct Tag {
     static constexpr std::uint32_t OrderQty = 38;
     static constexpr std::uint32_t OrigClOrdID = 41;
     static constexpr std::uint32_t Price = 44;
+    static constexpr std::uint32_t RefMsgType = 372;
+    static constexpr std::uint32_t RefSeqNum = 45;
     static constexpr std::uint32_t SenderCompID = 49;
     static constexpr std::uint32_t Side = 54;
     static constexpr std::uint32_t Symbol = 55;
@@ -69,7 +78,7 @@ struct Tag {
 // An order the gateway admitted: its id, the client's reference to it, the shares still open,
 // the comp id's session that entered it, which its reports go to, and the Account that owns it -
 // its port's, whichever comp id entered it.
-// It also keeps what the client entered it with that its reports name: ExecInst, MinQty, OrdType, OrderCapacity, Side, Symbol, TimeInForce, Account, ExpireTime.
+// It also keeps what the client entered it with that its reports name: ExecInst, MinQty, OrdType, OrderCapacity, Side, Symbol, Account, ExpireTime, TimeInForce.
 struct Order {
     std::uint64_t id = 0;
     std::string reference;
@@ -82,14 +91,27 @@ struct Order {
     std::string entered_order_capacity;
     std::string entered_side;
     std::string entered_symbol;
-    std::string entered_time_in_force;
     std::string entered_account;
     std::string entered_expire_time;
+    std::string entered_time_in_force;
     std::uint64_t quantity = 0;   // what it was admitted with, which its reports count executions against
+    std::string requested;   // the ClOrdID the latest request naming it was sent under: its own until another names it
+    std::uint64_t replaced_id = 0;   // the order it replaces, until the engine has replaced it
+    std::string replaced_reference;   // and that order's reference, which its report names
+    std::string asked;   // the replace's own text, until the engine has answered it: what a refusal of it answers
     std::string request;   // the request that admitted it, until the engine has taken or refused it: what that answer is written from
+    char time_in_force = 0;   // how long the engine was told it lives, its own code
     std::uint64_t executed_value = 0;   // each execution's price times its shares, summed: what its average price is read from
     char status = 0;   // FIX's OrdStatus once it has left the book - 2 filled, 4 canceled, 8 rejected - and 0 while it is open
 };
+
+// The quantity a replace leaves open. FIX's OrderQty is the order's total, executions included,
+// which its replacement carries on; a replace may raise it, so what it leaves open is that less
+// what the order chain has executed.
+inline std::uint64_t liable(std::uint64_t size, const Order& order) {
+    const std::uint64_t executed = order.quantity - order.remaining;
+    return size > executed ? size - executed : 0;
+}
 
 // NewOrderSingle -> new_order_message  (IexEquities.Basic.Ipc.Transforms.xml: fix_new_order)
 inline ipc_ns::new_order_message to_fix_new_order(std::string_view m, const Order& order) {
@@ -101,6 +123,8 @@ inline ipc_ns::new_order_message to_fix_new_order(std::string_view m, const Orde
     out.side.set(static_cast<value_of<decltype(out.side)>>([](char value) { switch (value) { case '1': return 'B'; case '2': return 'S'; case '5': return 'S'; case '6': return 'S'; default: return value; } }(protocol::field_char(m, Tag::Side))));
     out.price.set(static_cast<value_of<decltype(out.price)>>(protocol::field_scaled(m, Tag::Price, 4)));
     out.quantity.set(static_cast<value_of<decltype(out.quantity)>>(protocol::field_scaled(m, Tag::OrderQty, 0)));
+    out.order_type.set(static_cast<value_of<decltype(out.order_type)>>(protocol::field_char(m, Tag::OrdType)));
+    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>([](char value) { switch (value) { case '\0': return '0'; default: return value; } }(protocol::field_char(m, Tag::TimeInForce))));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -111,6 +135,23 @@ inline ipc_ns::cancel_order_message to_fix_cancel_order(std::string_view m, cons
     (void)order;
     ipc_ns::cancel_order_message out{};
     out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.id));
+    out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
+    return out;
+}
+
+// OrderCancelReplaceRequest -> replace_order_message  (IexEquities.Basic.Ipc.Transforms.xml: fix_replace_order)
+inline ipc_ns::replace_order_message to_fix_replace_order(std::string_view m, const Order& order) {
+    (void)m;
+    (void)order;
+    ipc_ns::replace_order_message out{};
+    out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.replaced_id));
+    out.replacement_id.set(static_cast<value_of<decltype(out.replacement_id)>>(order.id));
+    out.symbol.set(protocol::field(m, Tag::Symbol));
+    out.side.set(static_cast<value_of<decltype(out.side)>>([](char value) { switch (value) { case '1': return 'B'; case '2': return 'S'; case '5': return 'S'; case '6': return 'S'; default: return value; } }(protocol::field_char(m, Tag::Side))));
+    out.price.set(static_cast<value_of<decltype(out.price)>>(protocol::field_scaled(m, Tag::Price, 4)));
+    out.quantity.set(static_cast<value_of<decltype(out.quantity)>>(liable(static_cast<std::uint64_t>(static_cast<value_of<decltype(out.quantity)>>(protocol::field_scaled(m, Tag::OrderQty, 0))), order)));
+    out.order_type.set(static_cast<value_of<decltype(out.order_type)>>(protocol::field_char(m, Tag::OrdType)));
+    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>([](char value) { switch (value) { case '\0': return '0'; default: return value; } }(protocol::field_char(m, Tag::TimeInForce))));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -134,7 +175,7 @@ inline void to_fix_order_new(protocol::Writer& out, std::string_view m, const Or
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, now_ns);
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"0"});
@@ -161,7 +202,7 @@ inline void to_fix_invalid_clordid(protocol::Writer& out, std::string_view m, co
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, now_ns);
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"8"});
@@ -192,7 +233,7 @@ inline void to_fix_invalid_quantity(protocol::Writer& out, std::string_view m, c
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, now_ns);
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"8"});
@@ -223,7 +264,7 @@ inline void to_fix_invalid_side(protocol::Writer& out, std::string_view m, const
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, now_ns);
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"8"});
@@ -254,7 +295,7 @@ inline void to_fix_invalid_symbol(protocol::Writer& out, std::string_view m, con
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, now_ns);
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"8"});
@@ -285,7 +326,7 @@ inline void to_fix_invalid_price(protocol::Writer& out, std::string_view m, cons
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, now_ns);
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"8"});
@@ -298,8 +339,8 @@ inline void to_fix_invalid_price(protocol::Writer& out, std::string_view m, cons
     out.put(Tag::Text, std::string_view{"Limit order without a price"});
 }
 
-// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_rejected_p)
-inline void to_fix_rejected_p(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_rejected_type)
+inline void to_fix_rejected_type(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
     (void)now_ns;
@@ -316,7 +357,7 @@ inline void to_fix_rejected_p(protocol::Writer& out, std::string_view m, const O
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, now_ns);
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"8"});
@@ -325,8 +366,39 @@ inline void to_fix_rejected_p(protocol::Writer& out, std::string_view m, const O
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
-    out.put(Tag::OrdRejReason, std::string_view{"2"});
-    out.put(Tag::Text, std::string_view{"Exchange closed"});
+    out.put(Tag::OrdRejReason, std::string_view{"0"});
+    out.put(Tag::Text, std::string_view{"Order type not accepted"});
+}
+
+// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_rejected_time_in_force)
+inline void to_fix_rejected_time_in_force(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, now_ns);
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"0"});
+    out.put(Tag::Text, std::string_view{"Time in force not accepted"});
 }
 
 // trade_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_filled_resting)
@@ -348,7 +420,7 @@ inline void to_fix_filled_resting(protocol::Writer& out, const ipc_ns::trade_mes
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"2"});
@@ -382,7 +454,7 @@ inline void to_fix_partially_filled_resting(protocol::Writer& out, const ipc_ns:
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"1"});
@@ -416,7 +488,7 @@ inline void to_fix_filled_aggressor(protocol::Writer& out, const ipc_ns::trade_m
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"2"});
@@ -450,7 +522,7 @@ inline void to_fix_partially_filled_aggressor(protocol::Writer& out, const ipc_n
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"1"});
@@ -471,6 +543,36 @@ inline void to_fix_canceled(protocol::Writer& out, const ipc_ns::order_canceled_
     (void)order;
     (void)now_ns;
     out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, std::string_view{order.requested});
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, std::string_view{"4"});
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"4"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+    out.put(Tag::OrigClOrdID, std::string_view{order.reference});
+}
+
+// order_eliminated_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_eliminated)
+inline void to_fix_eliminated(protocol::Writer& out, const ipc_ns::order_eliminated_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
     out.put(Tag::ClOrdID, std::string_view{order.reference});
     out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
@@ -483,7 +585,7 @@ inline void to_fix_canceled(protocol::Writer& out, const ipc_ns::order_canceled_
     if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
-    if (!order.entered_time_in_force.empty()) { out.put(Tag::TimeInForce, std::string_view{order.entered_time_in_force}); }
+    out.put(Tag::TimeInForce, order.time_in_force);
     out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
     if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
     out.put(Tag::ExecType, std::string_view{"4"});
@@ -493,6 +595,37 @@ inline void to_fix_canceled(protocol::Writer& out, const ipc_ns::order_canceled_
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
+}
+
+// order_replaced_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_replaced)
+inline void to_fix_replaced(protocol::Writer& out, const ipc_ns::order_replaced_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, std::string_view{order.requested});
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, std::string_view{"5"});
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    out.put_scaled(Tag::Price, static_cast<std::int64_t>(m.price.get().value()), 4);
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"5"});
+    out.put(Tag::LeavesQty, static_cast<std::int64_t>(order.remaining));
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+    out.put(Tag::OrigClOrdID, std::string_view{order.replaced_reference});
 }
 
 // OrderCancelRequest -> OrderCancelReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_cancel_unknown)
@@ -523,6 +656,58 @@ inline void to_fix_cancel_too_late(protocol::Writer& out, std::string_view m, co
     out.put(Tag::Text, std::string_view{"Too late to cancel"});
 }
 
+// OrderCancelReplaceRequest -> OrderCancelReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_replace_unknown)
+inline void to_fix_replace_unknown(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::OrderID, std::string_view{"NONE"});
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrigClOrdID, protocol::field(m, Tag::OrigClOrdID));
+    out.put(Tag::CxlRejReason, std::string_view{"1"});
+    out.put(Tag::CxlRejResponseTo, std::string_view{"2"});
+    out.put(Tag::Text, std::string_view{"Unknown order"});
+}
+
+// OrderCancelReplaceRequest -> OrderCancelReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_replace_too_late)
+inline void to_fix_replace_too_late(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
+    out.put(Tag::OrigClOrdID, protocol::field(m, Tag::OrigClOrdID));
+    out.put(Tag::CxlRejReason, std::string_view{"0"});
+    out.put(Tag::CxlRejResponseTo, std::string_view{"2"});
+    out.put(Tag::Text, std::string_view{"Too late to cancel"});
+}
+
+// OrderCancelReplaceRequest -> OrderCancelReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_replace_unmatched)
+inline void to_fix_replace_unmatched(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
+    out.put(Tag::OrigClOrdID, std::string_view{order.reference});
+    out.put(Tag::CxlRejReason, std::string_view{"2"});
+    out.put(Tag::CxlRejResponseTo, std::string_view{"2"});
+    out.put(Tag::Text, std::string_view{"Must match original order"});
+}
+
+// a message no request maps -> BusinessMessageReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_unhandled_message)
+inline void to_fix_unhandled_message(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::RefSeqNum, protocol::field(m, Tag::MsgSeqNum));
+    out.put(Tag::RefMsgType, protocol::field(m, Tag::MsgType));
+    out.put(Tag::BusinessRejectReason, std::string_view{"3"});
+}
+
 // The order-entry gateway: Fix clients in, the Ipc to the engine out, and the engine's
 // events back to the client each order belongs to. `Emit` is a callable(const char*, std::size_t)
 // taking framed Ipc messages to the engine; `Clock` tells the time.
@@ -531,7 +716,7 @@ class Gateway {
 public:
     using Send = std::function<void(const char*, std::size_t)>;
 
-    // One of the venue's gateways, a gateway for each trader. Each numbers the orders it admits
+    // One of the venue's gateways, a gateway for each client. Each numbers the orders it admits
     // in an interleave of its own - the k-th of n gateways k, k + n, k + 2n ... - so no two of them
     // give one number, and none has to ask another what it gave: the simulator's own scheme. A
     // gateway on its own numbers from one, as the one gateway does.
@@ -644,6 +829,55 @@ public:
         close(m.order_id.get().value());
     }
 
+    // The engine's order_eliminated_message: answered to the session that entered each order it names, as the event leaves it.
+    void on_event(const ipc_ns::order_eliminated_message& m) {
+        const auto now = clock_();
+
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) {
+            Order answered = found->second;
+            respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_eliminated(out, m, answered, now, reported()); }, now);
+        }
+        fill(m.order_id.get().value(), m.quantity.get().value());
+    }
+
+    // The engine's order_replaced_message: the replacement known by the number the engine gives it, then answered.
+    void on_event(const ipc_ns::order_replaced_message& m) {
+        const auto now = clock_();
+        const std::uint64_t replaced = m.order_id.get().value();
+        const std::uint64_t stands = m.replacement_id.get().value();
+        const auto given = replacing_.find(replaced);
+        if (given == replacing_.end()) return;   // a replace this gateway did not ask for
+        const std::uint64_t asked = given->second;
+        replacing_.erase(given);
+        if (stands == replaced) {
+            // It kept its place: the order keeps its number, and takes the replacement's reference.
+            auto kept = orders_.find(replaced);
+            auto replacement = orders_.find(asked);
+            if (kept == orders_.end() || replacement == orders_.end()) return;
+            references_.erase({ kept->second.client, kept->second.reference });
+            references_[{ replacement->second.client, replacement->second.reference }] = replaced;
+            replacement->second.id = replaced;
+            kept->second = replacement->second;
+            orders_.erase(replacement);
+        } else {
+            close(replaced);
+        }
+        const auto found = orders_.find(stands);
+        if (found == orders_.end()) return;
+        found->second.remaining = m.quantity.get().value();   // what of it rests
+        found->second.replaced_id = 0;
+        found->second.asked.clear();
+        const Order& answered = found->second;
+        respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_replaced(out, m, answered, now, reported()); }, now);
+        // What waited on the replace is taken now, in the order it came.
+        const std::size_t client = answered.client;
+        if (auto waited = held_.find(asked); waited != held_.end()) {
+            auto requests = std::move(waited->second);
+            held_.erase(waited);
+            for (const auto& waiting : requests) { awaiting_.erase({ client, waiting.introduces }); message(client, waiting.type, waiting.text); }
+        }
+    }
+
     // The engine's order_accepted_message: the request that admitted the order answered, now the engine has it.
     void on_event(const ipc_ns::order_accepted_message& m) {
         const auto now = clock_();
@@ -659,8 +893,23 @@ public:
         const auto now = clock_();
         const auto found = orders_.find(m.order_id.get().value());
         if (found == orders_.end()) return;
+        if (found->second.replaced_id != 0) {
+            Order answered = found->second;
+            replacing_.erase(answered.replaced_id);
+            references_.erase({ answered.client, answered.reference });
+            orders_.erase(found);
+            answered.id = answered.replaced_id;   // the order it was to replace, which stands
+            respond(answered.client, "9", [&](protocol::Writer& out) { to_fix_replace_too_late(out, answered.asked, answered, now); }, now);
+            if (auto waited = held_.find(m.order_id.get().value()); waited != held_.end()) {
+                auto requests = std::move(waited->second);
+                held_.erase(waited);
+                for (const auto& waiting : requests) { awaiting_.erase({ answered.client, waiting.introduces }); message(answered.client, waiting.type, waiting.text); }
+            }
+            return;
+        }
         Order& answered = found->second;
-        respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_rejected_p(out, answered.request, answered, now, reported()); }, now);
+        if (static_cast<char>(m.refusal_reason.get().value()) == 'T') respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_rejected_type(out, answered.request, answered, now, reported()); }, now);
+        if (static_cast<char>(m.refusal_reason.get().value()) == 'L') respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_rejected_time_in_force(out, answered.request, answered, now, reported()); }, now);
         close(m.order_id.get().value(), '8');   // refused: it never stood in the book
     }
 
@@ -689,6 +938,14 @@ private:
     void write(std::size_t connection, const char* data, std::size_t length) {
         if (const auto found = connections_.find(connection); found != connections_.end()) found->second.send(data, length);
     }
+
+    // A request held behind a replace the engine has not answered: its type, its text, and the
+    // reference it gives, where it is a replace itself.
+    struct Held {
+        std::string type;
+        std::string text;
+        std::string introduces;
+    };
 
     // A comp id's session, kept all day: its numbers, what it sent, and the orders it entered
     // outlive any one connection, and it writes through whichever carries it - none while away.
@@ -727,17 +984,19 @@ private:
                 order.reference = std::string(protocol::field(m, Tag::ClOrdID));
                 order.client = client;
                 order.account = account_;
+                order.requested = order.reference;
                 order.entered_exec_inst = std::string(protocol::field(m, Tag::ExecInst));
                 order.entered_min_qty = std::string(protocol::field(m, Tag::MinQty));
                 order.entered_ord_type = std::string(protocol::field(m, Tag::OrdType));
                 order.entered_order_capacity = std::string(protocol::field(m, Tag::OrderCapacity));
                 order.entered_side = std::string(protocol::field(m, Tag::Side));
                 order.entered_symbol = std::string(protocol::field(m, Tag::Symbol));
-                order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
                 order.entered_account = std::string(protocol::field(m, Tag::Account));
                 order.entered_expire_time = std::string(protocol::field(m, Tag::ExpireTime));
+                order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
                 const auto ipc = to_fix_new_order(m, order);
                 order.remaining = ipc.quantity.get().value();
+                order.time_in_force = static_cast<char>(ipc.time_in_force.get().value());
                 order.quantity = order.remaining;
                 respond(client, kind, [&](protocol::Writer& out) { report(out, order); }, now);
             };
@@ -747,19 +1006,21 @@ private:
             if (!(protocol::field(m, Tag::Symbol) == "ZIEXT")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_symbol(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::OrdType) == "2" && !(!protocol::field(m, Tag::Price).empty())) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_price(out, m, order, now, reported()); }, "8"); return; }
             used_.insert({ client, std::string(protocol::field(m, Tag::ClOrdID)) });
-            Order order{ numbered(), std::string(protocol::field(m, Tag::ClOrdID)), 0, client, account_, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0, {}, 0 };
+            Order order{ numbered(), std::string(protocol::field(m, Tag::ClOrdID)), 0, client, account_, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0, {}, 0, {}, {}, {}, 0, 0 };
             auto ipc = to_fix_new_order(m, order);
             order.remaining = ipc.quantity.get().value();
+            order.time_in_force = static_cast<char>(ipc.time_in_force.get().value());
             order.quantity = order.remaining;
+            order.requested = order.reference;
             order.entered_exec_inst = std::string(protocol::field(m, Tag::ExecInst));
             order.entered_min_qty = std::string(protocol::field(m, Tag::MinQty));
             order.entered_ord_type = std::string(protocol::field(m, Tag::OrdType));
             order.entered_order_capacity = std::string(protocol::field(m, Tag::OrderCapacity));
             order.entered_side = std::string(protocol::field(m, Tag::Side));
             order.entered_symbol = std::string(protocol::field(m, Tag::Symbol));
-            order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
             order.entered_account = std::string(protocol::field(m, Tag::Account));
             order.entered_expire_time = std::string(protocol::field(m, Tag::ExpireTime));
+            order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
             order.request = std::string(m);   // answered once the engine has it
             orders_[order.id] = order;
             references_[{ client, order.reference }] = order.id;
@@ -771,6 +1032,12 @@ private:
             const auto named = std::make_pair(client, std::string(protocol::field(m, Tag::OrigClOrdID)));
             const auto found = references_.find(named);
             if (found == references_.end()) {
+                if (const auto awaited = awaiting_.find(named); awaited != awaiting_.end()) {   // the reference a held replace will give
+                    Held waiting{ std::string(type), std::string(m), std::string{} };
+                    if (!waiting.introduces.empty()) awaiting_[{ client, waiting.introduces }] = awaited->second;
+                    held_[awaited->second].push_back(std::move(waiting));
+                    return;
+                }
                 if (const auto gone = closed_.find(named); gone != closed_.end()) {
                     Order order{};
                     order.id = gone->second.id;
@@ -788,13 +1055,86 @@ private:
                 respond(client, "9", [&](protocol::Writer& out) { to_fix_cancel_unknown(out, m, unknown, now); }, now);
                 return;
             }
-            const Order& order = orders_.at(found->second);
+            if (orders_.at(found->second).replaced_id != 0) {
+                Held waiting{ std::string(type), std::string(m), std::string{} };
+                if (!waiting.introduces.empty()) awaiting_[{ client, waiting.introduces }] = found->second;
+                held_[found->second].push_back(std::move(waiting));
+                return;
+            }
+            Order& order = orders_.at(found->second);
+            order.requested = std::string(protocol::field(m, Tag::ClOrdID));
             auto ipc = to_fix_cancel_order(m, order);
             detail_ipc::emit_framed(emit_, 'C', ipc);
             return;
         }
 
+        if (type == "G") {   // OrderCancelReplaceRequest: fix_replace_order
+            const auto named = std::make_pair(client, std::string(protocol::field(m, Tag::OrigClOrdID)));
+            const auto found = references_.find(named);
+            if (found == references_.end()) {
+                if (const auto awaited = awaiting_.find(named); awaited != awaiting_.end()) {   // the reference a held replace will give
+                    Held waiting{ std::string(type), std::string(m), std::string(protocol::field(m, Tag::ClOrdID)) };
+                    if (!waiting.introduces.empty()) awaiting_[{ client, waiting.introduces }] = awaited->second;
+                    held_[awaited->second].push_back(std::move(waiting));
+                    return;
+                }
+                if (const auto gone = closed_.find(named); gone != closed_.end()) {
+                    Order order{};
+                    order.id = gone->second.id;
+                    order.status = gone->second.status;
+                    order.reference = named.second;
+                    order.client = client;
+                    order.account = account_;
+                    respond(client, "9", [&](protocol::Writer& out) { to_fix_replace_too_late(out, m, order, now); }, now);
+                    return;
+                }
+                Order unknown{};
+                unknown.reference = named.second;
+                unknown.client = client;
+                unknown.account = account_;
+                respond(client, "9", [&](protocol::Writer& out) { to_fix_replace_unknown(out, m, unknown, now); }, now);
+                return;
+            }
+            if (orders_.at(found->second).replaced_id != 0) {
+                Held waiting{ std::string(type), std::string(m), std::string(protocol::field(m, Tag::ClOrdID)) };
+                if (!waiting.introduces.empty()) awaiting_[{ client, waiting.introduces }] = found->second;
+                held_[found->second].push_back(std::move(waiting));
+                return;
+            }
+            const Order& replaced = orders_.at(found->second);
+            if ((!protocol::field(m, Tag::ExecInst).empty() && protocol::field(m, Tag::ExecInst) != replaced.entered_exec_inst) || protocol::field(m, Tag::OrdType) != replaced.entered_ord_type || (!protocol::field(m, Tag::OrderCapacity).empty() && protocol::field(m, Tag::OrderCapacity) != replaced.entered_order_capacity) || protocol::field(m, Tag::Side) != replaced.entered_side || protocol::field(m, Tag::Symbol) != replaced.entered_symbol || (!protocol::field(m, Tag::TimeInForce).empty() && protocol::field(m, Tag::TimeInForce) != replaced.entered_time_in_force)) {   // names what it must match otherwise than the order was entered with
+                respond(client, "9", [&](protocol::Writer& out) { to_fix_replace_unmatched(out, m, replaced, now); }, now);
+                return;
+            }
+            used_.insert({ client, std::string(protocol::field(m, Tag::ClOrdID)) });
+            std::string carried(m);   // the replace, with what it leaves out as the order was entered with it
+            if (protocol::field(m, Tag::ExecInst).empty() && !replaced.entered_exec_inst.empty()) carried.append(std::to_string(static_cast<std::uint32_t>(Tag::ExecInst))).append("=").append(replaced.entered_exec_inst).append("\x01");
+            if (protocol::field(m, Tag::OrderCapacity).empty() && !replaced.entered_order_capacity.empty()) carried.append(std::to_string(static_cast<std::uint32_t>(Tag::OrderCapacity))).append("=").append(replaced.entered_order_capacity).append("\x01");
+            if (protocol::field(m, Tag::TimeInForce).empty() && !replaced.entered_time_in_force.empty()) carried.append(std::to_string(static_cast<std::uint32_t>(Tag::TimeInForce))).append("=").append(replaced.entered_time_in_force).append("\x01");
+            Order order = replaced;
+            if (!protocol::field(m, Tag::ExecInst).empty()) order.entered_exec_inst = std::string(protocol::field(m, Tag::ExecInst));
+            if (!protocol::field(m, Tag::OrderCapacity).empty()) order.entered_order_capacity = std::string(protocol::field(m, Tag::OrderCapacity));
+            if (!protocol::field(m, Tag::TimeInForce).empty()) order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
+            order.entered_account = std::string(protocol::field(m, Tag::Account));
+            order.id = numbered();
+            order.reference = std::string(protocol::field(m, Tag::ClOrdID));
+            order.requested = order.reference;
+            order.replaced_id = replaced.id;
+            order.replaced_reference = replaced.reference;
+            order.asked = carried;
+            auto ipc = to_fix_replace_order(carried, order);
+            order.quantity = ipc.quantity.get().value() + (replaced.quantity - replaced.remaining);   // the whole, its executions included
+            order.remaining = ipc.quantity.get().value();
+            order.time_in_force = static_cast<char>(ipc.time_in_force.get().value());
+            replacing_[replaced.id] = order.id;
+            orders_[order.id] = order;
+            references_[{ client, order.reference }] = order.id;
+            detail_ipc::emit_framed(emit_, 'M', ipc);
+            return;
+        }
+
         // a message the order entry does not map
+        if (type != "A" && type != "0" && type != "1" && type != "2" && type != "3" && type != "4" && type != "5") { respond(client, "j", [&](protocol::Writer& out) { to_fix_unhandled_message(out, m, Order{}, now); }, now); }
     }
 
     // A response to a client, written into a body its session numbers, frames and keeps.
@@ -843,6 +1183,9 @@ private:
     std::map<std::pair<std::size_t, std::string>, std::uint64_t, std::less<>> references_;
     struct Closed { std::uint64_t id = 0; char status = 0; };   // an order that has left the book, and how it ended
     std::map<std::pair<std::size_t, std::string>, Closed, std::less<>> closed_;   // the day's orders that have left the book, which a late request is refused naming
+    std::map<std::uint64_t, std::uint64_t> replacing_;   // an order a replace is asked of, and the number the gateway gave its replacement
+    std::map<std::uint64_t, std::vector<Held>> held_;   // requests on a replacement the engine has not answered, by its number
+    std::map<std::pair<std::size_t, std::string>, std::uint64_t, std::less<>> awaiting_;   // the references held replaces will give, and the queue each waits in
     std::uint64_t next_id_;   // the number the next order admitted is given
     std::uint64_t step_;      // how many gateways number in turn
 

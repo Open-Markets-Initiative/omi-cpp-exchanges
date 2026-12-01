@@ -32,6 +32,7 @@
 #include "UpdateLocalDatabaseTrailerMessage.hpp"
 #include "UpdateLocalDatabaseDataMessage.hpp"
 #include "MessageRecordMessage.hpp"
+#include "BroadcastJournalVctMessage.hpp"
 #include "OrderConfirmationMessage.hpp"
 #include "OrderModificationConfirmationMessage.hpp"
 #include "OrderResponseMessage.hpp"

@@ -283,6 +283,7 @@ int main(int argc, char** argv) {
     // startup run asks between its turns.
     auto day_emit = [&](const char* b, std::size_t n) { sim::write_blocking(from_day, b, n); };
     sim::components::Day<decltype(day_emit)> day_component(day_emit);
+    day_component.off(cfg.day_off);   // the changes the settings turn off for a served day
     if (serve) day_component.serve(cfg.day_at);
     // Each engine's sequencer: what is bound for the engine, from every producer, put in one
     // order, each message stamped with its place in it and the time, and handed to the engine.

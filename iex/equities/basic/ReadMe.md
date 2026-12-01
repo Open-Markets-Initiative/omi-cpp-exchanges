@@ -1,10 +1,10 @@
 # Investors Exchange Equities Basic Simulator
 
-Generated exchange simulator for Investors Exchange Equities Basic: an order-entry gateway, an always open price-time matching engine,
-market data feed publishers, snapshot (replay) servers,
+Generated exchange simulator for Investors Exchange Equities Basic: an order-entry gateway for each client, an always open price-time matching engine,
+a market data feed publisher
 and traders that exercise the exchange end to end. Every link between two components carries
 framed Iex.IexEquities.BasicMatchingEngine.Ipc.v2026 messages: the gateway owns the client sockets, the engine owns the
-book, and each feed owns its market data and the snapshots it serves.
+book, and each feed owns its market data.
 
 The components are generated once, into `common/`, and deployed as `process/`, one binary with a thread per component. Each directory has a ReadMe of its own.
 
@@ -29,14 +29,29 @@ process/               one binary, a thread per component - deterministic, the r
 | --- | --- |
 | Order Entry | Iex.IexEquities.OrderEntry.Fix.v2.91 |
 | Order Entry Session | Iex.IexEquities.Fix |
-| Market Data (Tops) | Iex.IexEquities.Tops.IexTp.v1.66 |
-| Market Data (Deep) | Iex.IexEquities.Deep.IexTp.v1.08 |
 | Market Data (DeepPlus) | Iex.IexEquities.DeepPlus.IexTp.v1.05 |
-| Snapshot (Deep) | Iex.IexEquities.Deep.Snap.v1.6 |
-| Snapshot (Tops) | Iex.IexEquities.Tops.Snap.v1.6 |
-| Snapshot (DeepPlus) | Iex.IexEquities.DeepPlus.Snap.v1.06 |
 | Always Open | Iex.IexEquities.Equities.Basic.TradingSession |
 | Internal Messaging | Iex.IexEquities.BasicMatchingEngine.Ipc.v2026 |
+
+## Orders and Clients
+
+What a new order may be, as the venue's internal messaging carries it:
+
+| Order | What it may be |
+| --- | --- |
+| Type | Market, Limit |
+| Time in force | Day (`0`), Ioc (`3`) |
+
+The clients the order entry admits, each at every gateway, and the port each logs in at: a port of
+its own where the venue runs a gateway for each client, its traders' where it runs one for each
+trader - any, for a client no trader logs in as - and the order entry's own where its gateway is
+shared:
+
+| Client | Logs in at | Traders |
+| --- | --- | --- |
+| MAKER1 | Fix 9011 | MakerBasic |
+| TAKER1 | Fix 9012 | TakerBasic |
+| TESTER | Fix 9013 | - |
 
 ## Always Open
 
@@ -65,13 +80,8 @@ Runtime endpoints are read from simulator.ini at process start:
 
 | Connection | Default |
 | --- | --- |
-| Order entry (Tcp) | 127.0.0.1:9001 |
-| Tops feed (Udp multicast) | 233.54.12.1:10001 |
-| Deep feed (Udp multicast) | 233.54.12.2:10002 |
+| Order entry (Tcp) | 127.0.0.1:9011 (MakerBasic), 9012 (TakerBasic), 9013 (TESTER) |
 | DeepPlus feed (Udp multicast) | 233.54.12.3:10003 |
-| Deep snapshot (Tcp) | port 11379 |
-| Tops snapshot (Tcp) | port 11380 |
-| DeepPlus snapshot (Tcp) | port 11381 |
 
 Recording output (order-entry log, market data captures) lands under `recordings/`.
 

@@ -20,6 +20,7 @@
 #include "ExecutionReport.hpp"
 #include "OrderCancelReject.hpp"
 #include "IEXTradeBust.hpp"
+#include "BusinessMessageReject.hpp"
 
 namespace iexiexequities::order_entry {
 
@@ -664,6 +665,41 @@ inline bool decode(std::string_view msg, IEXTradeBust& out) {
             case FixTag::SymbolSfx: detail::get_str(v, out.symbol_sfx, sizeof(out.symbol_sfx)); break;
             case FixTag::TradeLiquidityIndicator: detail::get_str(v, out.trade_liquidity_indicator, sizeof(out.trade_liquidity_indicator)); break;
             case FixTag::FeeCode: detail::get_str(v, out.fee_code, sizeof(out.fee_code)); break;
+            default: break;
+        }
+        i = soh + 1;
+    }
+    return true;
+}
+
+// Encode BusinessMessageReject body as tag=value (SOH-delimited).
+// Returns bytes written.
+inline std::size_t encode(const BusinessMessageReject& m, char* out) {
+    char* p = out;
+    p = detail::put_uint(p, FixTag::RefSeqNum, m.ref_seq_num);
+    p = detail::put_str(p, FixTag::RefMsgType, m.ref_msg_type, sizeof(m.ref_msg_type));
+    p = detail::put_int(p, FixTag::BusinessRejectReason, m.business_reject_reason);
+    p = detail::put_str(p, FixTag::Text, m.text, sizeof(m.text));
+    return static_cast<std::size_t>(p - out);
+}
+
+// Decode a tag=value body into BusinessMessageReject.
+// Returns false on a malformed field.
+inline bool decode(std::string_view msg, BusinessMessageReject& out) {
+    std::size_t i = 0;
+    while (i < msg.size()) {
+        std::uint32_t t = 0;
+        auto r = std::from_chars(msg.data() + i, msg.data() + msg.size(), t);
+        if (r.ec != std::errc{} || r.ptr == msg.data() + msg.size() || *r.ptr != '=') return false;
+        std::size_t vs = static_cast<std::size_t>(r.ptr - msg.data()) + 1;
+        std::size_t soh = msg.find('\x01', vs);
+        if (soh == std::string_view::npos) return false;
+        std::string_view v = msg.substr(vs, soh - vs);
+        switch (t) {
+            case FixTag::RefSeqNum: out.ref_seq_num = static_cast<decltype(out.ref_seq_num)>(detail::get_uint(v)); break;
+            case FixTag::RefMsgType: detail::get_str(v, out.ref_msg_type, sizeof(out.ref_msg_type)); break;
+            case FixTag::BusinessRejectReason: out.business_reject_reason = static_cast<decltype(out.business_reject_reason)>(detail::get_int(v)); break;
+            case FixTag::Text: detail::get_str(v, out.text, sizeof(out.text)); break;
             default: break;
         }
         i = soh + 1;

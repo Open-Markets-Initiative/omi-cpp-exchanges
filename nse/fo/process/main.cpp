@@ -82,7 +82,10 @@ int main(int argc, char** argv) {
             mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_cancellation), sizeof mtbt_order_cancellation);
             mtbt.flush();
         },
-        [](const sim::ipc_ns::order_refused_message&) {});
+        [](const sim::ipc_ns::order_accepted_message&) {},
+        [](const sim::ipc_ns::order_eliminated_message&) {},
+        [](const sim::ipc_ns::order_refused_message&) {},
+        [](const sim::ipc_ns::order_replaced_message&) {});
 
     // Order entry: each client's session reaches the engine as framed Ipc messages.
     auto gateway_emit = [&](const char* b, std::size_t n) {
@@ -98,7 +101,10 @@ int main(int argc, char** argv) {
         [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
         [](const sim::ipc_ns::order_rested_message&) {},
         [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
-        [](const sim::ipc_ns::order_refused_message&) {});
+        [](const sim::ipc_ns::order_accepted_message&) {},
+        [](const sim::ipc_ns::order_eliminated_message&) {},
+        [](const sim::ipc_ns::order_refused_message&) {},
+        [](const sim::ipc_ns::order_replaced_message&) {});
 
     // The engine's events, framed onto every consumer's queue.
     auto event_emit = [&](const char* b, std::size_t n) {

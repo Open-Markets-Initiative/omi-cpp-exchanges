@@ -36,6 +36,7 @@ COPY --from=build /build/nasdaq_distributed_gatewayfixmaker ./
 COPY --from=build /build/nasdaq_distributed_gatewayfixtaker ./
 COPY --from=build /build/nasdaq_distributed_engine ./
 COPY --from=build /build/nasdaq_distributed_sequencer ./
+COPY --from=build /build/nasdaq_distributed_store ./
 COPY --from=build /build/nasdaq_distributed_day ./
 COPY --from=build /build/nasdaq_distributed_totalview ./
 COPY --from=build /build/nasdaq_distributed_glimpse ./
@@ -56,7 +57,12 @@ COPY docker/simulator.ini ./simulator.ini
 RUN mkdir -p recordings
 
 # Order entry, and the replay services a client logs in to.
-EXPOSE 15101
+EXPOSE 15111
+EXPOSE 15112
+EXPOSE 15113
+EXPOSE 15114
+EXPOSE 15115
+EXPOSE 15116
 # The Fix order entry
 EXPOSE 15117
 EXPOSE 15118

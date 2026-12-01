@@ -57,7 +57,7 @@ struct system_information_out_message {
         nnf_orderentry::risk_free_interest_rate risk_free_interest_rate;
     };
 
-    nnf_orderentry::message_header header = {transaction_code::enum_type::system_information_out_message, {}, {}, {}, {}, {}, {}, {}, std::uint16_t(sizeof(nnf_orderentry::message_header) + sizeof(fields_type))};
+    nnf_orderentry::message_header header = {transaction_code::enum_type::system_information_out_message_1601, {}, {}, {}, {}, {}, {}, {}, std::uint16_t(sizeof(nnf_orderentry::message_header) + sizeof(fields_type))};
 
     fields_type fields;
 

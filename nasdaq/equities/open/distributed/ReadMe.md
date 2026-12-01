@@ -23,6 +23,7 @@ would be the wrong place for it.
 | `nasdaq_distributed_gatewayrequests` | `gatewayrequests/` | `entry` | Requests's order entry over Tcp, a session per client, the orders it has admitted, numbered in an interleave of its own |
 | `nasdaq_distributed_engine` | `engine/` | `matching` | the book: it matches what it is sent and emits what happened |
 | `nasdaq_distributed_sequencer` | `sequencer/` | `matching` | its engine's sequencer: everything bound for the engine, from every gateway and the day, put in one order and stamped with its place and time |
+| `nasdaq_distributed_store` | `store/` | `matching` | the instrument store: each instrument the venue lists said once as it starts, to the sequencer of the engine that trades it, which puts every one first; the engine says each on to the gateways and the feeds |
 | `nasdaq_distributed_totalview` | `totalview/` | `data` | the totalview feed: engine events through its transforms, out as multicast and into the recording |
 | `nasdaq_distributed_glimpse` | `glimpse/` | `recovery` | the Glimpse service: the snapshot of TotalView a client logs in for |
 | `nasdaq_distributed_totalviewtcp` | `totalviewtcp/` | `recovery` | the TotalViewTcp service: the stream of TotalView a client logs in for |
@@ -45,6 +46,7 @@ flowchart LR
     subgraph tier_matching[matching]
     engine["engine<br/><small>matching</small>"]
     sequencer["sequencer<br/><small>sequencer</small>"]
+    store["store<br/><small>instrument store</small>"]
     end
     subgraph tier_data[data]
     totalview["totalview<br/><small>feed</small>"]
@@ -68,6 +70,7 @@ flowchart LR
     gatewaytakerbasic -->|ipc Tcp| sequencer
     gatewayreplay -->|ipc Tcp| sequencer
     gatewayrequests -->|ipc Tcp| sequencer
+    store -->|ipc Tcp| sequencer
     sequencer -->|ipc Tcp| engine
     engine -->|ipc Tcp| gatewaymakerbasic
     engine -->|ipc Tcp| gatewaytakerbasic

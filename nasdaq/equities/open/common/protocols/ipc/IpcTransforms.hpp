@@ -2,10 +2,10 @@
 
 #include "../marketdata/totalview/messages/AddOrderNoMpidAttributionMessage.hpp"
 #include "../marketdata/totalview/messages/AddOrderWithMpidAttributionMessage.hpp"
+#include "../marketdata/totalview/messages/OrderDeleteMessage.hpp"
 #include "../marketdata/totalview/messages/OrderExecutedMessage.hpp"
 #include "../marketdata/totalview/messages/OrderCancelMessage.hpp"
 #include "../marketdata/totalview/messages/NonCrossTradeMessage.hpp"
-#include "../marketdata/totalview/messages/OrderDeleteMessage.hpp"
 #include "../marketdata/totalview/messages/OrderReplaceMessage.hpp"
 #include "../marketdata/totalview/messages/BrokenTradeMessage.hpp"
 #include "structs/OrderRestedMessage.hpp"
@@ -69,6 +69,16 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::add_order_with_mpid_attr
     return out;
 }
 
+// trade_message -> totalview:order_delete_message  (NsmEquities.Ipc.Transforms.xml: totalview_replaced_traded)
+inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message to_totalview_replaced_traded(const ipc_ns::trade_message& m) {
+    nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message out{};
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
+    out.fields.order_reference_number.set(m.replaced_order_id.get().value());
+    return out;
+}
+
 // trade_message -> totalview:order_executed_message  (NsmEquities.Ipc.Transforms.xml: totalview_order_executed)
 inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_executed_message to_totalview_order_executed(const ipc_ns::trade_message& m) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::order_executed_message out{};
@@ -88,7 +98,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_cancel_message to_
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.order_reference_number.set(m.aggressor_order_id.get().value());
-    out.fields.canceled_shares.set(m.quantity.get().value());
+    out.fields.cancelled_shares.set(m.quantity.get().value());
     return out;
 }
 
@@ -153,6 +163,44 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message to_
     return out;
 }
 
+// order_replaced_message -> totalview:order_delete_message  (NsmEquities.Ipc.Transforms.xml: totalview_order_replaced_moved)
+inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message to_totalview_order_replaced_moved(const ipc_ns::order_replaced_message& m) {
+    nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message out{};
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
+    out.fields.order_reference_number.set(m.order_id.get().value());
+    return out;
+}
+
+// order_replaced_message -> totalview:add_order_no_mpid_attribution_message  (NsmEquities.Ipc.Transforms.xml: totalview_order_replaced_moved_add)
+inline nasdaq::nsmequities::totalview::itch::v5_0_2026::add_order_no_mpid_attribution_message to_totalview_order_replaced_moved_add(const ipc_ns::order_replaced_message& m) {
+    nasdaq::nsmequities::totalview::itch::v5_0_2026::add_order_no_mpid_attribution_message out{};
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
+    out.fields.order_reference_number.set(m.replacement_id.get().value());
+    out.fields.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.buy_sell_indicator)>>(static_cast<char>(m.side.get().value())));
+    out.fields.shares.set(m.quantity.get().value());
+    out.fields.stock.set(m.symbol.get().value());
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value()));
+    return out;
+}
+
+// order_replaced_message -> totalview:add_order_no_mpid_attribution_message  (NsmEquities.Ipc.Transforms.xml: totalview_order_replaced_added)
+inline nasdaq::nsmequities::totalview::itch::v5_0_2026::add_order_no_mpid_attribution_message to_totalview_order_replaced_added(const ipc_ns::order_replaced_message& m) {
+    nasdaq::nsmequities::totalview::itch::v5_0_2026::add_order_no_mpid_attribution_message out{};
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(1));
+    out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
+    out.fields.order_reference_number.set(m.replacement_id.get().value());
+    out.fields.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.buy_sell_indicator)>>(static_cast<char>(m.side.get().value())));
+    out.fields.shares.set(m.quantity.get().value());
+    out.fields.stock.set(m.symbol.get().value());
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value()));
+    return out;
+}
+
 // order_reduced_message -> totalview:order_cancel_message  (NsmEquities.Ipc.Transforms.xml: totalview_order_cancel)
 inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_cancel_message to_totalview_order_cancel(const ipc_ns::order_reduced_message& m) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::order_cancel_message out{};
@@ -160,7 +208,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_cancel_message to_
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.order_reference_number.set(m.order_id.get().value());
-    out.fields.canceled_shares.set(m.quantity.get().value());
+    out.fields.cancelled_shares.set(m.quantity.get().value());
     return out;
 }
 

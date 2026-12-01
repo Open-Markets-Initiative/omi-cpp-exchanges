@@ -33,8 +33,9 @@ int main(int argc, char** argv) {
 
         auto emit = [&](const char* b, std::size_t n) { sim::write_blocking(from_day, b, n); };
         sim::components::Day<decltype(emit)> day(emit);
+        day.off(cfg.day_off);   // the changes the settings turn off for the run
         day.serve(cfg.day_at);
-        std::printf("odx-day: serving the day, %zu change(s)\n", day.schedule.size());
+        std::printf("odx-day: serving the day, %zu change(s)\n", day.due());
 
         // A pass with nothing due is a pass the day had nothing to ask; it waits a moment rather than spin.
         while (running.load(std::memory_order_acquire)) {
@@ -43,7 +44,7 @@ int main(int argc, char** argv) {
             if (!worked) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 
-        std::printf("odx-day: stopped — asked %zu of %zu change(s)\n", day.asked(), day.schedule.size());
+        std::printf("odx-day: stopped — asked %zu of %zu change(s)\n", day.asked(), day.due());
     } catch (const std::exception& problem) {
         std::fprintf(stderr, "odx-day: %s\n", problem.what());
         return 1;

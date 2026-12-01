@@ -59,6 +59,7 @@ start gatewayreplay "$@"
 start gatewayrequests "$@"
 start engine "$@"
 start sequencer "$@"
+start store "$@"
 start totalview "$@"
 start glimpse "$@"
 start totalviewtcp "$@"
@@ -75,7 +76,7 @@ start requests "$@"
 down() {
     trap - INT TERM
 
-    for index in 12 11 10 9 8 7 6 5 4 3 2 1 0; do
+    for index in 13 12 11 10 9 8 7 6 5 4 3 2 1 0; do
         pid="${pids[$index]}"
         name="${names[$index]}"
         if kill -0 "$pid" 2>/dev/null; then
@@ -100,7 +101,7 @@ down() {
 
 trap down INT TERM
 
-echo "launch: 13 components up — Ctrl-C to stop"
+echo "launch: 14 components up — Ctrl-C to stop"
 
 while :; do
     # A component that dies on its own takes the venue with it: a venue missing one of its parts

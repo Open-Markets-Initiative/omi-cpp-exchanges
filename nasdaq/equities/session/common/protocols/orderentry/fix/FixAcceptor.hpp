@@ -18,7 +18,7 @@ namespace nasdaqnsmequities::order_entry {
 // the begin string its frames open with, and every field the
 // model requires that neither the chart nor the framing fills.
 struct AcceptorConfig {
-    std::string_view begin_string = "";
+    std::string_view begin_string = "FIX.4.2";
     std::string_view comp_id{};
     std::int64_t encrypt_method = 0;
 };

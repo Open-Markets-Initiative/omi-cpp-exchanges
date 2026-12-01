@@ -19,18 +19,18 @@ struct inner_trader_id {
     constexpr inner_trader_id()
      : value{ 0 } {}
 
-    inner_trader_id(std::int32_t v)
-     : value{ static_cast<std::int32_t>(__builtin_bswap32(v)) } {}
+    constexpr inner_trader_id(std::int32_t v)
+     : value{ v } {}
 
-    [[nodiscard]] result_type get() const {
-        return result_type{static_cast<std::int32_t>(__builtin_bswap32(value))};
+    [[nodiscard]] constexpr result_type get() const {
+        return result_type{value};
     }
 
-    void set(std::int32_t v) {
-        value = __builtin_bswap32(v);
+    constexpr void set(std::int32_t v) {
+        value = v;
     }
 
-    void set(result_type value) {
+    constexpr void set(result_type value) {
         if (value.has_value())
             set(value.value());
         else

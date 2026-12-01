@@ -15,19 +15,36 @@ namespace nse::nsefo::orderentry::nnf::v9_50 {
 struct status {
 
     enum class enum_type : std::int16_t {
+        pre_open = 1,
+        open = 2,
+        suspended = 3,
+        pre_open_extended = 4,
+        stock_open_with_market = 5,
+        price_discovery = 6,
         end_of_outage = 0,
         start_of_outage = 1
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 2> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 8> from_string_map = {{
         {"End Of Outage", enum_type::end_of_outage},
-        {"Start Of Outage", enum_type::start_of_outage}
+        {"Open", enum_type::open},
+        {"Pre Open", enum_type::pre_open},
+        {"Pre Open Extended", enum_type::pre_open_extended},
+        {"Price Discovery", enum_type::price_discovery},
+        {"Start Of Outage", enum_type::start_of_outage},
+        {"Stock Open With Market", enum_type::stock_open_with_market},
+        {"Suspended", enum_type::suspended}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
         switch (value) {
+            case enum_type::pre_open: return "Pre Open";
+            case enum_type::open: return "Open";
+            case enum_type::suspended: return "Suspended";
+            case enum_type::pre_open_extended: return "Pre Open Extended";
+            case enum_type::stock_open_with_market: return "Stock Open With Market";
+            case enum_type::price_discovery: return "Price Discovery";
             case enum_type::end_of_outage: return "End Of Outage";
-            case enum_type::start_of_outage: return "Start Of Outage";
             default: return "unknown";
         }
     }

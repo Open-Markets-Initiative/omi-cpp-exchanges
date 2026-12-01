@@ -13,15 +13,18 @@ namespace nse::nsefo::basicmatchingengine::ipc::v2026 {
 struct refusal_reason {
 
     enum class enum_type : char {
+        other = 'O',
         not_allowed = 'R'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 1> from_string_map = {{
-        {"Not Allowed", enum_type::not_allowed}
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 2> from_string_map = {{
+        {"Not Allowed", enum_type::not_allowed},
+        {"Other", enum_type::other}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
         switch (value) {
+            case enum_type::other: return "Other";
             case enum_type::not_allowed: return "Not Allowed";
             default: return "unknown";
         }

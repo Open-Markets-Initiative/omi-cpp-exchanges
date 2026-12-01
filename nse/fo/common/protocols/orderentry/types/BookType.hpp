@@ -17,7 +17,7 @@ struct book_type {
     enum class enum_type : std::int16_t {
         regular_lot_order = 1,
         special_terms_order = 2,
-        stop_loss_or_mit_order = 3,
+        stop_loss_mit_order = 3,
         negotiated_order = 4,
         odd_lot_order = 5,
         spot_order = 6,
@@ -31,14 +31,14 @@ struct book_type {
         {"Regular Lot Order", enum_type::regular_lot_order},
         {"Special Terms Order", enum_type::special_terms_order},
         {"Spot Order", enum_type::spot_order},
-        {"Stop Loss Or Mit Order", enum_type::stop_loss_or_mit_order}
+        {"Stop Loss Mit Order", enum_type::stop_loss_mit_order}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
         switch (value) {
             case enum_type::regular_lot_order: return "Regular Lot Order";
             case enum_type::special_terms_order: return "Special Terms Order";
-            case enum_type::stop_loss_or_mit_order: return "Stop Loss Or Mit Order";
+            case enum_type::stop_loss_mit_order: return "Stop Loss Mit Order";
             case enum_type::negotiated_order: return "Negotiated Order";
             case enum_type::odd_lot_order: return "Odd Lot Order";
             case enum_type::spot_order: return "Spot Order";

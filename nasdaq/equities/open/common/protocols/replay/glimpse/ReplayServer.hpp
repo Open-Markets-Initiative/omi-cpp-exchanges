@@ -91,7 +91,7 @@ public:
                 auto held = book_.find(reference);
                 if (held == book_.end()) break;
                 auto& resting = *feed_ns::add_order_no_mpid_attribution_message::parse(reinterpret_cast<std::byte*>(held->second.data()));
-                const auto canceled = static_cast<std::uint64_t>(m.fields.canceled_shares.get().value());
+                const auto canceled = static_cast<std::uint64_t>(m.fields.cancelled_shares.get().value());
                 const auto open = static_cast<std::uint64_t>(resting.fields.shares.get().value());
                 if (canceled >= open) { book_.erase(held); stamped_.erase(reference); break; }
                 resting.fields.shares.set(static_cast<std::remove_cvref_t<decltype(resting.fields.shares.get().value())>>(open - canceled));

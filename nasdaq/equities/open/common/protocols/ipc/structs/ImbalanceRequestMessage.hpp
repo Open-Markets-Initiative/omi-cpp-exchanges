@@ -3,6 +3,8 @@
 #include <cstddef>
 #include "../types/Timestamp.hpp"
 #include "../types/Sequence.hpp"
+#include "../types/Symbol.hpp"
+#include "../types/Cross.hpp"
 #include "../types/Early.hpp"
 
 namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
@@ -15,6 +17,8 @@ struct imbalance_request_message {
 
     ipc_matchingengine::timestamp timestamp;
     ipc_matchingengine::sequence sequence;
+    ipc_matchingengine::symbol symbol;
+    ipc_matchingengine::cross cross;
     ipc_matchingengine::early early;
 
     // parse method
@@ -31,8 +35,10 @@ struct imbalance_request_message {
 // layout verification
 static_assert(offsetof(imbalance_request_message, timestamp) == 0, "unexpected offset of imbalance_request_message::timestamp");
 static_assert(offsetof(imbalance_request_message, sequence) == 8, "unexpected offset of imbalance_request_message::sequence");
-static_assert(offsetof(imbalance_request_message, early) == 16, "unexpected offset of imbalance_request_message::early");
-static_assert(sizeof(imbalance_request_message) == 17, "unexpected sizeof imbalance_request_message");
+static_assert(offsetof(imbalance_request_message, symbol) == 16, "unexpected offset of imbalance_request_message::symbol");
+static_assert(offsetof(imbalance_request_message, cross) == 24, "unexpected offset of imbalance_request_message::cross");
+static_assert(offsetof(imbalance_request_message, early) == 25, "unexpected offset of imbalance_request_message::early");
+static_assert(sizeof(imbalance_request_message) == 26, "unexpected sizeof imbalance_request_message");
 
 #pragma pack(pop)
 }

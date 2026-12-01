@@ -1,0 +1,35 @@
+#pragma once
+
+#include <cstddef>
+#include "../types/Timestamp.hpp"
+#include "../types/Symbol.hpp"
+
+namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+
+namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+
+#pragma pack(push, 1)
+
+struct price_test_message {
+
+    ipc_matchingengine::timestamp timestamp;
+    ipc_matchingengine::symbol symbol;
+
+    // parse method
+    static price_test_message* parse(std::byte* buffer) {
+        return reinterpret_cast<price_test_message*>(buffer);
+    }
+
+    // parse method const
+    static const price_test_message* parse(const std::byte* buffer) {
+        return reinterpret_cast<const price_test_message*>(buffer);
+    }
+};
+
+// layout verification
+static_assert(offsetof(price_test_message, timestamp) == 0, "unexpected offset of price_test_message::timestamp");
+static_assert(offsetof(price_test_message, symbol) == 8, "unexpected offset of price_test_message::symbol");
+static_assert(sizeof(price_test_message) == 16, "unexpected sizeof price_test_message");
+
+#pragma pack(pop)
+}

@@ -1,75 +1,54 @@
-# Investors Exchange Equities Simulator
+# iex/equities
 
-Generated exchange simulator for Investors Exchange Equities: an order-entry gateway, a continuous price-time matching engine,
-market data feed publishers, snapshot (replay) servers,
-and traders that exercise the exchange end to end. Every link between two components carries
-framed Iex.IexEquities.MatchingEngine.Ipc.v1.0 messages: the gateway owns the client sockets, the engine owns the
-book, and each feed owns its market data and the snapshots it serves.
+Generated, as everything in this repository is: 3 simulators, each a standalone
+project in a directory of its own. The repository's ReadMe lists every one, and how to build them.
 
-The components are generated once, into `common/`, and deployed as `process/`, one binary with a thread per component. Each directory has a ReadMe of its own.
+## Exchanges
 
-## Layout
-
-```
-CMakeLists.txt         every target: the single binary and the tests
-Dockerfile             the venue as one image
-simulator.ini          runtime endpoints, read at process start (docker/ holds the container copy)
-common/                everything the deployments share, generated once
-  protocols/           the generated structs, messages and sessions of each protocol
-  engine/ traders/     the matching engine and the venue's own traders
-  run/                 the links: a queue, a ring in shared memory, a socket
-process/               one binary, a thread per component - deterministic, the reference
-```
-
-`process/` has a ReadMe saying what it is and what it is not.
+| Simulator | Directory | Matching |
+| --- | --- | --- |
+| Investors Exchange Equities Basic | [basic](basic) | Always open |
+| Investors Exchange Equities Open | [open](open) | Always open |
+| Investors Exchange Equities Session | [session](session) | Trading day |
 
 ## Protocols
+
+### Investors Exchange Equities Basic
 
 | Role | Model |
 | --- | --- |
 | Order Entry | Iex.IexEquities.OrderEntry.Fix.v2.91 |
-| Order Entry Session | Fix.Fix |
+| Order Entry Session | Iex.IexEquities.Fix |
+| Market Data (DeepPlus) | Iex.IexEquities.DeepPlus.IexTp.v1.05 |
+| Always Open | Iex.IexEquities.Equities.Basic.TradingSession |
+| Internal Messaging | Iex.IexEquities.BasicMatchingEngine.Ipc.v2026 |
+
+### Investors Exchange Equities Open
+
+| Role | Model |
+| --- | --- |
+| Order Entry | Iex.IexEquities.OrderEntry.Fix.v2.91 |
+| Order Entry Session | Iex.IexEquities.Fix |
 | Market Data (Tops) | Iex.IexEquities.Tops.IexTp.v1.66 |
 | Market Data (Deep) | Iex.IexEquities.Deep.IexTp.v1.08 |
 | Market Data (DeepPlus) | Iex.IexEquities.DeepPlus.IexTp.v1.05 |
 | Snapshot (Deep) | Iex.IexEquities.Deep.Snap.v1.6 |
 | Snapshot (Tops) | Iex.IexEquities.Tops.Snap.v1.6 |
 | Snapshot (DeepPlus) | Iex.IexEquities.DeepPlus.Snap.v1.06 |
-| Internal Messaging | Iex.IexEquities.MatchingEngine.Ipc.v1.0 |
+| Always Open | Iex.IexEquities.Equities.Open.TradingSession |
+| Internal Messaging | Iex.IexEquities.MatchingEngine.Ipc.v2026 |
 
-## Build
+### Investors Exchange Equities Session
 
-Requirements: C++20, CMake 3.28+, Boost
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-```
-
-## Run
-
-```bash
-./build/iex_simulator                # endpoints from simulator.ini
-./build/iex_simulator --config my.ini
-./build/simulator_tests              # Boost.Test suite
-```
-
-Runtime endpoints are read from simulator.ini at process start:
-
-| Connection | Default |
+| Role | Model |
 | --- | --- |
-| Order entry (Tcp) | 127.0.0.1:9001 |
-| Tops feed (Udp multicast) | 233.54.12.1:10001 |
-| Deep feed (Udp multicast) | 233.54.12.2:10002 |
-| DeepPlus feed (Udp multicast) | 233.54.12.3:10003 |
-| Deep snapshot (Tcp) | port 11379 |
-| Tops snapshot (Tcp) | port 11380 |
-| DeepPlus snapshot (Tcp) | port 11381 |
-
-Recording output (order-entry log, market data captures) lands under `recordings/`.
-
-## Latency
-
-What this venue does under load is measured by the latency lab, which reads a capture of it
-running in containers through the venue's own declaration: `omi-latency-lab`, generated from
-the same specifications, with a worked example per venue. Nothing of the lab is in this tree.
+| Order Entry | Iex.IexEquities.OrderEntry.Fix.v2.91 |
+| Order Entry Session | Iex.IexEquities.Fix |
+| Market Data (Tops) | Iex.IexEquities.Tops.IexTp.v1.66 |
+| Market Data (Deep) | Iex.IexEquities.Deep.IexTp.v1.08 |
+| Market Data (DeepPlus) | Iex.IexEquities.DeepPlus.IexTp.v1.05 |
+| Snapshot (Deep) | Iex.IexEquities.Deep.Snap.v1.6 |
+| Snapshot (Tops) | Iex.IexEquities.Tops.Snap.v1.6 |
+| Snapshot (DeepPlus) | Iex.IexEquities.DeepPlus.Snap.v1.06 |
+| Trading Day | Iex.IexEquities.Equities.Session.TradingSession |
+| Internal Messaging | Iex.IexEquities.MatchingEngine.Ipc.v2026 |

@@ -34,7 +34,9 @@ find_package(Boost REQUIRED)
 enable_testing()
 add_executable(simulator_tests common/tests/SimulatorTests.cpp)
 target_include_directories(simulator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
-target_link_libraries(simulator_tests PRIVATE Boost::headers Threads::Threads)
+target_link_libraries(simulator_tests PRIVATE Boost::headers Boost::program_options Threads::Threads)
+# A relative path to the venue's instruments file is relative to this directory, wherever a component runs.
+add_compile_definitions(SIM_EXCHANGE_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME simulator_tests COMMAND simulator_tests)
 
 # The Fix order entry's own suite: its wire and its session.
@@ -42,6 +44,12 @@ add_executable(simulator_tests_fix common/tests/FixSimulatorTests.cpp)
 target_include_directories(simulator_tests_fix PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(simulator_tests_fix PRIVATE Boost::headers Threads::Threads)
 add_test(NAME simulator_tests_fix COMMAND simulator_tests_fix)
+
+# The exchange tests of the venue's engine: the tests its rules were set from, run on the venue in process.
+add_executable(exchange_tests common/tests/ExchangeTests.cpp)
+target_include_directories(exchange_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(exchange_tests PRIVATE Boost::headers Threads::Threads)
+add_test(NAME exchange_tests COMMAND exchange_tests)
 
 # The per-component version (system/): every component is its own process, and the links between
 # them are rings in shared memory rather than queues in one process's own. The rings have to exist
@@ -94,6 +102,10 @@ target_link_libraries(nasdaq_system_engine PRIVATE Boost::program_options Thread
 add_executable(nasdaq_system_sequencer system/sequencer/Main.cpp)
 target_include_directories(nasdaq_system_sequencer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_system_sequencer PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_system_store system/store/Main.cpp)
+target_include_directories(nasdaq_system_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_store PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(nasdaq_system_day system/day/Main.cpp)
 target_include_directories(nasdaq_system_day PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
@@ -182,6 +194,10 @@ target_link_libraries(nasdaq_distributed_engine PRIVATE Boost::program_options T
 add_executable(nasdaq_distributed_sequencer distributed/sequencer/Main.cpp)
 target_include_directories(nasdaq_distributed_sequencer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_distributed_sequencer PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_distributed_store distributed/store/Main.cpp)
+target_include_directories(nasdaq_distributed_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_store PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(nasdaq_distributed_day distributed/day/Main.cpp)
 target_include_directories(nasdaq_distributed_day PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})

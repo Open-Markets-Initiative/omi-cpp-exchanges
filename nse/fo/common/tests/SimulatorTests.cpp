@@ -61,12 +61,18 @@ BOOST_AUTO_TEST_CASE(gateway_admits_fills_and_cancels_an_order) {
     sim::IpcEventServer events(
         [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
         [](const sim::ipc_ns::order_rested_message&) {},
-        [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); });
+        [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
+        [](const sim::ipc_ns::order_accepted_message&) {},
+        [](const sim::ipc_ns::order_eliminated_message&) {},
+        [](const sim::ipc_ns::order_refused_message&) {},
+        [](const sim::ipc_ns::order_replaced_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     matching::MatchingEngine engine(
         [&](const matching::Trade& t)  { sim::emit_trade(event_emit, t); },
         [&](const matching::Order& o) { sim::emit_rested(event_emit, o); },
-        [&](const matching::Order& o) { sim::emit_canceled(event_emit, o); });
+        [&](const matching::Order& o) { sim::emit_canceled(event_emit, o); },
+        [&](const matching::Order& o) { sim::emit_eliminated(event_emit, o); },
+        [&](const matching::Order& o) { sim::emit_accepted(event_emit, o); });
     sim::IpcEngineServer ipc_server(engine);
     to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
 
@@ -88,7 +94,7 @@ BOOST_AUTO_TEST_CASE(gateway_admits_fills_and_cancels_an_order) {
     // Accepted and refused ride the same packet here, so the status is what says it was admitted.
     BOOST_REQUIRE_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->error_code.get().value_or(decltype(entry::message_header::parse(answer(0))->error_code)::null_value)), 0u);
 
-    // An order the gateway admits, answered before the engine sees it
+    // An order the gateway admits, answered once the engine has it
     entry::order_entry_request_message order{};
     order.fields.order_entry_body.order_number.set(7);
     order.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));

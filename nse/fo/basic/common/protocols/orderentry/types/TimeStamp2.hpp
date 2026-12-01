@@ -1,9 +1,8 @@
 #pragma once
 
 #include <cstddef>
-#include <array>
-#include <string_view>
-#include <algorithm>
+#include <cstdint>
+#include <optional>
 #include "../cache/Required.hpp"
 
 namespace nse::nsefo::orderentry::nnf::v9_50 {
@@ -13,48 +12,39 @@ struct time_stamp_2 {
 
     static constexpr const char* name = "time_stamp_2";
     static constexpr std::size_t size = 8;
-    static constexpr char fill_char = ' ';
-    static constexpr bool is_optional = false;
+    static constexpr bool is_optional = true;
+    static constexpr std::uint64_t null_value = 0ULL;
 
-    using result_type = required<std::string_view>;
-    using storage_type = required<std::array<char, 8>>;
+    using result_type = std::optional<std::uint64_t>;
+    using storage_type = result_type;
 
-    constexpr time_stamp_2() {
-        value.fill(fill_char);
-    }
+    time_stamp_2()
+     : value{ static_cast<std::uint64_t>(__builtin_bswap64(null_value)) } {}
+
+    time_stamp_2(std::uint64_t v)
+     : value{ static_cast<std::uint64_t>(__builtin_bswap64(v)) } {}
 
     [[nodiscard]] result_type get() const {
-        return result_type{std::string_view(value.data(), value.size())};
+        auto host = static_cast<std::uint64_t>(__builtin_bswap64(value));
+        return host == null_value ? std::nullopt : result_type{host};
     }
 
-    [[nodiscard]] result_type get_trimmed() const {
-        return result_type{trim(std::string_view(value.data(), value.size()))};
+    void set(std::uint64_t v) {
+        value = __builtin_bswap64(v);
     }
 
-    [[nodiscard]] static std::string_view trim(const std::string_view& value) {
-        auto end = value.size();
-        while (end > 0 && value[end - 1] == fill_char) --end;
-        return std::string_view(value.data(), end);
-    }
-
-    [[nodiscard]] static result_type trim(const result_type& value) {
-        return result_type{trim(value.value())};
-    }
-
-    constexpr void set(std::string_view str) {
-        value.fill(fill_char);
-        auto len = std::min(str.size(), value.size());
-        std::copy_n(str.data(), len, value.data());
-    }
-
-    constexpr void set(result_type value) {
+    void set(result_type value) {
         if (value.has_value())
             set(value.value());
         else
-            set("");
+            set(null_value);
+    }
+
+    void set_null() {
+        value = static_cast<std::uint64_t>(__builtin_bswap64(null_value));
     }
 
   protected:
-    std::array<char, 8> value;
+    std::uint64_t value;
 };
 }

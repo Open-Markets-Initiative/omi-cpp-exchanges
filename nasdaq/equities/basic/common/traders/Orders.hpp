@@ -12,9 +12,11 @@
 #include "../protocols/orderentry/messages/EnterOrderMessage.hpp"
 #include "../protocols/orderentry/messages/CancelOrderMessage.hpp"
 #include "../protocols/orderentry/messages/OrderAcceptedMessage.hpp"
+#include "../protocols/orderentry/messages/ReplacedMessage.hpp"
 #include "../protocols/orderentry/messages/OrderExecutedMessage.hpp"
 #include "../protocols/orderentry/messages/CanceledMessage.hpp"
 #include "../protocols/orderentry/messages/RejectedOrderMessage.hpp"
+#include "../protocols/orderentry/messages/ReplaceOrderMessage.hpp"
 #include "../protocols/orderentry/messages/UnsequencedDataPacket.hpp"
 #include "../protocols/orderentry/messages/SequencedDataPacket.hpp"
 #include "../protocols/orderentry/SoupBinClient.hpp"
@@ -39,6 +41,7 @@ constexpr std::size_t fixed_size() {
 // What the venue answered, counted by the message each response transform builds (NsmEquities.Basic.Ipc.Transforms.xml).
 struct Answers {
     std::uint64_t order_accepted_message = 0;
+    std::uint64_t replaced_message = 0;
     std::uint64_t order_executed_message = 0;
     std::uint64_t canceled_message = 0;
     std::uint64_t rejected_order_message = 0;
@@ -101,6 +104,23 @@ public:
                 ++canceled_;
                 return reference;
             }
+            case static_cast<decltype(selector)>('U'): {
+                if (length < fixed_size<protocol::replace_order_message>() - sizeof(protocol::client_packet_header)) return 0;
+                protocol::replace_order_message out{};
+                // the captured message, then the reference this trader knows its own order by
+                std::memcpy(reinterpret_cast<char*>(&out) + sizeof(protocol::client_packet_header), message,
+                            std::min(length, sizeof out - sizeof(protocol::client_packet_header)));
+                // the capture's own reference, so a request acting on an earlier order still names it
+                const std::uint64_t captured = static_cast<std::uint64_t>(out.fields.user_ref_num.get().value());
+                const auto entered = replayed_.find(static_cast<std::uint64_t>(out.fields.orig_user_ref_num.get().value()));
+                if (entered == replayed_.end()) return 0;   // an order this trader never entered
+                out.fields.orig_user_ref_num.set(static_cast<value_of<decltype(out.fields.orig_user_ref_num)>>(entered->second));
+                const std::uint64_t reference = ++next_;
+                replayed_[captured] = reference;
+                out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(reference));
+                send(out);
+                return reference;
+            }
             default: return 0;   // a message this venue's order entry does not map
         }
     }
@@ -119,6 +139,7 @@ private:
         out.fields.quantity.set(quantity);
         out.fields.symbol.set(instrument_symbol);
         out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(price));
+        out.fields.time_in_force.set(static_cast<value_of<decltype(out.fields.time_in_force)>>(static_cast<char>('0')));
         send(out);
         ++entered_;
         return reference;
@@ -188,6 +209,7 @@ public:
         auto selector = protocol::sequenced_data_packet::parse(reinterpret_cast<const std::byte*>(packet.data()))->fields.sequenced_message_type.get().value();
         switch (selector) {
             case static_cast<decltype(selector)>('A'): ++answers_.order_accepted_message; return;
+            case static_cast<decltype(selector)>('U'): ++answers_.replaced_message; return;
             case static_cast<decltype(selector)>('E'): ++answers_.order_executed_message; return;
             case static_cast<decltype(selector)>('C'): ++answers_.canceled_message; return;
             case static_cast<decltype(selector)>('J'): ++answers_.rejected_order_message; return;

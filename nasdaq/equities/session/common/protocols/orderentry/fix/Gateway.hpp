@@ -174,6 +174,7 @@ inline ipc_ns::replace_order_message to_fix_replace_order(std::string_view m, co
     out.discretion_type.set(static_cast<value_of<decltype(out.discretion_type)>>('L'));
     out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>(0));
     out.self_match_strategy.set(static_cast<value_of<decltype(out.self_match_strategy)>>('N'));
+    out.expire_time.set(static_cast<value_of<decltype(out.expire_time)>>(0));
     out.self_match_level.set(static_cast<value_of<decltype(out.self_match_level)>>('N'));
     out.aiq_strategy.set(static_cast<value_of<decltype(out.aiq_strategy)>>('N'));
     out.extended_close.set(static_cast<value_of<decltype(out.extended_close)>>('Y'));
@@ -1295,6 +1296,7 @@ public:
     // no session: that message names the comp id it is from, whose session it takes up - kept from
     // its last connection, or new. A comp id already carried on another connection is not taken up twice.
     void on_bytes(std::size_t connection, const char* data, std::size_t length) {
+        if (listing_ == 0 || listed_.size() < listing_) { early_.emplace_back(connection, std::string(data, length)); return; }   // nothing is taken of a client before every instrument is heard
         const auto found = connections_.find(connection);
         if (found == connections_.end()) return;
         auto& held = found->second;
@@ -1465,6 +1467,21 @@ public:
         Order& answered = found->second;
         respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_order_rejected(out, answered.request, answered, now, reported()); }, now);
         close(m.order_id.get().value(), '8');   // refused: it never stood in the book
+    }
+
+    // An instrument the venue's store said, as the engine said it on: kept, with each fact the risk controls read of
+    // its listing. Once every instrument the venue lists is heard, what its clients sent meanwhile is taken, in order.
+    void on_event(const ipc_ns::instrument_message& m) {
+        listing_ = static_cast<std::size_t>(m.listed.get().value());   // how many the store lists
+        auto& listed = listed_[std::string(m.symbol.get_trimmed().value())];
+        listed.luld_reference = static_cast<long double>(m.luld_reference.get().value());
+        listed.luld_upper = static_cast<long double>(m.luld_upper.get().value());
+        listed.luld_lower = static_cast<long double>(m.luld_lower.get().value());
+        listed.average_daily_volume = static_cast<long double>(m.average_daily_volume.get().value());
+        if (listing_ == 0 || listed_.size() < listing_ || early_.empty()) return;
+        auto early = std::move(early_);
+        early_.clear();
+        for (const auto& [client, bytes] : early) on_bytes(client, bytes.data(), bytes.size());
     }
 
 private:
@@ -1712,7 +1729,7 @@ private:
             };
             if (risk.stopped) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_risk_stopped(out, m, order, now, reported()); }, "8"); return; }   // a breach stopped its client for the day
             if (!([](std::string_view text) { double value = 0; const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value); return text.empty() || (error == std::errc{} && end == text.data() + text.size() && value >= 1 && value <= 999999); }(protocol::field(m, Tag::OrderQty)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_quantity(out, m, order, now, reported()); }, "8"); return; }
-            if (!(protocol::field(m, Tag::Symbol) == "ZVZZT" || protocol::field(m, Tag::Symbol) == "ZWZZT" || protocol::field(m, Tag::Symbol) == "ZXZZT")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_symbol(out, m, order, now, reported()); }, "8"); return; }
+            if (!(listed_.contains(protocol::field(m, Tag::Symbol)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_symbol(out, m, order, now, reported()); }, "8"); return; }
             if (!(protocol::field(m, Tag::Side) == "1" || protocol::field(m, Tag::Side) == "2" || protocol::field(m, Tag::Side) == "5" || protocol::field(m, Tag::Side) == "6")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_side(out, m, order, now, reported()); }, "8"); return; }
             if (!(protocol::field(m, Tag::OrdType) == "1" || protocol::field(m, Tag::OrdType) == "2")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_type(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::OrdType) == "2" && !(!protocol::field(m, Tag::Price).empty())) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_unpriced(out, m, order, now, reported()); }, "8"); return; }
@@ -1922,36 +1939,28 @@ private:
         return std::find(list.begin(), list.end(), value) != list.end();
     }
 
-    // Each instrument's <Listing><LuldReference>, as the venue declares it, by the instrument a request names: 0 for one it does not list.
-    static long double listing_luld_reference(std::string_view symbol) {
-        if (symbol == "ZVZZT") { return 10000; }
-        if (symbol == "ZWZZT") { return 10000; }
-        if (symbol == "ZXZZT") { return 10000; }
-        return 0;
+    // An instrument's <Listing><LuldReference>, as the store said it, by the instrument a request names: 0 for one not heard of.
+    long double listing_luld_reference(const auto& instrument) const {
+        const auto found = listed_.find(instrument);
+        return found != listed_.end() ? found->second.luld_reference : 0;
     }
 
-    // Each instrument's <Listing><LuldUpper>, as the venue declares it, by the instrument a request names: 0 for one it does not list.
-    static long double listing_luld_upper(std::string_view symbol) {
-        if (symbol == "ZVZZT") { return 10500; }
-        if (symbol == "ZWZZT") { return 10500; }
-        if (symbol == "ZXZZT") { return 10500; }
-        return 0;
+    // An instrument's <Listing><LuldUpper>, as the store said it, by the instrument a request names: 0 for one not heard of.
+    long double listing_luld_upper(const auto& instrument) const {
+        const auto found = listed_.find(instrument);
+        return found != listed_.end() ? found->second.luld_upper : 0;
     }
 
-    // Each instrument's <Listing><LuldLower>, as the venue declares it, by the instrument a request names: 0 for one it does not list.
-    static long double listing_luld_lower(std::string_view symbol) {
-        if (symbol == "ZVZZT") { return 9500; }
-        if (symbol == "ZWZZT") { return 9500; }
-        if (symbol == "ZXZZT") { return 9500; }
-        return 0;
+    // An instrument's <Listing><LuldLower>, as the store said it, by the instrument a request names: 0 for one not heard of.
+    long double listing_luld_lower(const auto& instrument) const {
+        const auto found = listed_.find(instrument);
+        return found != listed_.end() ? found->second.luld_lower : 0;
     }
 
-    // Each instrument's <Listing><AverageDailyVolume>, as the venue declares it, by the instrument a request names: 0 for one it does not list.
-    static long double listing_average_daily_volume(std::string_view symbol) {
-        if (symbol == "ZVZZT") { return 200000; }
-        if (symbol == "ZWZZT") { return 200000; }
-        if (symbol == "ZXZZT") { return 0; }
-        return 0;
+    // An instrument's <Listing><AverageDailyVolume>, as the store said it, by the instrument a request names: 0 for one not heard of.
+    long double listing_average_daily_volume(const auto& instrument) const {
+        const auto found = listed_.find(instrument);
+        return found != listed_.end() ? found->second.average_daily_volume : 0;
     }
 
     // A client's message tallied in a rolling window: when each within it came, this one last, those older let
@@ -2106,6 +2115,16 @@ private:
     }
 
     Emit emit_;
+    // Each fact of an instrument's listing the risk controls read, as the store said it.
+    struct Known {
+        long double luld_reference = 0;
+        long double luld_upper = 0;
+        long double luld_lower = 0;
+        long double average_daily_volume = 0;
+    };
+    std::size_t listing_ = 0;   // how many instruments the venue's store lists, as each it says tells: none known before the first
+    std::map<std::string, Known, std::less<>> listed_;   // every instrument heard, by what a request names it by
+    std::vector<std::pair<std::size_t, std::string>> early_;   // what clients sent before every instrument was heard, in order
     Clock clock_;
     protocol::AcceptorConfig config_{};
     std::map<std::size_t, std::unique_ptr<Client>> clients_;

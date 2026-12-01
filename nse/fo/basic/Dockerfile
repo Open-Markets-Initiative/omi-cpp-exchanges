@@ -31,11 +31,13 @@ COPY docker/simulator.ini ./simulator.ini
 
 RUN mkdir -p recordings
 
-# Order entry, and the replay services a client logs in to.
-EXPOSE 10900
+# Order entry.
+EXPOSE 10901
+EXPOSE 10902
+EXPOSE 10903
 
 # Its feeds are multicast, which a bridged network does not carry: a client on another
-# machine takes the feed off a replay service above, or shares this container's network.
+# machine shares this container's network.
 # feed Mtbt: 239.70.70.61:17761/udp
 
 ENTRYPOINT ["./nse_simulator"]

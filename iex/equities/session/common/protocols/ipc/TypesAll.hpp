@@ -37,6 +37,7 @@
 #include "types/Auction.hpp"
 #include "types/RestingDisplay.hpp"
 #include "types/AggressorDisplay.hpp"
+#include "types/ReplacedOrderId.hpp"
 #include "types/RefusalReason.hpp"
 #include "types/PhaseChange.hpp"
 #include "types/Announcement.hpp"
@@ -45,3 +46,4 @@
 #include "types/ImbalanceQuantity.hpp"
 #include "types/ImbalanceDirection.hpp"
 #include "types/ReplacementId.hpp"
+#include "types/Arrival.hpp"

@@ -17,24 +17,14 @@ struct message_type {
         order_modification_message = 'M',
         order_cancellation_message = 'X',
         trade_message = 'T',
-        new_spread_order_message = 'G',
-        spread_order_modification_message = 'H',
-        spread_order_cancellation_message = 'J',
-        spread_trade_message = 'K',
-        trade_cancel_message = 'C',
         heartbeat_message = 'Z'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 10> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 5> from_string_map = {{
         {"Heartbeat Message", enum_type::heartbeat_message},
         {"New Order Message", enum_type::new_order_message},
-        {"New Spread Order Message", enum_type::new_spread_order_message},
         {"Order Cancellation Message", enum_type::order_cancellation_message},
         {"Order Modification Message", enum_type::order_modification_message},
-        {"Spread Order Cancellation Message", enum_type::spread_order_cancellation_message},
-        {"Spread Order Modification Message", enum_type::spread_order_modification_message},
-        {"Spread Trade Message", enum_type::spread_trade_message},
-        {"Trade Cancel Message", enum_type::trade_cancel_message},
         {"Trade Message", enum_type::trade_message}
     }};
 
@@ -44,11 +34,6 @@ struct message_type {
             case enum_type::order_modification_message: return "Order Modification Message";
             case enum_type::order_cancellation_message: return "Order Cancellation Message";
             case enum_type::trade_message: return "Trade Message";
-            case enum_type::new_spread_order_message: return "New Spread Order Message";
-            case enum_type::spread_order_modification_message: return "Spread Order Modification Message";
-            case enum_type::spread_order_cancellation_message: return "Spread Order Cancellation Message";
-            case enum_type::spread_trade_message: return "Spread Trade Message";
-            case enum_type::trade_cancel_message: return "Trade Cancel Message";
             case enum_type::heartbeat_message: return "Heartbeat Message";
             default: return "unknown";
         }

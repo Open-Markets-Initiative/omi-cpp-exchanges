@@ -18,6 +18,7 @@ what a component writes to.
 | `nasdaq_system_engine` | `engine/` | the book: it matches what it is sent and emits what happened |
 | `nasdaq_system_sequencer` | `sequencer/` | its engine's sequencer: everything bound for the engine, from every gateway and the day, put in one order and stamped with its place and time |
 | `nasdaq_system_day` | `day/` | the trading day: each change of phase asked of the engine on the clock, and the auction collecting asked what it would cross at |
+| `nasdaq_system_store` | `store/` | the instrument store: each instrument the venue lists said once as it starts, to the sequencer of the engine that trades it, which puts every one first; the engine says each on to the gateways and the feeds |
 | `nasdaq_system_totalview` | `totalview/` | the totalview feed: engine events through its transforms, out as multicast and into the recording |
 | `nasdaq_system_glimpse` | `glimpse/` | the Glimpse service: the snapshot of TotalView a client logs in for |
 | `nasdaq_system_totalviewtcp` | `totalviewtcp/` | the TotalViewTcp service: the stream of TotalView a client logs in for |
@@ -46,6 +47,7 @@ flowchart LR
     gatewayfixtaker["gatewayfixtaker<br/><small>order entry</small>"]
     engine["engine<br/><small>matching</small>"]
     sequencer["sequencer<br/><small>sequencer</small>"]
+    store["store<br/><small>instrument store</small>"]
     day["day<br/><small>trading day</small>"]
     totalview["totalview<br/><small>feed</small>"]
     glimpse["glimpse<br/><small>replay</small>"]
@@ -76,6 +78,7 @@ flowchart LR
     gatewayfixmaker -->|ipc ring| sequencer
     gatewayfixtaker -->|ipc ring| sequencer
     day -->|ipc ring| sequencer
+    store -->|ipc ring| sequencer
     sequencer -->|ipc ring| engine
     engine -->|ipc ring| gatewaymakerbasic
     engine -->|ipc ring| gatewaytakerbasic

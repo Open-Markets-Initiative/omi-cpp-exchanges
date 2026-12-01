@@ -38,18 +38,29 @@ class Engine {
         void operator()(const matching::Order& order) const { sim::emit_canceled(self->emit_, order); }
     };
 
+    struct OnEliminated {
+        Engine* self;
+        void operator()(const matching::Order& order) const { sim::emit_eliminated(self->emit_, order); }
+    };
+
     struct OnAccepted {
         Engine* self;
         void operator()(const matching::Order& order) const { sim::emit_accepted(self->emit_, order); }
     };
 
-    using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnAccepted>;
+    struct OnReplaced {
+        Engine* self;
+        void operator()(std::uint64_t replaced, const matching::Order& order) const { sim::emit_replaced(self->emit_, replaced, order); }
+    };
+
+    using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnEliminated, OnAccepted, OnReplaced>;
 
     // The day's callback: an order the phase it arrived in does not accept, framed onto the Ipc
     // for the gateway.
     struct OnRefused {
         Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_refused(self->emit_, order); }
+        void operator()(const matching::Order& order) const { sim::emit_refused(self->emit_, order, sim::Refusal::Phase); }
+        void operator()(const matching::Order& order, sim::Refusal reason) const { sim::emit_refused(self->emit_, order, reason); }
     };
 
     using Day = matching::TradingPhases<Book, OnRefused>;
@@ -58,9 +69,9 @@ public:
     Engine(Emit emit, std::atomic<std::uint64_t>& trades)
         : emit_(std::move(emit)),
           trades_(trades),
-          book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnAccepted{this}),
+          book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnEliminated{this}, OnAccepted{this}, OnReplaced{this}),
           day_(book_, OnRefused{this}),
-          server_(day_) {}
+          server_(day_, OnRefused{ this }) {}
 
     // The callbacks hold the component itself, so it stays where it was built.
     Engine(const Engine&)            = delete;
@@ -68,9 +79,8 @@ public:
     Engine(Engine&&)                 = delete;
     Engine& operator=(Engine&&)      = delete;
 
-    // One pass: at most one message off the link - an order matched, or a change of phase made -
-    // and its events emitted. False when there was nothing there, which is what tells a component
-    // thread to back off.
+    // One pass: at most one order off the link, matched and its events emitted. False when there
+    // was nothing there, which is what tells a component thread to back off.
     template <typename Inbound>
     bool step(Inbound& inbound) {
         return inbound.read([this](std::string_view message) { server_.on_message(message); });
@@ -95,7 +105,7 @@ private:
     std::atomic<std::uint64_t>& trades_;
     Book                        book_;
     Day                         day_;
-    sim::IpcEngineServer<Day>  server_;
+    sim::IpcEngineServer<Day, OnRefused>  server_;
 };
 
 }

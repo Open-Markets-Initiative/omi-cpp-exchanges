@@ -1,0 +1,17 @@
+#pragma once
+
+#include "InvalidMessageLengthResponseMessageWriter.hpp"
+#include <optional>
+#include <stdexcept>
+#include <string_view>
+
+namespace nse::nsefo::orderentry::nnf::v9_50 {
+
+namespace nnf_orderentry = ::nse::nsefo::orderentry::nnf::v9_50;
+
+
+inline external_var_data read_returned_request(const invalid_message_length_response_message& msg) {
+    return { msg.tail_begin(), static_cast<std::size_t>(msg.header.message_length.get().value() - 40), msg.tail_end() };
+}
+
+}

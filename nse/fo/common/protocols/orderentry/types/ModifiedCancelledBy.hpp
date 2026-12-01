@@ -16,13 +16,15 @@ struct modified_cancelled_by {
         trader = 'T',
         branch_manager = 'B',
         corporate_manager = 'M',
-        exchange = 'C'
+        exchange = 'C',
+        no_value = ' '
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 4> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 5> from_string_map = {{
         {"Branch Manager", enum_type::branch_manager},
         {"Corporate Manager", enum_type::corporate_manager},
         {"Exchange", enum_type::exchange},
+        {"No Value", enum_type::no_value},
         {"Trader", enum_type::trader}
     }};
 
@@ -32,6 +34,7 @@ struct modified_cancelled_by {
             case enum_type::branch_manager: return "Branch Manager";
             case enum_type::corporate_manager: return "Corporate Manager";
             case enum_type::exchange: return "Exchange";
+            case enum_type::no_value: return "No Value";
             default: return "unknown";
         }
     }
@@ -51,19 +54,21 @@ struct modified_cancelled_by {
 
     static constexpr const char* name = "modified_cancelled_by";
     static constexpr std::size_t size = 1;
-    static constexpr bool is_optional = false;
+    static constexpr bool is_optional = true;
+    static constexpr enum_type null_value = static_cast<enum_type>(' ');
 
-    using result_type = required<modified_cancelled_by::enum_type>;
+    using result_type = std::optional<modified_cancelled_by::enum_type>;
     using storage_type = result_type;
 
     constexpr modified_cancelled_by()
-     : value{ enum_type{} } {}
+     : value{ static_cast<enum_type>(' ') } {}
 
     constexpr modified_cancelled_by(enum_type v)
      : value{ v } {}
 
     [[nodiscard]] constexpr result_type get() const {
-        return result_type{value};
+        const enum_type held = value;
+        return held == null_value ? std::nullopt : result_type{held};
     }
 
     constexpr void set(enum_type v) {
@@ -74,7 +79,11 @@ struct modified_cancelled_by {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::exchange);
+            set(null_value);
+    }
+
+    constexpr void set_null() {
+        set(null_value);
     }
 
   protected:

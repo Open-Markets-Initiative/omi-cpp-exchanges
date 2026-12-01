@@ -33,6 +33,7 @@
 #include "UpdateLocalDatabaseTrailerMessage.hpp"
 #include "UpdateLocalDatabaseDataMessage.hpp"
 #include "MessageRecordMessage.hpp"
+#include "BroadcastJournalVctMessage.hpp"
 #include "OrderConfirmationMessage.hpp"
 #include "OrderModificationConfirmationMessage.hpp"
 #include "OrderResponseMessage.hpp"
@@ -71,12 +72,12 @@ namespace nnf_orderentry = ::nse::nsefo::orderentry::nnf::v9_50;
 inline std::ostream& operator<<(std::ostream& os, const message_header& value) {
     os << "transaction_code=\"" << nnf_orderentry::transaction_code::to_string(value.transaction_code.get().value()) << '"'
        << ",log_time=" << (value.log_time.get().has_value() ? std::to_string(value.log_time.get().value()) : std::string_view("null"))
-       << ",alpha_char=\"" << value.alpha_char.get_trimmed().value() << '"'
+       << ",alpha_char=\"" << (value.alpha_char.get_trimmed().has_value() ? value.alpha_char.get_trimmed().value() : std::string_view("null")) << '"'
        << ",trader_id=" << value.trader_id.get().value()
        << ",error_code=\"" << (value.error_code.get().has_value() ? nnf_orderentry::error_code::to_string(value.error_code.get().value()) : std::string_view("null")) << '"'
        << ",header_timestamp=" << value.header_timestamp.get().value()
-       << ",time_stamp_1=\"" << (value.time_stamp_1.get_trimmed().has_value() ? value.time_stamp_1.get_trimmed().value() : std::string_view("null")) << '"'
-       << ",time_stamp_2=\"" << (value.time_stamp_2.get_trimmed().has_value() ? value.time_stamp_2.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",time_stamp_1=" << (value.time_stamp_1.get().has_value() ? std::to_string(value.time_stamp_1.get().value()) : std::string_view("null"))
+       << ",time_stamp_2=" << (value.time_stamp_2.get().has_value() ? std::to_string(value.time_stamp_2.get().value()) : std::string_view("null"))
        << ",message_length=" << value.message_length.get().value()
        ;
     return os;
@@ -152,14 +153,14 @@ inline std::ostream& operator<<(std::ostream& os, const order_entry_request_mess
     os << "order_entry_body.participant_type=\"" << (msg.fields.order_entry_body.participant_type.get().has_value() ? nnf_orderentry::participant_type::to_string(msg.fields.order_entry_body.participant_type.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.competitor_period=" << msg.fields.order_entry_body.competitor_period.get().value()
        << ",order_entry_body.solicitor_period=" << msg.fields.order_entry_body.solicitor_period.get().value()
-       << ",order_entry_body.modified_cancelled_by=\"" << nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) << '"'
-       << ",order_entry_body.reason_code=\"" << nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) << '"'
+       << ",order_entry_body.modified_cancelled_by=\"" << (msg.fields.order_entry_body.modified_cancelled_by.get().has_value() ? nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.reason_code=\"" << (msg.fields.order_entry_body.reason_code.get().has_value() ? nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.token_no=" << msg.fields.order_entry_body.token_no.get().value()
        << ",order_entry_body.contract_desc.instrument_name=\"" << msg.fields.order_entry_body.contract_desc.instrument_name.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.symbol=\"" << msg.fields.order_entry_body.contract_desc.symbol.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.expiry_date=" << msg.fields.order_entry_body.contract_desc.expiry_date.get().value()
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
-       << ",order_entry_body.contract_desc.option_type=\"" << msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
        << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
        << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
@@ -202,14 +203,14 @@ inline std::ostream& operator<<(std::ostream& os, const order_modification_reque
     os << "order_entry_body.participant_type=\"" << (msg.fields.order_entry_body.participant_type.get().has_value() ? nnf_orderentry::participant_type::to_string(msg.fields.order_entry_body.participant_type.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.competitor_period=" << msg.fields.order_entry_body.competitor_period.get().value()
        << ",order_entry_body.solicitor_period=" << msg.fields.order_entry_body.solicitor_period.get().value()
-       << ",order_entry_body.modified_cancelled_by=\"" << nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) << '"'
-       << ",order_entry_body.reason_code=\"" << nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) << '"'
+       << ",order_entry_body.modified_cancelled_by=\"" << (msg.fields.order_entry_body.modified_cancelled_by.get().has_value() ? nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.reason_code=\"" << (msg.fields.order_entry_body.reason_code.get().has_value() ? nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.token_no=" << msg.fields.order_entry_body.token_no.get().value()
        << ",order_entry_body.contract_desc.instrument_name=\"" << msg.fields.order_entry_body.contract_desc.instrument_name.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.symbol=\"" << msg.fields.order_entry_body.contract_desc.symbol.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.expiry_date=" << msg.fields.order_entry_body.contract_desc.expiry_date.get().value()
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
-       << ",order_entry_body.contract_desc.option_type=\"" << msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
        << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
        << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
@@ -252,14 +253,14 @@ inline std::ostream& operator<<(std::ostream& os, const order_cancellation_reque
     os << "order_entry_body.participant_type=\"" << (msg.fields.order_entry_body.participant_type.get().has_value() ? nnf_orderentry::participant_type::to_string(msg.fields.order_entry_body.participant_type.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.competitor_period=" << msg.fields.order_entry_body.competitor_period.get().value()
        << ",order_entry_body.solicitor_period=" << msg.fields.order_entry_body.solicitor_period.get().value()
-       << ",order_entry_body.modified_cancelled_by=\"" << nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) << '"'
-       << ",order_entry_body.reason_code=\"" << nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) << '"'
+       << ",order_entry_body.modified_cancelled_by=\"" << (msg.fields.order_entry_body.modified_cancelled_by.get().has_value() ? nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.reason_code=\"" << (msg.fields.order_entry_body.reason_code.get().has_value() ? nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.token_no=" << msg.fields.order_entry_body.token_no.get().value()
        << ",order_entry_body.contract_desc.instrument_name=\"" << msg.fields.order_entry_body.contract_desc.instrument_name.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.symbol=\"" << msg.fields.order_entry_body.contract_desc.symbol.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.expiry_date=" << msg.fields.order_entry_body.contract_desc.expiry_date.get().value()
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
-       << ",order_entry_body.contract_desc.option_type=\"" << msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
        << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
        << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
@@ -302,14 +303,14 @@ inline std::ostream& operator<<(std::ostream& os, const kill_switch_request_mess
     os << "order_entry_body.participant_type=\"" << (msg.fields.order_entry_body.participant_type.get().has_value() ? nnf_orderentry::participant_type::to_string(msg.fields.order_entry_body.participant_type.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.competitor_period=" << msg.fields.order_entry_body.competitor_period.get().value()
        << ",order_entry_body.solicitor_period=" << msg.fields.order_entry_body.solicitor_period.get().value()
-       << ",order_entry_body.modified_cancelled_by=\"" << nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) << '"'
-       << ",order_entry_body.reason_code=\"" << nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) << '"'
+       << ",order_entry_body.modified_cancelled_by=\"" << (msg.fields.order_entry_body.modified_cancelled_by.get().has_value() ? nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.reason_code=\"" << (msg.fields.order_entry_body.reason_code.get().has_value() ? nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.token_no=" << msg.fields.order_entry_body.token_no.get().value()
        << ",order_entry_body.contract_desc.instrument_name=\"" << msg.fields.order_entry_body.contract_desc.instrument_name.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.symbol=\"" << msg.fields.order_entry_body.contract_desc.symbol.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.expiry_date=" << msg.fields.order_entry_body.contract_desc.expiry_date.get().value()
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
-       << ",order_entry_body.contract_desc.option_type=\"" << msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
        << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
        << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
@@ -368,7 +369,7 @@ inline std::ostream& operator<<(std::ostream& os, const trade_inquiry_message& m
        << ",contract_desc.symbol=\"" << msg.fields.contract_desc.symbol.get_trimmed().value() << '"'
        << ",contract_desc.expiry_date=" << msg.fields.contract_desc.expiry_date.get().value()
        << ",contract_desc.strike_price=" << msg.fields.contract_desc.strike_price.get().value()
-       << ",contract_desc.option_type=\"" << msg.fields.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",contract_desc.option_type=\"" << (msg.fields.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",contract_desc.ca_level=" << msg.fields.contract_desc.ca_level.get().value()
        << ",fill_number=" << msg.fields.fill_number.get().value()
        << ",fill_quantity=" << msg.fields.fill_quantity.get().value()
@@ -401,7 +402,7 @@ inline std::ostream& operator<<(std::ostream& os, const spread_order_entry_messa
        << ",spread_order_body.contract_desc.symbol=\"" << msg.fields.spread_order_body.contract_desc.symbol.get_trimmed().value() << '"'
        << ",spread_order_body.contract_desc.expiry_date=" << msg.fields.spread_order_body.contract_desc.expiry_date.get().value()
        << ",spread_order_body.contract_desc.strike_price=" << msg.fields.spread_order_body.contract_desc.strike_price.get().value()
-       << ",spread_order_body.contract_desc.option_type=\"" << msg.fields.spread_order_body.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",spread_order_body.contract_desc.option_type=\"" << (msg.fields.spread_order_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.spread_order_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",spread_order_body.contract_desc.ca_level=" << msg.fields.spread_order_body.contract_desc.ca_level.get().value()
        << ",spread_order_body.op_broker_id_1=\"" << msg.fields.spread_order_body.op_broker_id_1.get_trimmed().value() << '"'
        << ",spread_order_body.order_type_1=" << msg.fields.spread_order_body.order_type_1.get().value()
@@ -441,7 +442,7 @@ inline std::ostream& operator<<(std::ostream& os, const spread_order_entry_messa
        << ",spread_order_body.ms_spd_leg_info.contract_desc.symbol=\"" << msg.fields.spread_order_body.ms_spd_leg_info.contract_desc.symbol.get_trimmed().value() << '"'
        << ",spread_order_body.ms_spd_leg_info.contract_desc.expiry_date=" << msg.fields.spread_order_body.ms_spd_leg_info.contract_desc.expiry_date.get().value()
        << ",spread_order_body.ms_spd_leg_info.contract_desc.strike_price=" << msg.fields.spread_order_body.ms_spd_leg_info.contract_desc.strike_price.get().value()
-       << ",spread_order_body.ms_spd_leg_info.contract_desc.option_type=\"" << msg.fields.spread_order_body.ms_spd_leg_info.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",spread_order_body.ms_spd_leg_info.contract_desc.option_type=\"" << (msg.fields.spread_order_body.ms_spd_leg_info.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.spread_order_body.ms_spd_leg_info.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",spread_order_body.ms_spd_leg_info.contract_desc.ca_level=" << msg.fields.spread_order_body.ms_spd_leg_info.contract_desc.ca_level.get().value()
        << ",spread_order_body.ms_spd_leg_info.op_broker_id_2=\"" << msg.fields.spread_order_body.ms_spd_leg_info.op_broker_id_2.get_trimmed().value() << '"'
        << ",spread_order_body.ms_spd_leg_info.order_type_2=" << msg.fields.spread_order_body.ms_spd_leg_info.order_type_2.get().value()
@@ -620,12 +621,12 @@ inline std::ostream& operator<<(std::ostream& os, const update_local_database_tr
 inline std::ostream& operator<<(std::ostream& os, const update_local_database_data_message& msg) {
     os << "inner_header.inner_trader_id=" << msg.fields.inner_header.inner_trader_id.get().value()
        << ",inner_header.inner_log_time=" << msg.fields.inner_header.inner_log_time.get().value()
-       << ",inner_header.inner_alpha_char=\"" << msg.fields.inner_header.inner_alpha_char.get_trimmed().value() << '"'
+       << ",inner_header.inner_alpha_char=\"" << (msg.fields.inner_header.inner_alpha_char.get_trimmed().has_value() ? msg.fields.inner_header.inner_alpha_char.get_trimmed().value() : std::string_view("null")) << '"'
        << ",inner_header.inner_transaction_code=" << msg.fields.inner_header.inner_transaction_code.get().value()
        << ",inner_header.inner_error_code=" << msg.fields.inner_header.inner_error_code.get().value()
        << ",inner_header.inner_timestamp=" << msg.fields.inner_header.inner_timestamp.get().value()
-       << ",inner_header.inner_time_stamp_1=\"" << msg.fields.inner_header.inner_time_stamp_1.get_trimmed().value() << '"'
-       << ",inner_header.inner_time_stamp_2=\"" << msg.fields.inner_header.inner_time_stamp_2.get_trimmed().value() << '"'
+       << ",inner_header.inner_time_stamp_1=" << (msg.fields.inner_header.inner_time_stamp_1.get().has_value() ? std::to_string(msg.fields.inner_header.inner_time_stamp_1.get().value()) : std::string_view("null"))
+       << ",inner_header.inner_time_stamp_2=" << (msg.fields.inner_header.inner_time_stamp_2.get().has_value() ? std::to_string(msg.fields.inner_header.inner_time_stamp_2.get().value()) : std::string_view("null"))
        << ",inner_header.inner_message_length=" << msg.fields.inner_header.inner_message_length.get().value()
        << ",tail=" << json::tail_to_json_string(msg)
        ;
@@ -635,14 +636,25 @@ inline std::ostream& operator<<(std::ostream& os, const update_local_database_da
 inline std::ostream& operator<<(std::ostream& os, const message_record_message& msg) {
     os << "download_header.inner_transaction_code=" << msg.fields.download_header.inner_transaction_code.get().value()
        << ",download_header.inner_log_time=" << msg.fields.download_header.inner_log_time.get().value()
-       << ",download_header.inner_alpha_char=\"" << msg.fields.download_header.inner_alpha_char.get_trimmed().value() << '"'
+       << ",download_header.inner_alpha_char=\"" << (msg.fields.download_header.inner_alpha_char.get_trimmed().has_value() ? msg.fields.download_header.inner_alpha_char.get_trimmed().value() : std::string_view("null")) << '"'
        << ",download_header.inner_trader_id=" << msg.fields.download_header.inner_trader_id.get().value()
        << ",download_header.inner_error_code=" << msg.fields.download_header.inner_error_code.get().value()
        << ",download_header.inner_timestamp=" << msg.fields.download_header.inner_timestamp.get().value()
-       << ",download_header.inner_time_stamp_1=\"" << msg.fields.download_header.inner_time_stamp_1.get_trimmed().value() << '"'
-       << ",download_header.inner_time_stamp_2=\"" << msg.fields.download_header.inner_time_stamp_2.get_trimmed().value() << '"'
+       << ",download_header.inner_time_stamp_1=" << (msg.fields.download_header.inner_time_stamp_1.get().has_value() ? std::to_string(msg.fields.download_header.inner_time_stamp_1.get().value()) : std::string_view("null"))
+       << ",download_header.inner_time_stamp_2=" << (msg.fields.download_header.inner_time_stamp_2.get().has_value() ? std::to_string(msg.fields.download_header.inner_time_stamp_2.get().value()) : std::string_view("null"))
        << ",download_header.inner_message_length=" << msg.fields.download_header.inner_message_length.get().value()
        << ",tail=" << json::tail_to_json_string(msg)
+       ;
+    return os;
+}
+
+inline std::ostream& operator<<(std::ostream& os, const broadcast_journal_vct_message& msg) {
+    os << "branch_number=" << msg.fields.branch_number.get().value()
+       << ",broker_number=\"" << msg.fields.broker_number.get_trimmed().value() << '"'
+       << ",action_code=\"" << (msg.fields.action_code.get_trimmed().has_value() ? msg.fields.action_code.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",st_bcast_destination=" << static_cast<unsigned>(msg.fields.st_bcast_destination.get().value())
+       << ",broad_cast_message_length=" << msg.fields.broad_cast_message_length.get().value()
+       << ",broad_cast_message=\"" << msg.fields.broad_cast_message.get_trimmed().value() << '"'
        ;
     return os;
 }
@@ -651,14 +663,14 @@ inline std::ostream& operator<<(std::ostream& os, const order_confirmation_messa
     os << "order_entry_body.participant_type=\"" << (msg.fields.order_entry_body.participant_type.get().has_value() ? nnf_orderentry::participant_type::to_string(msg.fields.order_entry_body.participant_type.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.competitor_period=" << msg.fields.order_entry_body.competitor_period.get().value()
        << ",order_entry_body.solicitor_period=" << msg.fields.order_entry_body.solicitor_period.get().value()
-       << ",order_entry_body.modified_cancelled_by=\"" << nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) << '"'
-       << ",order_entry_body.reason_code=\"" << nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) << '"'
+       << ",order_entry_body.modified_cancelled_by=\"" << (msg.fields.order_entry_body.modified_cancelled_by.get().has_value() ? nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.reason_code=\"" << (msg.fields.order_entry_body.reason_code.get().has_value() ? nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.token_no=" << msg.fields.order_entry_body.token_no.get().value()
        << ",order_entry_body.contract_desc.instrument_name=\"" << msg.fields.order_entry_body.contract_desc.instrument_name.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.symbol=\"" << msg.fields.order_entry_body.contract_desc.symbol.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.expiry_date=" << msg.fields.order_entry_body.contract_desc.expiry_date.get().value()
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
-       << ",order_entry_body.contract_desc.option_type=\"" << msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
        << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
        << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
@@ -701,14 +713,14 @@ inline std::ostream& operator<<(std::ostream& os, const order_modification_confi
     os << "order_entry_body.participant_type=\"" << (msg.fields.order_entry_body.participant_type.get().has_value() ? nnf_orderentry::participant_type::to_string(msg.fields.order_entry_body.participant_type.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.competitor_period=" << msg.fields.order_entry_body.competitor_period.get().value()
        << ",order_entry_body.solicitor_period=" << msg.fields.order_entry_body.solicitor_period.get().value()
-       << ",order_entry_body.modified_cancelled_by=\"" << nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) << '"'
-       << ",order_entry_body.reason_code=\"" << nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) << '"'
+       << ",order_entry_body.modified_cancelled_by=\"" << (msg.fields.order_entry_body.modified_cancelled_by.get().has_value() ? nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.reason_code=\"" << (msg.fields.order_entry_body.reason_code.get().has_value() ? nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.token_no=" << msg.fields.order_entry_body.token_no.get().value()
        << ",order_entry_body.contract_desc.instrument_name=\"" << msg.fields.order_entry_body.contract_desc.instrument_name.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.symbol=\"" << msg.fields.order_entry_body.contract_desc.symbol.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.expiry_date=" << msg.fields.order_entry_body.contract_desc.expiry_date.get().value()
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
-       << ",order_entry_body.contract_desc.option_type=\"" << msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
        << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
        << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
@@ -751,14 +763,14 @@ inline std::ostream& operator<<(std::ostream& os, const order_response_message& 
     os << "order_entry_body.participant_type=\"" << (msg.fields.order_entry_body.participant_type.get().has_value() ? nnf_orderentry::participant_type::to_string(msg.fields.order_entry_body.participant_type.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.competitor_period=" << msg.fields.order_entry_body.competitor_period.get().value()
        << ",order_entry_body.solicitor_period=" << msg.fields.order_entry_body.solicitor_period.get().value()
-       << ",order_entry_body.modified_cancelled_by=\"" << nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) << '"'
-       << ",order_entry_body.reason_code=\"" << nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) << '"'
+       << ",order_entry_body.modified_cancelled_by=\"" << (msg.fields.order_entry_body.modified_cancelled_by.get().has_value() ? nnf_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.reason_code=\"" << (msg.fields.order_entry_body.reason_code.get().has_value() ? nnf_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.token_no=" << msg.fields.order_entry_body.token_no.get().value()
        << ",order_entry_body.contract_desc.instrument_name=\"" << msg.fields.order_entry_body.contract_desc.instrument_name.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.symbol=\"" << msg.fields.order_entry_body.contract_desc.symbol.get_trimmed().value() << '"'
        << ",order_entry_body.contract_desc.expiry_date=" << msg.fields.order_entry_body.contract_desc.expiry_date.get().value()
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
-       << ",order_entry_body.contract_desc.option_type=\"" << msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
        << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
        << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
@@ -823,7 +835,7 @@ inline std::ostream& operator<<(std::ostream& os, const trade_confirmation_messa
        << ",contract_desc.symbol=\"" << msg.fields.contract_desc.symbol.get_trimmed().value() << '"'
        << ",contract_desc.expiry_date=" << msg.fields.contract_desc.expiry_date.get().value()
        << ",contract_desc.strike_price=" << msg.fields.contract_desc.strike_price.get().value()
-       << ",contract_desc.option_type=\"" << msg.fields.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",contract_desc.option_type=\"" << (msg.fields.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",contract_desc.ca_level=" << msg.fields.contract_desc.ca_level.get().value()
        << ",open_close=\"" << msg.fields.open_close.get().value() << '"'
        << ",old_open_close=\"" << msg.fields.old_open_close.get().value() << '"'
@@ -878,7 +890,7 @@ inline std::ostream& operator<<(std::ostream& os, const spread_order_limit_updat
 
 inline std::ostream& operator<<(std::ostream& os, const control_message_to_trader_message& msg) {
     os << "trader_id=" << msg.fields.trader_id.get().value()
-       << ",action_code=\"" << msg.fields.action_code.get_trimmed().value() << '"'
+       << ",action_code=\"" << (msg.fields.action_code.get_trimmed().has_value() ? msg.fields.action_code.get_trimmed().value() : std::string_view("null")) << '"'
        << ",broad_cast_message_length=" << msg.fields.broad_cast_message_length.get().value()
        << ",broad_cast_message=\"" << msg.fields.broad_cast_message.get_trimmed().value() << '"'
        ;
@@ -899,9 +911,9 @@ inline std::ostream& operator<<(std::ostream& os, const enhanced_market_statisti
        << ",enhncd_mkt_stats_data.contract_desc.symbol=\"" << msg.fields.enhncd_mkt_stats_data.contract_desc.symbol.get_trimmed().value() << '"'
        << ",enhncd_mkt_stats_data.contract_desc.expiry_date=" << msg.fields.enhncd_mkt_stats_data.contract_desc.expiry_date.get().value()
        << ",enhncd_mkt_stats_data.contract_desc.strike_price=" << msg.fields.enhncd_mkt_stats_data.contract_desc.strike_price.get().value()
-       << ",enhncd_mkt_stats_data.contract_desc.option_type=\"" << msg.fields.enhncd_mkt_stats_data.contract_desc.option_type.get_trimmed().value() << '"'
+       << ",enhncd_mkt_stats_data.contract_desc.option_type=\"" << (msg.fields.enhncd_mkt_stats_data.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.enhncd_mkt_stats_data.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",enhncd_mkt_stats_data.contract_desc.ca_level=" << msg.fields.enhncd_mkt_stats_data.contract_desc.ca_level.get().value()
-       << ",enhncd_mkt_stats_data.market_type=" << msg.fields.enhncd_mkt_stats_data.market_type.get().value()
+       << ",enhncd_mkt_stats_data.market_type=\"" << nnf_orderentry::market_type::to_string(msg.fields.enhncd_mkt_stats_data.market_type.get().value()) << '"'
        << ",enhncd_mkt_stats_data.open_price=" << msg.fields.enhncd_mkt_stats_data.open_price.get().value()
        << ",enhncd_mkt_stats_data.high_price=" << msg.fields.enhncd_mkt_stats_data.high_price.get().value()
        << ",enhncd_mkt_stats_data.low_price=" << msg.fields.enhncd_mkt_stats_data.low_price.get().value()
@@ -980,7 +992,7 @@ inline std::ostream& operator<<(std::ostream& os, const global_contracts_message
        << ",contracts_details.exp_day=" << msg.fields.contracts_details.exp_day.get().value()
        << ",contracts_details.exp_month=" << msg.fields.contracts_details.exp_month.get().value()
        << ",contracts_details.exp_year=" << msg.fields.contracts_details.exp_year.get().value()
-       << ",contracts_details.option_type=\"" << msg.fields.contracts_details.option_type.get_trimmed().value() << '"'
+       << ",contracts_details.option_type=\"" << (msg.fields.contracts_details.option_type.get_trimmed().has_value() ? msg.fields.contracts_details.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",contracts_details.strike_price=" << msg.fields.contracts_details.strike_price.get().value()
        << ",contracts_details.bid_price=" << msg.fields.contracts_details.bid_price.get().value()
        << ",contracts_details.ask_price=" << msg.fields.contracts_details.ask_price.get().value()
@@ -1008,7 +1020,7 @@ inline std::ostream& operator<<(std::ostream& os, const box_sign_on_request_out_
 
 inline std::ostream& operator<<(std::ostream& os, const contingency_broadcast_message& msg) {
     os << "stream_number=" << msg.fields.stream_number.get().value()
-       << ",status=\"" << nnf_orderentry::status::to_string(msg.fields.status.get().value()) << '"'
+       << ",outage_status=\"" << nnf_orderentry::outage_status::to_string(msg.fields.outage_status.get().value()) << '"'
        ;
     return os;
 }
@@ -1040,14 +1052,14 @@ inline std::ostream& operator<<(std::ostream& os, const user_address_unlock_appr
 }
 
 inline std::ostream& operator<<(std::ostream& os, const giveup_confirmation_message& msg) {
-    os << "reason_code=\"" << nnf_orderentry::reason_code::to_string(msg.fields.reason_code.get().value()) << '"'
+    os << "reason_code=\"" << (msg.fields.reason_code.get().has_value() ? nnf_orderentry::reason_code::to_string(msg.fields.reason_code.get().value()) : std::string_view("null")) << '"'
        << ",giveup.order_number=" << msg.fields.giveup.order_number.get().value()
        << ",giveup.fill_number=" << msg.fields.giveup.fill_number.get().value()
        << ",giveup.instrument_name=\"" << msg.fields.giveup.instrument_name.get_trimmed().value() << '"'
        << ",giveup.symbol=\"" << msg.fields.giveup.symbol.get_trimmed().value() << '"'
        << ",giveup.expiry_date=" << msg.fields.giveup.expiry_date.get().value()
        << ",giveup.strike_price=" << msg.fields.giveup.strike_price.get().value()
-       << ",giveup.option_type=\"" << msg.fields.giveup.option_type.get_trimmed().value() << '"'
+       << ",giveup.option_type=\"" << (msg.fields.giveup.option_type.get_trimmed().has_value() ? msg.fields.giveup.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",giveup.ca_level=" << msg.fields.giveup.ca_level.get().value()
        << ",giveup.fill_volume=" << msg.fields.giveup.fill_volume.get().value()
        << ",giveup.fill_price=" << msg.fields.giveup.fill_price.get().value()

@@ -9,6 +9,7 @@
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
 #include "../types/Display.hpp"
+#include "../types/Arrival.hpp"
 
 namespace iex::iexequities::matchingengine::ipc::v2026 {
 
@@ -26,6 +27,7 @@ struct order_replaced_message {
     ipc_matchingengine::price price;
     ipc_matchingengine::quantity quantity;
     ipc_matchingengine::display display;
+    ipc_matchingengine::arrival arrival;
 
     // parse method
     static order_replaced_message* parse(std::byte* buffer) {
@@ -47,7 +49,8 @@ static_assert(offsetof(order_replaced_message, side) == 32, "unexpected offset o
 static_assert(offsetof(order_replaced_message, price) == 33, "unexpected offset of order_replaced_message::price");
 static_assert(offsetof(order_replaced_message, quantity) == 41, "unexpected offset of order_replaced_message::quantity");
 static_assert(offsetof(order_replaced_message, display) == 45, "unexpected offset of order_replaced_message::display");
-static_assert(sizeof(order_replaced_message) == 46, "unexpected sizeof order_replaced_message");
+static_assert(offsetof(order_replaced_message, arrival) == 46, "unexpected offset of order_replaced_message::arrival");
+static_assert(sizeof(order_replaced_message) == 47, "unexpected sizeof order_replaced_message");
 
 #pragma pack(pop)
 }

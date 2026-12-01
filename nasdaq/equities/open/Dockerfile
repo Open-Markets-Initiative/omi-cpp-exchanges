@@ -32,6 +32,7 @@ COPY --from=build /build/nasdaq_distributed_gatewayreplay ./
 COPY --from=build /build/nasdaq_distributed_gatewayrequests ./
 COPY --from=build /build/nasdaq_distributed_engine ./
 COPY --from=build /build/nasdaq_distributed_sequencer ./
+COPY --from=build /build/nasdaq_distributed_store ./
 COPY --from=build /build/nasdaq_distributed_totalview ./
 COPY --from=build /build/nasdaq_distributed_glimpse ./
 COPY --from=build /build/nasdaq_distributed_totalviewtcp ./
@@ -47,7 +48,10 @@ COPY docker/simulator.ini ./simulator.ini
 RUN mkdir -p recordings
 
 # Order entry, and the replay services a client logs in to.
-EXPOSE 15001
+EXPOSE 15011
+EXPOSE 15012
+EXPOSE 15013
+EXPOSE 15014
 # Glimpse
 EXPOSE 15002
 # TotalViewTcp

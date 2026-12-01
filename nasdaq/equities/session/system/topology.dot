@@ -24,6 +24,7 @@ digraph nasdaq {
     gatewayfixtaker [label = "gatewayfixtaker\norder entry"];
     engine [label = "engine\nmatching"];
     sequencer [label = "sequencer\nsequencer"];
+    store [label = "store\ninstrument store"];
     day [label = "day\ntrading day"];
     totalview [label = "totalview\nfeed"];
     glimpse [label = "glimpse\nreplay"];
@@ -57,6 +58,7 @@ digraph nasdaq {
     gatewayfixmaker -> sequencer [label = "ipc ring"];
     gatewayfixtaker -> sequencer [label = "ipc ring"];
     day -> sequencer [label = "ipc ring"];
+    store -> sequencer [label = "ipc ring"];
     sequencer -> engine [label = "ipc ring"];
     engine -> gatewaymakerbasic [label = "ipc ring"];
     engine -> gatewaytakerbasic [label = "ipc ring"];

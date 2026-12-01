@@ -523,6 +523,7 @@ inline void emit_trade(Emit& emit, const matching::Trade& trade) {
     m.auction.set(static_cast<std::remove_cvref_t<decltype(m.auction.get().value())>>(auctioned(trade.cross)));
     m.resting_display.set(static_cast<std::remove_cvref_t<decltype(m.resting_display.get().value())>>(trade.resting_shown ? 'Y' : 'N'));
     m.aggressor_display.set(static_cast<std::remove_cvref_t<decltype(m.aggressor_display.get().value())>>(trade.aggressor_shown ? 'Y' : 'N'));
+    m.replaced_order_id.set(trade.replaced);
     detail_ipc::emit_framed(emit, IpcType::Trade, m);
 }
 
@@ -544,6 +545,7 @@ inline void emit_canceled(Emit& emit, const matching::Order& order) {
     ipc_ns::order_canceled_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
+    m.symbol.set(instrument_symbol);
     m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.shown ? 'Y' : 'N'));
     m.prevented.set(static_cast<std::remove_cvref_t<decltype(m.prevented.get().value())>>(order.prevented.qty > 0 ? 'Y' : 'N'));
     if (order.prevented.qty > 0) m.prevented_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.prevented_liquidity.get().value())>>(order.prevented.resting ? 'A' : 'R'));
@@ -588,6 +590,7 @@ inline void emit_replaced(Emit& emit, std::uint64_t replaced, const matching::Or
     m.price.set(order.peg == matching::Peg::None ? order.price : order.limit == matching::market(order.side) ? 0 : order.limit);
     m.quantity.set(static_cast<std::uint32_t>(order.qty));
     m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.shown ? 'Y' : 'N'));
+    m.arrival.set(static_cast<std::remove_cvref_t<decltype(m.arrival.get().value())>>(order.traded_arriving ? 'Y' : 'N'));
     detail_ipc::emit_framed(emit, IpcType::OrderReplaced, m);
 }
 

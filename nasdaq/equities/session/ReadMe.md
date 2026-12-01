@@ -1,7 +1,7 @@
 # Nasdaq Stock Market Session Simulator
 
-Generated exchange simulator for Nasdaq Stock Market Session: an order-entry gateway, a price-time matching engine running the trading day,
-market data feed publishers, the replay services a client logs into (Glimpse, TotalViewTcp),
+Generated exchange simulator for Nasdaq Stock Market Session: an order-entry gateway for each trader, a price-time matching engine running the trading day,
+a market data feed publisher, the replay services a client logs into (Glimpse, TotalViewTcp),
 and traders that exercise the exchange end to end. Every link between two components carries
 framed Nasdaq.NsmEquities.MatchingEngine.Ipc.v2026 messages: the gateway owns the client sockets, the engine owns the
 book, and each feed owns its market data.
@@ -39,6 +39,47 @@ and a `verify.sh` that runs the venue and checks what its components carried.
 | Stream of TotalView (TotalViewTcp) | Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 |
 | Trading Day | Nasdaq.NsmEquities.Equities.Session.TradingSession |
 | Internal Messaging | Nasdaq.NsmEquities.MatchingEngine.Ipc.v2026 |
+
+## Orders and Clients
+
+What a new order may be, as the venue's internal messaging carries it:
+
+| Order | What it may be |
+| --- | --- |
+| Type | Market, Limit, Pegged |
+| Time in force | Day (`0`), Ioc (`3`), Gtx (`5`), Gtt (`6`), After Hours (`E`) |
+| Cross | Continuous (`N`), Opening (`O`), Closing (`C`), Halt (`H`), Supplemental (`S`), Retail (`R`), Extended Life (`E`), After Hours Close (`A`) |
+
+The clients the order entry admits, each at every gateway, and the port each logs in at: a port of
+its own where the venue runs a gateway for each client, its traders' where it runs one for each
+trader - any, for a client no trader logs in as - and the order entry's own where its gateway is
+shared:
+
+| Client | Logs in at | Traders |
+| --- | --- | --- |
+| MAKER1 | Ouch 15111 | MakerBasic |
+| TAKER1 | Ouch 15112 | TakerBasic |
+| REPLAY | Ouch 15113 | Replay |
+| ASKER1 | Ouch 15114 | Requests |
+| MAKER2 | Ouch 15115 | MakerSecond |
+| TAKER2 | Ouch 15116 | TakerSecond |
+| FIXMKR | Fix 15117 | FixMaker |
+| FIXTKR | Fix 15118 | FixTaker |
+| RISKST | any gateway | - |
+| RSTRCT | any gateway | - |
+| RATEDP | any gateway | - |
+| KILLSW | any gateway | - |
+| GROSSX | any gateway | - |
+| FATFNG | any gateway | - |
+| LOCREQ | any gateway | - |
+| OUCETC | any gateway | - |
+| HALTCX | any gateway | - |
+| MELOBY | any gateway | - |
+| MELOSL | any gateway | - |
+| MELOPG | any gateway | - |
+| FIXETC | any gateway | - |
+| FIXOPT | any gateway | - |
+| FIXRSK | any gateway | - |
 
 ## Trading Day
 
@@ -91,6 +132,10 @@ cadence, in seconds:
 A stage "from" a change is asked about from that change, its first ask counted from it, until
 the next change that does not go on collecting for its auction; an auction collecting before
 its first stage starts is not asked about.
+
+Each security is asked about on its own: a change of one security's day starts or ends the
+asking of that security alone, a change of every day each security's, and a security answers
+only for the auction asked about - its Ipc's Imbalance Request names both.
 
 Its matching engine model states the Order Imbalance Indicator, so the engine answers with three
 prices: what the auction would cross at over its own orders alone (the Far price), over those and
@@ -205,7 +250,8 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 - Judgement: The First Opening Reference Price is the security's declared reference, which stands in for its previous day's Nasdaq Official Closing Price in every day the simulator runs.
 - Judgement: OUCH 5.0 names "0x000E No Closing Reference Price" and "0x0019 Late LOC Too Aggressive" and no condition for either (Appendix C), and no code for a late LOO: one with no opening reference price is rejected 0x0014 Invalid Cross Order, and one too aggressive 0x0019.
 - Judgement: An LOO entered after 9:29:30 is outside the rule's window and is not checked: the rule states only that one "designated as an IOC will be rejected", which the day does.
-- Not built: A replace of a late LOC or LOO, which the day takes for its cross as it was without checking its new price; an early close's reference times.
+- Judgement: A replace of a late LOC or LOO is refused, not price-checked: its cross collects it as it is entered, and an order its cross collects is locked in from 9:25 and from 3:50 - an LOO "may not be cancelled or modified at or after 9:25 a.m. ET", an LOC from 3:50 "can only be cancelled and/or modified if the Participant requests that Nasdaq correct a legitimate error" (Rule 4702(b)(9)(A), (12)(A)) - the day's phases taking a replace only of an order on the book that trades on, and, where the security is halted, refusing one of an order for the Closing Cross alone (the rule HaltClosingCross). The correction of a legitimate error is not told apart.
+- Not built: An early close's reference times.
 
 **CrossBenchmarks** - Nasdaq Equity 4, Rule 4752(d)(2)(E); Rule 4754(b)(2)(E)
 
@@ -282,14 +328,15 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 - The venue: "All orders entered into the system and placed on the continuous book prior to the trading halt will remain on the book to participate in the Hybrid Closing Cross. Such orders may be modified or cancelled up until the time of the Hybrid Closing Cross." "During the halt and prior to 4:00 pm, new orders may be entered, modified, and cancelled and may participate in the Hybrid Closing Cross. MOC, LOC and IO orders may be entered, modified, and cancelled pursuant to Rules 4702(b)(11), 4702(b)(12), and 4702(b)(13). If the security entered a trading halt prior and up to 3:50 p.m., the System will not accept late LOC orders." "For purposes of Hybrid Closing Cross price selection, buy (sell) IO orders are re-priced to one minimum price increment below (above) the initial Auction Reference Price." (Rule 4754(b)(7)(F)).
 - The venue: "Orders participating in the Hybrid Closing Cross shall be executed in price/display/time priority order rather than the priority set forth in subsection (b)(3) above. For purposes of determining priority, eligible IO orders will be priced to the closing price and executed in time priority with other orders at that price. Any order not executed in the Hybrid Closing Cross will be processed according to the entering firm's instructions." (Rule 4754(b)(7)(G)); "If there is insufficient trading interest in the Nasdaq system to execute a Hybrid Closing Cross, Nasdaq will not conduct a Cross in that security and shall instead use the last sale on Nasdaq as the Nasdaq Official Closing Price in that security for that trading day." (Rule 4754(b)(7)(B)(ii)).
 - The engine: A halt for a reason the declaration gives a Collar with a Closing, still halted as the day enters PreClose - from any phase of it, or, where the Closing names a From, only from the phase that change moves it into (T1's Quote: its quotation-only period) - stays halted: its chart's Send.Threshold.Closing moves it into the halted phases of the close, its own release is tried no more, and its threshold prices are set from the collar it holds as last announced, widened again on the side its last extension widened - on both where it was never extended - by the greater of the Closing Threshold's Percent of the collar's reference and its Dollars (its AtOrBelow Dollars where the reference is at or below the AtOrBelow Price), each rounded to the nearest tick, a midpoint up. Any other halt is resumed into PreClose as before.
-- The engine: While it is halted the book does not trade: every order collects as in the halt, and an order for the Closing Cross alone joins the cross; a MOC is refused from 3:55, and a LOC that is not imbalance only then too; every order for the Closing Cross alone but an IO from 3:58; and an order for the Halt Cross alone from 3:50 - each as Invalid Cross Order. Every order may be canceled or replaced. At the Close its Closing Cross crosses everything it collected - the book from before the halt, what the halt collected and the cross's own orders - at one price within its threshold prices and the band the owner set, by the Closing Cross's own steps; then the security trades again (Trading Action T), what is left of an order for the Halt Cross alone or of an IOC order is canceled, and Day orders expire with market hours. Where it traded, the Extended Trading Close follows it, as it follows any Closing Cross.
+- The engine: While it is halted the book does not trade: every order collects as in the halt, and an order for the Closing Cross alone joins the cross; a MOC is refused from 3:55, and a LOC that is not imbalance only then too; every order for the Closing Cross alone but an IO from 3:58; and an order for the Halt Cross alone from 3:50 - each as Invalid Cross Order. An order for the Closing Cross alone is locked in from 3:50, as where the security trades: its cancel is held back until the cross is done, told Cancel Pending, and a replace of it refused; every other order may be canceled or replaced. At the Close its Closing Cross crosses everything it collected - the book from before the halt, what the halt collected and the cross's own orders - at one price within its threshold prices and the band the owner set, by the Closing Cross's own steps; then the security trades again (Trading Action T), what is left of an order for the Halt Cross alone or of an IOC order is canceled, and Day orders expire with market hours. Where it traded, the Extended Trading Close follows it, as it follows any Closing Cross.
 - The engine: Asked what it would cross at, its indication is the Closing Cross's: its Near and Current Reference Price - with the paired shares and the imbalance - what it would cross at within its threshold prices, its Far what it would cross at without them; asked early, no Near and no Far.
 - Judgement: The thresholds are Nasdaq management's - the Hybrid Closing Cross's "certain percentage" and the LULD Closing Cross's "threshold amount" - and are not in the saved rules; each is declared, and the declaration's numbers are the simulator's, not Nasdaq's: 10% for the Hybrid, beside the rule's own $1 and $0.50, and 5% of the Auction Reference Price for the LULD.
 - Judgement: The simulator's LULD collar is set either side of its reference and names no Limit Up or Limit Down: a pause not extended has its threshold added on both sides, where the rule adds it on the side the pause was triggered on. A pause whose last extension widened both sides - its cross outside the collar on one, market orders left on the other - has it added on both.
 - Judgement: Where prices are still equal after the rule's steps (i)-(iii) the cross is drawn as the Closing Cross's own Uncross draws it (the declared Midpoint), not to the Auction Reference Price nor the last published band: step (iv) is read as the case where nothing pairs within the threshold prices - a cross of no shares, printed as any such cross is. The LULD Closing Cross's Far, "the price at which Eligible Interest, MOC, LOC, and IO orders would execute", is read as the Hybrid's: the price without the threshold prices.
 - Judgement: An IO Order is offset after the cross as in any Closing Cross and never moves its price (the rule ImbalanceOnly), so its repricing "for purposes of ... price selection" changes nothing here. The cross ranks orders by price and then time, as every cross here does: its "price/display/time priority" is the engine's, display not told apart.
+- Judgement: Where it crosses nothing - "insufficient trading interest in the Nasdaq system to execute" it - Nasdaq "shall instead use the last sale on Nasdaq as the Nasdaq Official Closing Price" (Rule 4754(b)(6)(B)(ii), (7)(B)(ii)): the cross of no shares is printed as any such Closing Cross is, its price the security's last sale of its regular hours, as each Collar's Closing declares (<Unexecuted>LastSale</Unexecuted>); a security with no last sale that day prints what any cross of no shares does. The rule says the Official Closing Price is published, not by which message: the Cross Trade is the one ITCH prints a closing price in.
 - Judgement: An order for the Halt Cross alone is refused from 3:50, its cross never coming; one collected before 3:50 takes part in the Closing Cross that releases the halt - the halt's re-opening - and what is left of it is canceled, as after a Halt Cross. A late LOC is refused as Invalid Cross Order (OUCH 0x0014): the rule names no response.
-- Not built: A halt or pause starting after 3:50, which the chart does not make; with it the LULD Closing Cross's thresholds from the bands of a pause at or after 3:50 (Rule 4754(b)(6)(E)(iii)) and its late LOC orders after a pause from 3:50 (Rule 4754(b)(6)(F)(ii)(b)-(c)). A halt not yet in the phase its Closing names as 3:50 comes - a T1 halt before its quotation - is resumed into PreClose as before: the rule says only that it is not eligible for the Hybrid Closing Cross. The limits from 3:50 on canceling or modifying a MOC, LOC or IO Order (Rule 4702(b)(11)-(13)). The "market buy" or "market sell" indicator of Rule 4754(b)(6)(C), for which ITCH's Net Order Imbalance Indicator has no field. The last sale as the Nasdaq Official Closing Price where nothing crosses (Rule 4754(b)(6)(B)(ii), (7)(B)(ii)): the declared reference stands, as for any Closing Cross.
+- Not built: A halt or pause starting after 3:50, which the chart does not make; with it the LULD Closing Cross's thresholds from the bands of a pause at or after 3:50 (Rule 4754(b)(6)(E)(iii)) and its late LOC orders after a pause from 3:50 (Rule 4754(b)(6)(F)(ii)(b)-(c)). A halt not yet in the phase its Closing names as 3:50 comes - a T1 halt before its quotation - is resumed into PreClose as before: the rule says only that it is not eligible for the Hybrid Closing Cross. The "market buy" or "market sell" indicator of Rule 4754(b)(6)(C), for which ITCH's Net Order Imbalance Indicator has no field. The correction of "a legitimate error" in a MOC, LOC or IO Order between 3:50 and 3:58 (Rule 4702(b)(11)-(13)), not told apart here or where the security trades.
 
 **MidpointExtendedLife** - Nasdaq Equity 4, Rule 4702(b)(14), (15); Rule 4703(l), (m)
 
@@ -309,7 +356,8 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 - Judgement: Holding periods begin at the open for what was held pre-market, the rule saying only that those are "held ... until Regular Market Hours". Orders entered while halted are held, as those in existence are. An IOC one entered pre-market or halted cannot begin its period on entry and is canceled at once. An unpriced one (OUCH's market price) has no limit, and the midpoint is always within it. Its OUCH Time in Force otherwise changes nothing.
 - Judgement: Rank is by when each became eligible - the end of its holding period - for a M-ELO as Rule 4702(b)(15) states it for a M-ELO+CB; ties in the order they were accepted. A M-ELO+CB meets the others of its kind before any Trade Now midpoint peg, rather than all ranked together, and a peg trades only where it stands exactly at the midpoint: one priced at a midpoint between two prices never does.
 - Judgement: A Trade Now midpoint peg must have rested at the midpoint for the declared holding period, as Rule 4702(b)(15)(iii) says, not the "minimum of one-half second" of Rule 4703(m), which the two rules state differently; its rest is counted, by the day's clock, from when the clock first finds it at the midpoint, and starts again once its limit holds it away. Its own minimum quantity must be met too.
-- Judgement: A post-market M-ELO is rejected OUCH 5.0's 0x0014 Invalid Cross Order, OUCH naming no code of its own; what is left at the close is canceled by its time in force's reason, a Day one 'T' Timeout. Every side of a fill in it is flagged 'n', the M-ELO+CB's Trade Now peg too. Each fill is printed on ITCH as a Trade Message, non-cross and non-displayed, at the midpoint - none of its orders is ever shown - and does not set the book's last sale. The orders of one owner are not kept from matching each other in it.
+- Judgement: A post-market M-ELO is rejected OUCH 5.0's 0x0014 Invalid Cross Order, OUCH naming no code of its own; what is left at the close is canceled by its time in force's reason, a Day one 'T' Timeout. Every side of a fill in it is flagged 'n', the M-ELO+CB's Trade Now peg too. Each fill is printed on ITCH as a Trade Message, non-cross and non-displayed, at the midpoint - none of its orders is ever shown - and does not set the book's last sale.
+- Judgement: Where the engine model states the rule SelfMatchPrevention, two of its orders of one owner do not trade with each other: the later, taking from the earlier and so removing liquidity, says what is done of them, as an arriving order does on the book that trades on - Rule 4757(a)(4) speaks of "quotes/orders entered into the System" and names no book. A M-ELO+CB meeting a Trade Now midpoint peg of the continuous book is not checked.
 - Not built: The Change Events and the stability protection mechanism (proprietary). The Night Session's rejection. The modification of a sell's long, short or short exempt marking, which OUCH's Replace does not carry: a replace always restarts the period. A M-ELO entered through FIX, whose order message here carries no extended life cross. The weekly and monthly statistics Nasdaq publishes.
 
 **SelfMatchPrevention** - Nasdaq Equity 4, Rule 4757(a)(4)
@@ -328,13 +376,12 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 **Reserve** - Nasdaq Equity 4, Rule 4703(h)
 
 - The venue: "the full size of the Order will be presented for potential execution"; "if the remaining total size is less than the display size stipulated by the Participant, the Displayed Order will post without Reserve Size"; when an execution causes the displayed size "to decrease below a normal unit of trading, another Displayed Order will be entered at the limit price and size stipulated by the Participant", and "The new Displayed Order will receive a new timestamp".
-- The engine: An order posts showing its floor where it has more than that. A fill takes only what it shows; once that is spent it is shown again from what is behind it, at the back of the shown orders at its price and under a new id, which its feed publishes as a new order and its owner is told as Order Restated. Lowering it comes off what is behind its floor first.
-- Judgement: The rule refreshes as the displayed size falls below a normal unit of trading, what is left of it staying beside the new order; here it is refreshed once it is spent.
-- Judgement: The rule ranks the non-displayed part as a non-displayed order; here it trades only through what it refreshes, so behind every shown order at its price and ahead of the unseen ones.
+- The engine: An order posts showing its floor where it has more than that. What it keeps behind its floor is ranked as non-displayed interest: an arriving order takes, at each price, every order shown there first - a reserve order only for what it shows - and then what is not shown there, earliest first by when each order took its place, the orders the book hides and what reserve orders keep behind their floors alike. A fill of that part is printed as a non-displayed trade and told its owner with the liquidity flag u. Once the arriving order is done with a price, each reserve order there whose shown part is spent is shown again from what is behind it, at the back of the shown orders at its price and under a new id, which its feed publishes as a new order and its owner is told as Order Restated. Lowering it comes off what is behind its floor first. A venue declaring <Reserve>Refreshed</Reserve> trades a reserve order only through what it shows, shown again first, so behind every shown order at its price and ahead of the unseen ones.
+- Judgement: The rule refreshes as the displayed size falls below a normal unit of trading, what is left of it staying beside the new order; here it is refreshed once it is spent, and only once the arriving order that spent it is done with its price - the rule's "another Displayed Order will be entered" is read as following the execution that caused it, so an arriving order takes the non-displayed part directly rather than the new displayed order.
+- Judgement: The non-displayed part ranks by when the order last took its place - its entry, or its last refresh, which "will receive a new timestamp" - the rule naming no other time for it.
 - Judgement: In a cross it trades its whole size where it stands, what was not shown told as not shown.
 - The venue: A Participant may stipulate "a Random Reserve": "The actual displayed size will then be randomly determined by the System from a range of normal trading units in which the minimum size is the nominal displayed size minus the range size, and the maximum size is (i) the minimum size plus (ii) an amount that is two times the range size minus one round lot." OUCH 5.0: RandomReserves (tag 13), "Shares to do random reserve with".
 - The engine: An order with a RandomReserves range shows, each time it posts or is shown again, a number of round lots drawn from its floor less the range up to that plus twice the range less one round lot; a range of none, or of no less than its floor, shows its floor. The draw comes from the id it is shown under, so a venue started again from its journal draws the same.
-- Not built: The liquidity flag u.
 - Measured: Nasdaq's TotalView-ITCH feed of 2026-08-20, the whole day (898,523,816 messages): 206,231 of the 10,094,128 orders executed away are followed, as their security's next message, by an add on the same side at the same price - 123,063 of them a round lot, 202,410 within a millisecond, none attributed. Consistent with a refresh being a new Add under a new reference; the feed does not say which of them are reserve orders.
 
 **ShortSaleTest** - Nasdaq Equity 4, Rule 4763; Rule 201 of Regulation SHO
@@ -344,7 +391,10 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 - Judgement: The national best bid is the book's own best shown bid: the simulator has no other market.
 - The venue: "To reflect declines in the national best bid, the Exchange will continue to re-price a short sale order at the lowest Permitted Price down to the order's original limit price."
 - The engine: A short sale the test repriced follows a falling bid down to the limit it was entered at, each time a new priority under a new id, its owner told an Order Priority Update and the feed an Order Replace where the book shows it; never up. It is done as an order arrives, so a bid that falls for the moment between a cancel and a new order - as the venue's own makers requote - reprices it too.
-- Not built: Repricing upward of a non-displayed short sale as the bid rises; the test's own trigger, a fall of 10% from the prior close, in whose place the declaration says whether a day starts under it; a short sale entered for a cross.
+- The venue: The test applies "in the event that the price of a covered security decreases by 10% or more from the covered security's closing price as determined by the listing market for the covered security as of the end of regular trading hours on the prior day", and "for the remainder of the day and the following day" (Rule 201(b)(1) of Regulation SHO).
+- The engine: A venue that declares a ShortSaleTrigger - its Percent below its From, Reference, the security's declared reference - puts a security under the test the first time a trade prints at or below that price, in or out of a cross, and says so in a Price Test, which its feed publishes as a Reg SHO Restriction of action 1. A security the day started under the test is not put under it again. The declaration still says whether a day starts under it.
+- Judgement: The prior day's closing price is the security's declared reference: the simulator keeps no prior day.
+- Not built: Repricing upward of a non-displayed short sale as the bid rises; the test's carrying into the following day; a short sale entered for a cross.
 - Measured: Nasdaq's TotalView-ITCH feed of 2026-08-20, the whole day (898,523,816 messages): the Reg SHO Restriction of the start of day spin is 0 for 12,721 securities and 2 for 432, and 399 more Reg SHO Restriction messages of action 1, the test put in place, follow in the day.
 
 **FatFingerProtection** - Nasdaq Equity 6, Section 5(m)
@@ -356,7 +406,8 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 - Judgement: A setting of the Participant's, so declared of each client; a client that declares none is held to nothing.
 - Judgement: Not checked: an order where the other side shows nothing, a market or pegged order - its price is the engine's - an order for a cross, which trades at its cross's price rather than through the quote, and any order in a phase that holds orders for an auction or a halt rather than trading them as they arrive. A discretionary order is measured by its limit price, not its discretion price. A replace that only lowers an order's quantity where it rests keeps its place and is not checked.
 - Judgement: Measured before the venue's own Limit Order Protection, as the Participant's risk settings are the port's.
-- Not built: A refused replace is answered 0x0015 Replace Not Allowed, as every replace the engine refuses is, not 0x0026: a response tells the refusal's reason apart or the request it answers, not both. A FIX client's orders carry no protection: the FIX gateway does not fill it.
+- Not built: A refused replace is answered 0x0015 Replace Not Allowed, as every replace the engine refuses is, not 0x0026: a response tells the refusal's reason apart or the request it answers, not both.
+- The engine: A FIX client's orders carry its protection as an OUCH client's do: the FIX gateway fills it at logon from the client's declared FatFingerProtection and carries it on every new order and replace (built 2026-11-21).
 
 **LimitOrderProtection** - Nasdaq Equity 4, Rule 4757(c)
 
@@ -398,8 +449,8 @@ Runtime endpoints are read from simulator.ini at process start:
 
 | Connection | Default |
 | --- | --- |
-| Order entry (Tcp) | 127.0.0.1:15101 |
-| Fix order entry (Tcp) | 127.0.0.1:15117, 15118 |
+| Order entry (Tcp) | 127.0.0.1:15111 (MakerBasic), 15112 (TakerBasic), 15113 (Replay), 15114 (Requests), 15115 (MakerSecond), 15116 (TakerSecond) |
+| Fix order entry (Tcp) | 127.0.0.1:15117 (FixMaker), 15118 (FixTaker) |
 | TotalView feed (Udp multicast) | 233.54.12.112:26478 |
 | Glimpse snapshot (Tcp) | 127.0.0.1:15102 |
 | TotalViewTcp stream (Tcp) | 127.0.0.1:15103 |

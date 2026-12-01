@@ -48,6 +48,12 @@ int main(int argc, char** argv) {
         sim::IpcEventServer totalview_events(
             [&](const sim::ipc_ns::trade_message& t) {
                 // trade_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+                if (t.replaced_order_id.get().value() != 0) {
+                    auto totalview_replaced_traded = sim::to_totalview_replaced_traded(t);
+                    totalview.publish_message(reinterpret_cast<const char*>(&totalview_replaced_traded), sizeof totalview_replaced_traded);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_replaced_traded), sizeof totalview_replaced_traded);
+                    sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_replaced_traded), sizeof totalview_replaced_traded);
+                }
                 if (static_cast<char>(t.resting_display.get().value()) != 'N') {
                     auto totalview_order_executed = sim::to_totalview_order_executed(t);
                     totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_executed), sizeof totalview_order_executed);
@@ -114,17 +120,35 @@ int main(int argc, char** argv) {
             [](const sim::ipc_ns::order_refused_message&) {},
             [&](const sim::ipc_ns::order_replaced_message& w) {
                 // order_replaced_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
-                if (static_cast<char>(w.display.get().value()) == 'Y' && w.quantity.get().value() != 0) {
+                if (static_cast<char>(w.showing.get().value()) == 'C' && static_cast<char>(w.arrival.get().value()) != 'Y') {
                     auto totalview_order_replace = sim::to_totalview_order_replace(w);
                     totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replace), sizeof totalview_order_replace);
                     sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replace), sizeof totalview_order_replace);
                     sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replace), sizeof totalview_order_replace);
                 }
-                if (w.quantity.get().value() == 0 && static_cast<char>(w.display.get().value()) != 'N') {
+                if (static_cast<char>(w.showing.get().value()) == 'W' && static_cast<char>(w.arrival.get().value()) != 'Y') {
                     auto totalview_order_replaced_away = sim::to_totalview_order_replaced_away(w);
                     totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_away), sizeof totalview_order_replaced_away);
                     sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_away), sizeof totalview_order_replaced_away);
                     sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_away), sizeof totalview_order_replaced_away);
+                }
+                if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                    auto totalview_order_replaced_moved = sim::to_totalview_order_replaced_moved(w);
+                    totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
+                    sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
+                }
+                if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                    auto totalview_order_replaced_moved_add = sim::to_totalview_order_replaced_moved_add(w);
+                    totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
+                    sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
+                }
+                if (static_cast<char>(w.showing.get().value()) == 'A' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                    auto totalview_order_replaced_added = sim::to_totalview_order_replaced_added(w);
+                    totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
+                    sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
                 }
                 totalview.flush();
             },
@@ -139,7 +163,8 @@ int main(int argc, char** argv) {
                 totalview.flush();
             },
             [](const sim::ipc_ns::cancel_pending_message&) {},
-            [](const sim::ipc_ns::reduce_refused_message&) {});
+            [](const sim::ipc_ns::reduce_refused_message&) {},
+            [](const sim::ipc_ns::instrument_message&) {});
 
         std::printf("nasdaq-totalview: publishing to %s:%u\n", cfg.totalview_feed.host.c_str(), (unsigned)cfg.totalview_feed.port);
 

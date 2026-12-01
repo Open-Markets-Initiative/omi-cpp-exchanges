@@ -64,6 +64,7 @@ int main(int argc, char** argv) {
         gatewaymakersecond.allow("KILLSW", "killsw0000");
         gatewaymakersecond.allow("GROSSX", "grossx0000");
         gatewaymakersecond.allow("FATFNG", "fatfng0000");
+        gatewaymakersecond.allow("LOCREQ", "locreq0000");
         gatewaymakersecond.allow("OUCETC", "oucetc0000");
         gatewaymakersecond.allow("HALTCX", "haltcx0000");
         gatewaymakersecond.allow("MELOBY", "meloby0000");
@@ -88,7 +89,9 @@ int main(int argc, char** argv) {
             [&](const sim::ipc_ns::order_reduced_message& y) { gatewaymakersecond.on_event(y); },
             [&](const sim::ipc_ns::cancel_pending_message& g) { gatewaymakersecond.on_event(g); },
             [&](const sim::ipc_ns::reduce_refused_message& z) { gatewaymakersecond.on_event(z); },
-            [&](const sim::ipc_ns::trade_broken_message& x) { gatewaymakersecond.on_event(x); });
+            [&](const sim::ipc_ns::trade_broken_message& x) { gatewaymakersecond.on_event(x); },
+            [](const sim::ipc_ns::price_test_message&) {},
+            [&](const sim::ipc_ns::instrument_message& l) { gatewaymakersecond.on_event(l); });
 
         // A session per trader process, against the link that carries it. To the gateway a
         // trader on a link is what a client on a socket is: somewhere to write bytes.

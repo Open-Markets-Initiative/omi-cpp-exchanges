@@ -4,7 +4,7 @@
 #include <cstdint>
 #include "../cache/Required.hpp"
 
-namespace iex::iexequities::matchingengine::ipc::v2026 {
+namespace iex::iexequities::basicmatchingengine::ipc::v2026 {
 
 // replacement_id
 struct replacement_id {
@@ -13,20 +13,20 @@ struct replacement_id {
     static constexpr std::size_t size = 8;
     static constexpr bool is_optional = false;
 
-    using result_type = required<std::uint64_t>;
+    using result_type = required<std::int64_t>;
     using storage_type = result_type;
 
     constexpr replacement_id()
      : value{ 0 } {}
 
-    constexpr replacement_id(std::uint64_t v)
+    constexpr replacement_id(std::int64_t v)
      : value{ v } {}
 
     [[nodiscard]] constexpr result_type get() const {
         return result_type{value};
     }
 
-    constexpr void set(std::uint64_t v) {
+    constexpr void set(std::int64_t v) {
         value = v;
     }
 
@@ -38,6 +38,6 @@ struct replacement_id {
     }
 
   protected:
-    std::uint64_t value;
+    std::int64_t value;
 };
 }

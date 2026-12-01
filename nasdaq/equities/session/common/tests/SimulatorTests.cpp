@@ -10,6 +10,7 @@
 #include "MatchingEngine.hpp"
 #include "engine/Engine.hpp"
 #include "protocols/orderentry/Gateway.hpp"
+#include "store/Store.hpp"
 #include "protocols/marketdata/totalview/PacketPublisher.hpp"
 
 namespace entry = ::nasdaq::nsmequities::orders::ouch::v5_0;
@@ -77,7 +78,9 @@ BOOST_AUTO_TEST_CASE(gateway_admits_fills_and_cancels_an_order) {
         [](const sim::ipc_ns::order_reduced_message&) {},
         [](const sim::ipc_ns::cancel_pending_message&) {},
         [](const sim::ipc_ns::reduce_refused_message&) {},
-        [](const sim::ipc_ns::trade_broken_message&) {});
+        [](const sim::ipc_ns::trade_broken_message&) {},
+        [](const sim::ipc_ns::price_test_message&) {},
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     matching::MatchingEngine engine(
         [&](const matching::Trade& t)  { sim::emit_trade(event_emit, t); },
@@ -87,6 +90,9 @@ BOOST_AUTO_TEST_CASE(gateway_admits_fills_and_cancels_an_order) {
         [&](const matching::Order& o) { sim::emit_accepted(event_emit, o); });
     sim::IpcEngineServer ipc_server(engine);
     to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
+    // The venue's instruments, as its store says them and the engine says each on: a gateway takes nothing before.
+    sim::components::Store store([&](std::size_t, const char* b, std::size_t n) { event_emit(b, n); }, sim::components::listed("../../instruments/Nasdaq.NsmEquities.ini", { "ZVZZT ZWZZT ZXZZT" }));
+    store.step();
 
     const auto client = gateway.connect([&](const char* b, std::size_t n) { sent.emplace_back(b, n); });
     const auto whole = [](const auto& packet) {
@@ -165,6 +171,7 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
     gatewaymakerbasic.allow("KILLSW", "killsw0000");
     gatewaymakerbasic.allow("GROSSX", "grossx0000");
     gatewaymakerbasic.allow("FATFNG", "fatfng0000");
+    gatewaymakerbasic.allow("LOCREQ", "locreq0000");
     gatewaymakerbasic.allow("OUCETC", "oucetc0000");
     gatewaymakerbasic.allow("HALTCX", "haltcx0000");
     gatewaymakerbasic.allow("MELOBY", "meloby0000");
@@ -187,7 +194,9 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
         [](const sim::ipc_ns::order_reduced_message&) {},
         [](const sim::ipc_ns::cancel_pending_message&) {},
         [](const sim::ipc_ns::reduce_refused_message&) {},
-        [](const sim::ipc_ns::trade_broken_message&) {});
+        [](const sim::ipc_ns::trade_broken_message&) {},
+        [](const sim::ipc_ns::price_test_message&) {},
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
 
     // TakerBasic's gateway, gateway 2 of 8: it numbers 2, 10, 18 ...
     std::vector<std::string> takerbasic_sent;
@@ -207,6 +216,7 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
     gatewaytakerbasic.allow("KILLSW", "killsw0000");
     gatewaytakerbasic.allow("GROSSX", "grossx0000");
     gatewaytakerbasic.allow("FATFNG", "fatfng0000");
+    gatewaytakerbasic.allow("LOCREQ", "locreq0000");
     gatewaytakerbasic.allow("OUCETC", "oucetc0000");
     gatewaytakerbasic.allow("HALTCX", "haltcx0000");
     gatewaytakerbasic.allow("MELOBY", "meloby0000");
@@ -229,7 +239,9 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
         [](const sim::ipc_ns::order_reduced_message&) {},
         [](const sim::ipc_ns::cancel_pending_message&) {},
         [](const sim::ipc_ns::reduce_refused_message&) {},
-        [](const sim::ipc_ns::trade_broken_message&) {});
+        [](const sim::ipc_ns::trade_broken_message&) {},
+        [](const sim::ipc_ns::price_test_message&) {},
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); });
 
     // The engine's events, told to every gateway.
     auto event_emit = [&](const char* b, std::size_t n) {
@@ -244,6 +256,9 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
         [&](const matching::Order& o) { sim::emit_accepted(event_emit, o); });
     sim::IpcEngineServer ipc_server(engine);
     to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
+    // The venue's instruments, as its store says them and the engine says each on: a gateway takes nothing before.
+    sim::components::Store store([&](std::size_t, const char* b, std::size_t n) { event_emit(b, n); }, sim::components::listed("../../instruments/Nasdaq.NsmEquities.ini", { "ZVZZT ZWZZT ZXZZT" }));
+    store.step();
 
     const auto makerbasic_client = gatewaymakerbasic.connect([&](const char* b, std::size_t n) { makerbasic_sent.emplace_back(b, n); });
     const auto whole = [](const auto& packet) {
@@ -347,12 +362,17 @@ BOOST_AUTO_TEST_CASE(VerifyRefusedOrderIsCanceledClosed) {
         [](const sim::ipc_ns::order_reduced_message&) {},
         [](const sim::ipc_ns::cancel_pending_message&) {},
         [](const sim::ipc_ns::reduce_refused_message&) {},
-        [](const sim::ipc_ns::trade_broken_message&) {});
+        [](const sim::ipc_ns::trade_broken_message&) {},
+        [](const sim::ipc_ns::price_test_message&) {},
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     std::atomic<std::uint64_t> trades{0};
     sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
     sim::IpcEngineServer ipc_server(engine.day());
     to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
+    // The venue's instruments, as its store says them and the engine says each on: a gateway takes nothing before.
+    sim::components::Store store([&](std::size_t, const char* b, std::size_t n) { event_emit(b, n); }, sim::components::listed("../../instruments/Nasdaq.NsmEquities.ini", { "ZVZZT ZWZZT ZXZZT" }));
+    store.step();
 
     // Every change the day is declared with, in order, each one made.
     BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::PreOpen));
@@ -399,12 +419,10 @@ BOOST_AUTO_TEST_CASE(VerifyRefusedOrderIsCanceledClosed) {
     order.fields.display.set(static_cast<std::remove_cvref_t<decltype(order.fields.display.get().value())>>('Y'));
     order.fields.cross_type.set(static_cast<std::remove_cvref_t<decltype(order.fields.cross_type.get().value())>>('N'));
     gateway.on_bytes(client, whole(order).data(), whole(order).size());
-    // Refused by the day, and so accepted and then canceled, as the venue answers a refusal by its phase.
-    BOOST_REQUIRE_EQUAL(sent.size(), 3u);
-    const auto* refused = entry::canceled_message::parse(answer(2));
-    BOOST_CHECK_EQUAL(refused->fields.user_ref_num.get().value(), 7u);
-    BOOST_CHECK_EQUAL(refused->fields.quantity.get().value(), 100u);
-    BOOST_CHECK_EQUAL(static_cast<char>(refused->fields.cancel_order_reason.get().value()), 'E');
+    // Refused by the day, and so accepted as done, which closes the order, as the venue answers a refusal by its phase.
+    BOOST_REQUIRE_EQUAL(sent.size(), 2u);
+    const auto* refused = entry::order_accepted_message::parse(answer(1));
+    BOOST_CHECK_EQUAL(static_cast<char>(refused->fields.order_state.get().value()), 'D');
     BOOST_CHECK_EQUAL(gateway.open_orders(), 0u);
     // Nothing reached the book.
     BOOST_CHECK_EQUAL(traded, 0u);
@@ -433,12 +451,17 @@ BOOST_AUTO_TEST_CASE(VerifyCrossFillIsFlaggedWithItsCross) {
         [](const sim::ipc_ns::order_reduced_message&) {},
         [](const sim::ipc_ns::cancel_pending_message&) {},
         [](const sim::ipc_ns::reduce_refused_message&) {},
-        [](const sim::ipc_ns::trade_broken_message&) {});
+        [](const sim::ipc_ns::trade_broken_message&) {},
+        [](const sim::ipc_ns::price_test_message&) {},
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     std::atomic<std::uint64_t> trades{0};
     sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
     sim::IpcEngineServer ipc_server(engine.day());
     to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
+    // The venue's instruments, as its store says them and the engine says each on: a gateway takes nothing before.
+    sim::components::Store store([&](std::size_t, const char* b, std::size_t n) { event_emit(b, n); }, sim::components::listed("../../instruments/Nasdaq.NsmEquities.ini", { "ZVZZT ZWZZT ZXZZT" }));
+    store.step();
 
     // Every change the day is declared with up to the one that ends the Opening cross, each one made.
     BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::PreOpen));
@@ -504,7 +527,9 @@ BOOST_AUTO_TEST_CASE(VerifyCollectingAuctionIndicatesItsImbalance) {
         [](const sim::ipc_ns::order_reduced_message&) {},
         [](const sim::ipc_ns::cancel_pending_message&) {},
         [](const sim::ipc_ns::reduce_refused_message&) {},
-        [](const sim::ipc_ns::trade_broken_message&) {});
+        [](const sim::ipc_ns::trade_broken_message&) {},
+        [](const sim::ipc_ns::price_test_message&) {},
+        [](const sim::ipc_ns::instrument_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     std::atomic<std::uint64_t> trades{0};
     sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
@@ -513,7 +538,7 @@ BOOST_AUTO_TEST_CASE(VerifyCollectingAuctionIndicatesItsImbalance) {
     const auto ask = [&] {
         std::string frame;
         auto emit = [&](const char* b, std::size_t n) { frame.assign(b, n); };
-        sim::emit_imbalance_request(emit);
+        sim::emit_imbalance_request(emit, matching::Cross::Opening);
         BOOST_REQUIRE(ipc_server.on_message(frame));
     };
 

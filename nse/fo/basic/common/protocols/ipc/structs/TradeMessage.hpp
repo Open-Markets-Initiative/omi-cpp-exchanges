@@ -8,6 +8,7 @@
 #include "../types/Token.hpp"
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
+#include "../types/ReplacedOrderId.hpp"
 
 namespace nse::nsefo::basicmatchingengine::ipc::v2026 {
 
@@ -24,6 +25,7 @@ struct trade_message {
     ipc_basicmatchingengine::token token;
     ipc_basicmatchingengine::price price;
     ipc_basicmatchingengine::quantity quantity;
+    ipc_basicmatchingengine::replaced_order_id replaced_order_id;
 
     // parse method
     static trade_message* parse(std::byte* buffer) {
@@ -44,7 +46,8 @@ static_assert(offsetof(trade_message, execution_id) == 24, "unexpected offset of
 static_assert(offsetof(trade_message, token) == 32, "unexpected offset of trade_message::token");
 static_assert(offsetof(trade_message, price) == 36, "unexpected offset of trade_message::price");
 static_assert(offsetof(trade_message, quantity) == 44, "unexpected offset of trade_message::quantity");
-static_assert(sizeof(trade_message) == 48, "unexpected sizeof trade_message");
+static_assert(offsetof(trade_message, replaced_order_id) == 48, "unexpected offset of trade_message::replaced_order_id");
+static_assert(sizeof(trade_message) == 56, "unexpected sizeof trade_message");
 
 #pragma pack(pop)
 }

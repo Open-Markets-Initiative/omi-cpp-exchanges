@@ -24,8 +24,9 @@ carries it.
 | Investors Exchange Equities Basic | [iex/equities/basic](iex/equities/basic) | Always open | process |
 | Investors Exchange Equities Open | [iex/equities/open](iex/equities/open) | Always open | process, system, distributed |
 | Investors Exchange Equities Session | [iex/equities/session](iex/equities/session) | Trading day | process, system, distributed |
-| Nse Futures and Options Basic | [nse/fo/basic](nse/fo/basic) | Always open | process |
-| Nse Futures and Options | [nse/fo](nse/fo) | Always open | process, system, distributed |
+| Nse Futures and Options Basic | [nse/fo/20260907/basic](nse/fo/20260907/basic) | Always open | process |
+| Nse Futures and Options | [nse/fo/20260907/open](nse/fo/20260907/open) | Always open | process, system, distributed |
+| Nse Futures and Options Session | [nse/fo/20260907/session](nse/fo/20260907/session) | Trading day | process, system, distributed |
 | Nasdaq Stock Market Basic | [nasdaq/equities/basic](nasdaq/equities/basic) | Always open | process |
 | Nasdaq Stock Market Open | [nasdaq/equities/open](nasdaq/equities/open) | Always open | process, system, distributed |
 | Nasdaq Stock Market Session | [nasdaq/equities/session](nasdaq/equities/session) | Trading day | process, system, distributed |
@@ -42,12 +43,7 @@ carries it.
 | --- | --- |
 | Order Entry | Iex.IexEquities.OrderEntry.Fix.v2.91 |
 | Order Entry Session | Iex.IexEquities.Fix |
-| Market Data (Tops) | Iex.IexEquities.Tops.IexTp.v1.66 |
-| Market Data (Deep) | Iex.IexEquities.Deep.IexTp.v1.08 |
 | Market Data (DeepPlus) | Iex.IexEquities.DeepPlus.IexTp.v1.05 |
-| Snapshot (Deep) | Iex.IexEquities.Deep.Snap.v1.6 |
-| Snapshot (Tops) | Iex.IexEquities.Tops.Snap.v1.6 |
-| Snapshot (DeepPlus) | Iex.IexEquities.DeepPlus.Snap.v1.06 |
 | Always Open | Iex.IexEquities.Equities.Basic.TradingSession |
 | Internal Messaging | Iex.IexEquities.BasicMatchingEngine.Ipc.v2026 |
 
@@ -83,15 +79,19 @@ carries it.
 
 ### Nse Futures and Options Basic
 
+Exchange version 2026-09-07: the venue as of that day, speaking these protocol versions.
+
 | Role | Model |
 | --- | --- |
 | Order Entry | Nse.NseFo.OrderEntry.Nnf.v9.50 |
 | Order Entry Session | Nse.Nnf |
 | Market Data (Mtbt) | Nse.NseFo.Mtbt.Tbt.v7.1 |
 | Always Open | Nse.NseFo.FuturesAndOptions.Basic.TradingSession |
-| Internal Messaging | Nse.NseFo.BasicMatchingEngine.Ipc.v2026 |
+| Internal Messaging | Nse.NseFo.BasicMatchingEngine.Ipc.v2026.Basic |
 
 ### Nse Futures and Options
+
+Exchange version 2026-09-07: the venue as of that day, speaking these protocol versions.
 
 | Role | Model |
 | --- | --- |
@@ -99,7 +99,21 @@ carries it.
 | Order Entry Session | Nse.Nnf |
 | Market Data (Mtbt) | Nse.NseFo.Mtbt.Tbt.v7.1 |
 | Always Open | Nse.NseFo.FuturesAndOptions.Open.TradingSession |
-| Internal Messaging | Nse.NseFo.MatchingEngine.Ipc.v2026 |
+| Internal Messaging | Nse.NseFo.MatchingEngine.Ipc.v2026.Open |
+
+### Nse Futures and Options Session
+
+Exchange version 2026-09-07: the venue as of that day, speaking these protocol versions.
+
+| Role | Model |
+| --- | --- |
+| Order Entry | Nse.NseFo.OrderEntry.Nnf.v9.50 |
+| Order Entry Session | Nse.Nnf |
+| Market Data (Mtbt) | Nse.NseFo.Mtbt.Tbt.v7.1 |
+| Range of Mtbt (Recovery) | Nse.NseFo.Recovery.Tbt.v7.1 |
+| Snapshot of Mtbt (Snapshot) | Nse.NseFo.Snapshot.Tbt.v7.1 |
+| Trading Day | Nse.NseFo.FuturesAndOptions.Session.TradingSession |
+| Internal Messaging | Nse.NseFo.MatchingEngine.Ipc.v2026.Session |
 
 ### Nasdaq Stock Market Basic
 
@@ -108,8 +122,6 @@ carries it.
 | Order Entry | Nasdaq.NsmEquities.Orders.Ouch.v5.0 |
 | Order Entry Session | Nasdaq.SoupBinTcp |
 | Market Data (TotalView) | Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 |
-| Snapshot of TotalView (Glimpse) | Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026 |
-| Stream of TotalView (TotalViewTcp) | Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 |
 | Always Open | Nasdaq.NsmEquities.Equities.Basic.TradingSession |
 | Internal Messaging | Nasdaq.NsmEquities.BasicMatchingEngine.Ipc.v2026 |
 
@@ -189,6 +201,16 @@ carries it.
 
 Requirements: C++20, CMake 3.28+, Boost
 
+Everything at once - the root CMakeLists.txt builds each exchange and replay in the build of its
+own that the lines after it use:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+```
+
+Or one at a time:
+
 ```bash
 cmake -S iex/equities/basic -B build/iex/equities/basic -DCMAKE_BUILD_TYPE=Release
 cmake --build build/iex/equities/basic --parallel
@@ -196,10 +218,12 @@ cmake -S iex/equities/open -B build/iex/equities/open -DCMAKE_BUILD_TYPE=Release
 cmake --build build/iex/equities/open --parallel
 cmake -S iex/equities/session -B build/iex/equities/session -DCMAKE_BUILD_TYPE=Release
 cmake --build build/iex/equities/session --parallel
-cmake -S nse/fo/basic -B build/nse/fo/basic -DCMAKE_BUILD_TYPE=Release
-cmake --build build/nse/fo/basic --parallel
-cmake -S nse/fo -B build/nse/fo -DCMAKE_BUILD_TYPE=Release
-cmake --build build/nse/fo --parallel
+cmake -S nse/fo/20260907/basic -B build/nse/fo/20260907/basic -DCMAKE_BUILD_TYPE=Release
+cmake --build build/nse/fo/20260907/basic --parallel
+cmake -S nse/fo/20260907/open -B build/nse/fo/20260907/open -DCMAKE_BUILD_TYPE=Release
+cmake --build build/nse/fo/20260907/open --parallel
+cmake -S nse/fo/20260907/session -B build/nse/fo/20260907/session -DCMAKE_BUILD_TYPE=Release
+cmake --build build/nse/fo/20260907/session --parallel
 cmake -S nasdaq/equities/basic -B build/nasdaq/equities/basic -DCMAKE_BUILD_TYPE=Release
 cmake --build build/nasdaq/equities/basic --parallel
 cmake -S nasdaq/equities/open -B build/nasdaq/equities/open -DCMAKE_BUILD_TYPE=Release
@@ -225,10 +249,12 @@ cmake --build build/odx/securitytoken/session --parallel
 ./build/iex/equities/open/simulator_tests    # Boost.Test suite
 ./build/iex/equities/session/iex_simulator    # endpoints from iex/equities/session/simulator.ini (--config <file> to override)
 ./build/iex/equities/session/simulator_tests    # Boost.Test suite
-./build/nse/fo/basic/nse_simulator    # endpoints from nse/fo/basic/simulator.ini (--config <file> to override)
-./build/nse/fo/basic/simulator_tests    # Boost.Test suite
-./build/nse/fo/nse_simulator    # endpoints from nse/fo/simulator.ini (--config <file> to override)
-./build/nse/fo/simulator_tests    # Boost.Test suite
+./build/nse/fo/20260907/basic/nse_simulator    # endpoints from nse/fo/20260907/basic/simulator.ini (--config <file> to override)
+./build/nse/fo/20260907/basic/simulator_tests    # Boost.Test suite
+./build/nse/fo/20260907/open/nse_simulator    # endpoints from nse/fo/20260907/open/simulator.ini (--config <file> to override)
+./build/nse/fo/20260907/open/simulator_tests    # Boost.Test suite
+./build/nse/fo/20260907/session/nse_simulator    # endpoints from nse/fo/20260907/session/simulator.ini (--config <file> to override)
+./build/nse/fo/20260907/session/simulator_tests    # Boost.Test suite
 ./build/nasdaq/equities/basic/nasdaq_simulator    # endpoints from nasdaq/equities/basic/simulator.ini (--config <file> to override)
 ./build/nasdaq/equities/basic/simulator_tests    # Boost.Test suite
 ./build/nasdaq/equities/open/nasdaq_simulator    # endpoints from nasdaq/equities/open/simulator.ini (--config <file> to override)

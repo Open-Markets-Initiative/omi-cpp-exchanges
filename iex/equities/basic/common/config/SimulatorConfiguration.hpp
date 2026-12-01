@@ -16,15 +16,11 @@ struct Endpoint { std::string host; unsigned short port; };
 
 struct RuntimeConfig {
     Endpoint order_entry;
-    // Each trader's gateway listens on a port of its own, on the order entry's host.
-    unsigned short gatewaymakerbasic_port;
-    unsigned short gatewaytakerbasic_port;
-    Endpoint tops_feed;
-    Endpoint deep_feed;
+    // Each client's gateway listens on a port of its own, on the order entry's host.
+    unsigned short gatewaymaker1_port;
+    unsigned short gatewaytaker1_port;
+    unsigned short gatewaytester_port;
     Endpoint deepplus_feed;
-    unsigned short deep_snap_port;
-    unsigned short tops_snap_port;
-    unsigned short deepplus_snap_port;
     std::string recording_directory;
     // How the venue keeps time: its mode, the time of day its day starts at, and the zone that is in.
     std::string clock_mode;
@@ -41,17 +37,11 @@ inline RuntimeConfig load_config(int argc, char** argv) {
     options.add_options()
         ("order-entry.host", po::value<std::string>(&c.order_entry.host)->default_value("127.0.0.1"))
         ("order-entry.port", po::value<unsigned short>(&c.order_entry.port)->default_value(9001))
-        ("gateway-makerbasic.port", po::value<unsigned short>(&c.gatewaymakerbasic_port)->default_value(9011))
-        ("gateway-takerbasic.port", po::value<unsigned short>(&c.gatewaytakerbasic_port)->default_value(9012))
-        ("feed-tops.group", po::value<std::string>(&c.tops_feed.host)->default_value("233.54.12.1"))
-        ("feed-tops.port", po::value<unsigned short>(&c.tops_feed.port)->default_value(10001))
-        ("feed-deep.group", po::value<std::string>(&c.deep_feed.host)->default_value("233.54.12.2"))
-        ("feed-deep.port", po::value<unsigned short>(&c.deep_feed.port)->default_value(10002))
+        ("gateway-maker1.port", po::value<unsigned short>(&c.gatewaymaker1_port)->default_value(9011))
+        ("gateway-taker1.port", po::value<unsigned short>(&c.gatewaytaker1_port)->default_value(9012))
+        ("gateway-tester.port", po::value<unsigned short>(&c.gatewaytester_port)->default_value(9013))
         ("feed-deepplus.group", po::value<std::string>(&c.deepplus_feed.host)->default_value("233.54.12.3"))
         ("feed-deepplus.port", po::value<unsigned short>(&c.deepplus_feed.port)->default_value(10003))
-        ("snap-deep.port", po::value<unsigned short>(&c.deep_snap_port)->default_value(11379))
-        ("snap-tops.port", po::value<unsigned short>(&c.tops_snap_port)->default_value(11380))
-        ("snap-deepplus.port", po::value<unsigned short>(&c.deepplus_snap_port)->default_value(11381))
         ("recording.directory", po::value<std::string>(&c.recording_directory)->default_value("recordings"))
         ("clock.mode", po::value<std::string>(&c.clock_mode)->default_value("Elapsed"))
         ("clock.start", po::value<std::string>(&c.clock_start)->default_value("09:30"))

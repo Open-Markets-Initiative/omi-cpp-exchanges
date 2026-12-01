@@ -1,7 +1,7 @@
 # Odx Equities Session Simulator
 
-Generated exchange simulator for Odx Equities Session: an order-entry gateway, a price-time matching engine running the trading day,
-market data feed publishers, the replay services a client logs into (Glimpse, ItchTcp),
+Generated exchange simulator for Odx Equities Session: an order-entry gateway for each trader, a price-time matching engine running the trading day,
+a market data feed publisher, the replay services a client logs into (Glimpse, ItchTcp),
 and traders that exercise the exchange end to end. Every link between two components carries
 framed Odx.OdxEquities.MatchingEngine.Ipc.v2026 messages: the gateway owns the client sockets, the engine owns the
 book, and each feed owns its market data.
@@ -37,6 +37,27 @@ and a `verify.sh` that runs the venue and checks what its components carried.
 | Stream of Itch (ItchTcp) | Odx.OdxEquities.TcpPts.Itch.v2.2 |
 | Trading Day | Odx.OdxEquities.Equities.Session.TradingSession |
 | Internal Messaging | Odx.OdxEquities.MatchingEngine.Ipc.v2026 |
+
+## Orders and Clients
+
+What a new order may be, as the venue's internal messaging carries it:
+
+| Order | What it may be |
+| --- | --- |
+| Type | Limit |
+| Time in force | Immediate (`0`), Day (`99999`) |
+
+The clients the order entry admits, each at every gateway, and the port each logs in at: a port of
+its own where the venue runs a gateway for each client, its traders' where it runs one for each
+trader - any, for a client no trader logs in as - and the order entry's own where its gateway is
+shared:
+
+| Client | Logs in at | Traders |
+| --- | --- | --- |
+| ALICE1 | Ouch 16111 | MakerBasic |
+| BOB001 | Ouch 16112 | TakerBasic |
+| CAROL1 | Ouch 16113 | Replay |
+| GUEST1 | any gateway | - |
 
 ## Trading Day
 
@@ -79,7 +100,7 @@ Runtime endpoints are read from simulator.ini at process start:
 
 | Connection | Default |
 | --- | --- |
-| Order entry (Tcp) | 127.0.0.1:16101 |
+| Order entry (Tcp) | 127.0.0.1:16111 (MakerBasic), 16112 (TakerBasic), 16113 (Replay) |
 | Itch feed (Udp multicast) | 233.54.12.122:26502 |
 | Glimpse snapshot (Tcp) | 127.0.0.1:16102 |
 | ItchTcp stream (Tcp) | 127.0.0.1:16103 |

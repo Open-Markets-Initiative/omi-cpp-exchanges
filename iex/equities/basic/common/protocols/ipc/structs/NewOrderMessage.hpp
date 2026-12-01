@@ -8,6 +8,8 @@
 #include "../types/Side.hpp"
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
+#include "../types/OrderType.hpp"
+#include "../types/TimeInForce.hpp"
 
 namespace iex::iexequities::basicmatchingengine::ipc::v2026 {
 
@@ -24,6 +26,8 @@ struct new_order_message {
     ipc_basicmatchingengine::side side;
     ipc_basicmatchingengine::price price;
     ipc_basicmatchingengine::quantity quantity;
+    ipc_basicmatchingengine::order_type order_type;
+    ipc_basicmatchingengine::time_in_force time_in_force;
 
     // parse method
     static new_order_message* parse(std::byte* buffer) {
@@ -44,7 +48,9 @@ static_assert(offsetof(new_order_message, symbol) == 24, "unexpected offset of n
 static_assert(offsetof(new_order_message, side) == 32, "unexpected offset of new_order_message::side");
 static_assert(offsetof(new_order_message, price) == 33, "unexpected offset of new_order_message::price");
 static_assert(offsetof(new_order_message, quantity) == 41, "unexpected offset of new_order_message::quantity");
-static_assert(sizeof(new_order_message) == 45, "unexpected sizeof new_order_message");
+static_assert(offsetof(new_order_message, order_type) == 45, "unexpected offset of new_order_message::order_type");
+static_assert(offsetof(new_order_message, time_in_force) == 46, "unexpected offset of new_order_message::time_in_force");
+static_assert(sizeof(new_order_message) == 47, "unexpected sizeof new_order_message");
 
 #pragma pack(pop)
 }

@@ -1,7 +1,7 @@
 # Odx Security Token Session Simulator
 
-Generated exchange simulator for Odx Security Token Session: an order-entry gateway, a price-time matching engine running the trading day,
-market data feed publishers, the replay services a client logs into (ItchTcp),
+Generated exchange simulator for Odx Security Token Session: an order-entry gateway for each trader, a price-time matching engine running the trading day,
+a market data feed publisher, the replay services a client logs into (ItchTcp),
 and traders that exercise the exchange end to end. Every link between two components carries
 framed Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 messages: the gateway owns the client sockets, the engine owns the
 book, and each feed owns its market data.
@@ -36,6 +36,26 @@ and a `verify.sh` that runs the venue and checks what its components carried.
 | Stream of Itch (ItchTcp) | Odx.OdxSecurityToken.Pts.Itch.v1.2 |
 | Trading Day | Odx.OdxSecurityToken.SecurityToken.Session.TradingSession |
 | Internal Messaging | Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 |
+
+## Orders and Clients
+
+What a new order may be, as the venue's internal messaging carries it:
+
+| Order | What it may be |
+| --- | --- |
+| Type | Market, Limit |
+| Time in force | Day (`0`), At The Opening (`2`) |
+
+The clients the order entry admits, each at every gateway, and the port each logs in at: a port of
+its own where the venue runs a gateway for each client, its traders' where it runs one for each
+trader - any, for a client no trader logs in as - and the order entry's own where its gateway is
+shared:
+
+| Client | Logs in at | Traders |
+| --- | --- | --- |
+| ALICE1 | Fix 17111 | MakerBasic |
+| BOB001 | Fix 17112 | TakerBasic |
+| GUEST1 | any gateway | - |
 
 ## Trading Day
 
@@ -93,7 +113,7 @@ Runtime endpoints are read from simulator.ini at process start:
 
 | Connection | Default |
 | --- | --- |
-| Order entry (Tcp) | 127.0.0.1:17101 |
+| Order entry (Tcp) | 127.0.0.1:17111 (MakerBasic), 17112 (TakerBasic) |
 | Itch feed (Udp multicast) | :0 |
 | ItchTcp stream (Tcp) | 127.0.0.1:17103 |
 

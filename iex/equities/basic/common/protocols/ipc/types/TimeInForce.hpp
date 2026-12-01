@@ -7,43 +7,25 @@
 #include <string_view>
 #include "../cache/Required.hpp"
 
-namespace iex::iexequities::matchingengine::ipc::v2026 {
+namespace iex::iexequities::basicmatchingengine::ipc::v2026 {
 
 // time_in_force
 struct time_in_force {
 
     enum class enum_type : char {
         day = '0',
-        ioc = '3',
-        fok = '4',
-        gtx = '5',
-        gtt = '6',
-        system_hours = 'M',
-        at_the_opening = '2',
-        at_the_close = '7'
+        ioc = '3'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 8> from_string_map = {{
-        {"At The Close", enum_type::at_the_close},
-        {"At The Opening", enum_type::at_the_opening},
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 2> from_string_map = {{
         {"Day", enum_type::day},
-        {"Fok", enum_type::fok},
-        {"Gtt", enum_type::gtt},
-        {"Gtx", enum_type::gtx},
-        {"Ioc", enum_type::ioc},
-        {"System Hours", enum_type::system_hours}
+        {"Ioc", enum_type::ioc}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
         switch (value) {
             case enum_type::day: return "Day";
             case enum_type::ioc: return "Ioc";
-            case enum_type::fok: return "Fok";
-            case enum_type::gtx: return "Gtx";
-            case enum_type::gtt: return "Gtt";
-            case enum_type::system_hours: return "System Hours";
-            case enum_type::at_the_opening: return "At The Opening";
-            case enum_type::at_the_close: return "At The Close";
             default: return "unknown";
         }
     }
@@ -86,7 +68,7 @@ struct time_in_force {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::at_the_close);
+            set(enum_type::ioc);
     }
 
   protected:

@@ -15,11 +15,35 @@ namespace nse::nsefo::orderentry::nnf::v9_50 {
 struct transaction_code {
 
     enum class enum_type : std::int16_t {
+        broadcast_journal_vct_message = 6501,
+        security_open_price_message = 6013,
+        security_master_change_message = 7305,
+        instrument_master_change_message = 7324,
+        participant_master_change_message = 7306,
+        security_status_change_message = 7320,
+        market_by_order_and_market_by_price_message = 7200,
+        only_market_by_price_message = 7208,
+        enhanced_only_market_by_price_message = 17208,
+        ticker_and_market_index_message = 7202,
+        enhanced_ticker_and_market_index_message = 17202,
+        market_watch_round_robin_message = 7201,
+        enhanced_market_watch_round_robin_message = 17201,
+        indices_message = 7207,
+        industry_index_update_message = 7203,
+        spread_market_by_price_delta_message = 7211,
+        enhanced_spread_market_by_price_delta_message = 17211,
+        asset_open_interest_message = 7130,
+        enhanced_asset_open_interest_message = 17130,
+        limit_price_protection_range_message = 7220,
+        cas_reference_price_message = 7338,
+        turnover_exceeded_message_9010 = 9010,
+        turnover_exceeded_message_9011 = 9011,
         sign_on_request_in_message = 2300,
         sign_on_request_out_message = 2301,
         sign_off_request_out_message = 2321,
         system_information_in_message = 1600,
-        system_information_out_message = 1601,
+        system_information_out_message_1601 = 1601,
+        system_information_out_message_7321 = 7321,
         gateway_router_request_message = 2400,
         gateway_router_response_message = 2401,
         sign_off_request_in_message = 2320,
@@ -113,18 +137,26 @@ struct transaction_code {
         order_cancellation_confirmation_message = 2075
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 96> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 120> from_string_map = {{
+        {"Asset Open Interest Message", enum_type::asset_open_interest_message},
         {"Box Sign Off Message", enum_type::box_sign_off_message},
         {"Box Sign On Request In Message", enum_type::box_sign_on_request_in_message},
         {"Box Sign On Request Out Message", enum_type::box_sign_on_request_out_message},
         {"Branch Order Value Limit Update Message", enum_type::branch_order_value_limit_update_message},
+        {"Broadcast Journal Vct Message", enum_type::broadcast_journal_vct_message},
+        {"Cas Reference Price Message", enum_type::cas_reference_price_message},
         {"Collateral User Status Change Request Message", enum_type::collateral_user_status_change_request_message},
         {"Collateral User Status Change Response Message", enum_type::collateral_user_status_change_response_message},
         {"Contingency Broadcast Message", enum_type::contingency_broadcast_message},
         {"Control Message To Trader Message", enum_type::control_message_to_trader_message},
         {"Dealer Limit Update Message", enum_type::dealer_limit_update_message},
         {"Download Request Message", enum_type::download_request_message},
+        {"Enhanced Asset Open Interest Message", enum_type::enhanced_asset_open_interest_message},
         {"Enhanced Market Statistics Report Message", enum_type::enhanced_market_statistics_report_message},
+        {"Enhanced Market Watch Round Robin Message", enum_type::enhanced_market_watch_round_robin_message},
+        {"Enhanced Only Market By Price Message", enum_type::enhanced_only_market_by_price_message},
+        {"Enhanced Spread Market By Price Delta Message", enum_type::enhanced_spread_market_by_price_delta_message},
+        {"Enhanced Ticker And Market Index Message", enum_type::enhanced_ticker_and_market_index_message},
         {"Gateway Router Request Message", enum_type::gateway_router_request_message},
         {"Gateway Router Response Message", enum_type::gateway_router_response_message},
         {"Giveup Confirmation Message", enum_type::giveup_confirmation_message_4506},
@@ -133,12 +165,19 @@ struct transaction_code {
         {"Global Indices Message", enum_type::global_indices_message},
         {"Header Record Message", enum_type::header_record_message},
         {"Heartbeat Message", enum_type::heartbeat_message},
+        {"Indices Message", enum_type::indices_message},
         {"Industry Index Report Message", enum_type::industry_index_report_message},
+        {"Industry Index Update Message", enum_type::industry_index_update_message},
+        {"Instrument Master Change Message", enum_type::instrument_master_change_message},
         {"Kill Switch Request Message", enum_type::kill_switch_request_message},
+        {"Limit Price Protection Range Message", enum_type::limit_price_protection_range_message},
+        {"Market By Order And Market By Price Message", enum_type::market_by_order_and_market_by_price_message},
         {"Market Index Report Message", enum_type::market_index_report_message},
         {"Market Statistics Report Message", enum_type::market_statistics_report_message},
+        {"Market Watch Round Robin Message", enum_type::market_watch_round_robin_message},
         {"Message Record Message", enum_type::message_record_message},
         {"Normal Order Limit Update Message", enum_type::normal_order_limit_update_message},
+        {"Only Market By Price Message", enum_type::only_market_by_price_message},
         {"Order Cancellation Confirmation Message", enum_type::order_cancellation_confirmation_message},
         {"Order Cancellation Request Message", enum_type::order_cancellation_request_message},
         {"Order Confirmation Message", enum_type::order_confirmation_message},
@@ -151,17 +190,22 @@ struct transaction_code {
         {"Order Response Message", enum_type::order_response_message_2170},
         {"Order Response Message", enum_type::order_response_message_2231},
         {"Order Response Message", enum_type::order_response_message_9002},
+        {"Participant Master Change Message", enum_type::participant_master_change_message},
         {"Price Modification Message", enum_type::price_modification_message_2013},
         {"Price Modification Message", enum_type::price_modification_message_20406},
         {"Reset User Password Message", enum_type::reset_user_password_message},
         {"Sector Index Report Message", enum_type::sector_index_report_message},
         {"Secure Box Registration Request In Message", enum_type::secure_box_registration_request_in_message},
         {"Secure Box Registration Response Out Message", enum_type::secure_box_registration_response_out_message},
+        {"Security Master Change Message", enum_type::security_master_change_message},
+        {"Security Open Price Message", enum_type::security_open_price_message},
+        {"Security Status Change Message", enum_type::security_status_change_message},
         {"Sign Off Request In Message", enum_type::sign_off_request_in_message},
         {"Sign Off Request Out Message", enum_type::sign_off_request_out_message},
         {"Sign On Request In Message", enum_type::sign_on_request_in_message},
         {"Sign On Request Out Message", enum_type::sign_on_request_out_message},
         {"Spread Bhavcopy Message", enum_type::spread_bhavcopy_message},
+        {"Spread Market By Price Delta Message", enum_type::spread_market_by_price_delta_message},
         {"Spread Order Entry Message", enum_type::spread_order_entry_message_2100},
         {"Spread Order Entry Message", enum_type::spread_order_entry_message_2102},
         {"Spread Order Entry Message", enum_type::spread_order_entry_message_2104},
@@ -187,7 +231,9 @@ struct transaction_code {
         {"Spread Order Entry Message", enum_type::spread_order_entry_message_20416},
         {"Spread Order Limit Update Message", enum_type::spread_order_limit_update_message},
         {"System Information In Message", enum_type::system_information_in_message},
-        {"System Information Out Message", enum_type::system_information_out_message},
+        {"System Information Out Message", enum_type::system_information_out_message_1601},
+        {"System Information Out Message", enum_type::system_information_out_message_7321},
+        {"Ticker And Market Index Message", enum_type::ticker_and_market_index_message},
         {"Trade Confirmation Message", enum_type::trade_confirmation_message_2222},
         {"Trade Confirmation Message", enum_type::trade_confirmation_message_2212},
         {"Trade Confirmation Message", enum_type::trade_confirmation_message_2282},
@@ -199,6 +245,8 @@ struct transaction_code {
         {"Trade Inquiry Message", enum_type::trade_inquiry_message_5441},
         {"Trade Inquiry Message", enum_type::trade_inquiry_message_2223},
         {"Trailer Record Message", enum_type::trailer_record_message},
+        {"Turnover Exceeded Message", enum_type::turnover_exceeded_message_9010},
+        {"Turnover Exceeded Message", enum_type::turnover_exceeded_message_9011},
         {"Update Local Database Data Message", enum_type::update_local_database_data_message},
         {"Update Local Database Header Message", enum_type::update_local_database_header_message},
         {"Update Local Database In Message", enum_type::update_local_database_in_message},
@@ -214,11 +262,35 @@ struct transaction_code {
 
     static constexpr std::string_view to_string(enum_type value) {
         switch (value) {
+            case enum_type::broadcast_journal_vct_message: return "Broadcast Journal Vct Message";
+            case enum_type::security_open_price_message: return "Security Open Price Message";
+            case enum_type::security_master_change_message: return "Security Master Change Message";
+            case enum_type::instrument_master_change_message: return "Instrument Master Change Message";
+            case enum_type::participant_master_change_message: return "Participant Master Change Message";
+            case enum_type::security_status_change_message: return "Security Status Change Message";
+            case enum_type::market_by_order_and_market_by_price_message: return "Market By Order And Market By Price Message";
+            case enum_type::only_market_by_price_message: return "Only Market By Price Message";
+            case enum_type::enhanced_only_market_by_price_message: return "Enhanced Only Market By Price Message";
+            case enum_type::ticker_and_market_index_message: return "Ticker And Market Index Message";
+            case enum_type::enhanced_ticker_and_market_index_message: return "Enhanced Ticker And Market Index Message";
+            case enum_type::market_watch_round_robin_message: return "Market Watch Round Robin Message";
+            case enum_type::enhanced_market_watch_round_robin_message: return "Enhanced Market Watch Round Robin Message";
+            case enum_type::indices_message: return "Indices Message";
+            case enum_type::industry_index_update_message: return "Industry Index Update Message";
+            case enum_type::spread_market_by_price_delta_message: return "Spread Market By Price Delta Message";
+            case enum_type::enhanced_spread_market_by_price_delta_message: return "Enhanced Spread Market By Price Delta Message";
+            case enum_type::asset_open_interest_message: return "Asset Open Interest Message";
+            case enum_type::enhanced_asset_open_interest_message: return "Enhanced Asset Open Interest Message";
+            case enum_type::limit_price_protection_range_message: return "Limit Price Protection Range Message";
+            case enum_type::cas_reference_price_message: return "Cas Reference Price Message";
+            case enum_type::turnover_exceeded_message_9010: return "Turnover Exceeded Message";
+            case enum_type::turnover_exceeded_message_9011: return "Turnover Exceeded Message";
             case enum_type::sign_on_request_in_message: return "Sign On Request In Message";
             case enum_type::sign_on_request_out_message: return "Sign On Request Out Message";
             case enum_type::sign_off_request_out_message: return "Sign Off Request Out Message";
             case enum_type::system_information_in_message: return "System Information In Message";
-            case enum_type::system_information_out_message: return "System Information Out Message";
+            case enum_type::system_information_out_message_1601: return "System Information Out Message";
+            case enum_type::system_information_out_message_7321: return "System Information Out Message";
             case enum_type::gateway_router_request_message: return "Gateway Router Request Message";
             case enum_type::gateway_router_response_message: return "Gateway Router Response Message";
             case enum_type::sign_off_request_in_message: return "Sign Off Request In Message";

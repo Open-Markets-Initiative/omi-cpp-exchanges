@@ -20,6 +20,7 @@
 #include "../../marketdata/totalview/messages/StockDirectoryMessage.hpp"
 #include "../../marketdata/totalview/messages/StockTradingActionMessage.hpp"
 #include "../../marketdata/totalview/messages/RegShoShortSalePriceTestRestrictedIndicatorMessage.hpp"
+#include "../../marketdata/totalview/messages/OperationalHaltMessage.hpp"
 
 namespace sim::replay::glimpse {
 
@@ -73,6 +74,11 @@ public:
             (void)m;
             kept_2_[std::string(reinterpret_cast<const char*>(&m.fields.locate_code), sizeof m.fields.locate_code)] = Kept{ second_, std::string(message, length) };
         }
+        if (message[2] == 'h') {
+            const auto& m = *feed_ns::operational_halt_message::parse(const_cast<std::byte*>(bytes));
+            (void)m;
+            kept_3_[std::string(reinterpret_cast<const char*>(&m.fields.stock_locate), sizeof m.fields.stock_locate)] = Kept{ second_, std::string(message, length) };
+        }
         switch (message[2]) {
             case 'A': {
                 const auto& m = *feed_ns::add_order_no_mpid_attribution_message::parse(const_cast<std::byte*>(bytes));
@@ -123,7 +129,7 @@ public:
                 auto held = book_.find(reference);
                 if (held == book_.end()) break;
                 auto& resting = *feed_ns::add_order_no_mpid_attribution_message::parse(reinterpret_cast<std::byte*>(held->second.data()));
-                const auto canceled = static_cast<std::uint64_t>(m.fields.canceled_shares.get().value());
+                const auto canceled = static_cast<std::uint64_t>(m.fields.cancelled_shares.get().value());
                 const auto open = static_cast<std::uint64_t>(resting.fields.shares.get().value());
                 if (canceled >= open) { book_.erase(held); stamped_.erase(reference); break; }
                 resting.fields.shares.set(static_cast<std::remove_cvref_t<decltype(resting.fields.shares.get().value())>>(open - canceled));
@@ -166,6 +172,7 @@ public:
             for (const auto& [key, kept] : kept_0_) serve(kept.second, kept.message);
             for (const auto& [key, kept] : kept_1_) serve(kept.second, kept.message);
             for (const auto& [key, kept] : kept_2_) serve(kept.second, kept.message);
+            for (const auto& [key, kept] : kept_3_) serve(kept.second, kept.message);
             for (const auto& [reference, resting] : book_) {
                 const auto stamp = stamped_.find(reference);
                 serve(stamp == stamped_.end() ? std::string{} : stamp->second, resting);
@@ -247,6 +254,7 @@ private:
     std::map<std::string, Kept> kept_0_;   // the last stock_directory_message for each fields.stock_locate
     std::map<std::string, Kept> kept_1_;   // the last stock_trading_action_message for each fields.stock_locate
     std::map<std::string, Kept> kept_2_;   // the last reg_sho_short_sale_price_test_restricted_indicator_message for each fields.locate_code
+    std::map<std::string, Kept> kept_3_;   // the last operational_halt_message for each fields.stock_locate
     std::map<std::uint64_t, std::string> stamped_;   // the Seconds message each resting order was added under
 };
 

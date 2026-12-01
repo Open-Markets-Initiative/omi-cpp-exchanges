@@ -31,6 +31,7 @@ digraph nasdaq {
         style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
         engine [label = "engine\nmatching"];
         sequencer [label = "sequencer\nsequencer"];
+        store [label = "store\ninstrument store"];
     }
     subgraph cluster_day {
         label = "day";
@@ -81,6 +82,7 @@ digraph nasdaq {
     gatewayfixmaker -> sequencer [label = "ipc Tcp"];
     gatewayfixtaker -> sequencer [label = "ipc Tcp"];
     day -> sequencer [label = "ipc Tcp"];
+    store -> sequencer [label = "ipc Tcp"];
     sequencer -> engine [label = "ipc Tcp"];
     engine -> gatewaymakerbasic [label = "ipc Tcp"];
     engine -> gatewaytakerbasic [label = "ipc Tcp"];

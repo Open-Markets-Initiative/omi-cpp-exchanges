@@ -11,27 +11,10 @@
 #include "SequencedDataPacket.hpp"
 #include "SystemEventMessage.hpp"
 #include "StockDirectoryMessage.hpp"
-#include "StockTradingActionMessage.hpp"
-#include "RegShoShortSalePriceTestRestrictedIndicatorMessage.hpp"
-#include "MarketParticipantPositionMessage.hpp"
-#include "MwcbDeclineLevelMessage.hpp"
-#include "MwcbStatusLevelMessage.hpp"
-#include "IpoQuotingPeriodUpdate.hpp"
-#include "LuldAuctionCollarMessage.hpp"
-#include "OperationalHaltMessage.hpp"
 #include "AddOrderNoMpidAttributionMessage.hpp"
-#include "AddOrderWithMpidAttributionMessage.hpp"
 #include "OrderExecutedMessage.hpp"
-#include "OrderExecutedWithPriceMessage.hpp"
-#include "OrderCancelMessage.hpp"
 #include "OrderDeleteMessage.hpp"
 #include "OrderReplaceMessage.hpp"
-#include "NonCrossTradeMessage.hpp"
-#include "CrossTradeMessage.hpp"
-#include "BrokenTradeMessage.hpp"
-#include "NetOrderImbalanceIndicatorMessage.hpp"
-#include "RetailPriceImprovementIndicatorMessage.hpp"
-#include "DirectListingWithCapitalRaisePriceDiscoveryMessage.hpp"
 #include "../json/messages/debug_packet_json.hpp"
 #include "../json/messages/unsequenced_data_packet_json.hpp"
 #include "../json/messages/sequenced_data_packet_json.hpp"
@@ -142,96 +125,6 @@ inline std::ostream& operator<<(std::ostream& os, const stock_directory_message&
     return os;
 }
 
-inline std::ostream& operator<<(std::ostream& os, const stock_trading_action_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",trading_state=\"" << itch_totalview::trading_state::to_string(msg.fields.trading_state.get().value()) << '"'
-       << ",reason_code=\"" << msg.fields.reason_code.get_trimmed().value() << '"'
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const reg_sho_short_sale_price_test_restricted_indicator_message& msg) {
-    os << "locate_code=" << msg.fields.locate_code.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",reg_sho_action=\"" << itch_totalview::reg_sho_action::to_string(msg.fields.reg_sho_action.get().value()) << '"'
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const market_participant_position_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",mpid=\"" << msg.fields.mpid.get_trimmed().value() << '"'
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",primary_market_maker=\"" << itch_totalview::primary_market_maker::to_string(msg.fields.primary_market_maker.get().value()) << '"'
-       << ",market_maker_mode=\"" << itch_totalview::market_maker_mode::to_string(msg.fields.market_maker_mode.get().value()) << '"'
-       << ",market_participant_state=\"" << itch_totalview::market_participant_state::to_string(msg.fields.market_participant_state.get().value()) << '"'
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const mwcb_decline_level_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",level_1=" << msg.fields.level_1.get().value()
-       << ",level_2=" << msg.fields.level_2.get().value()
-       << ",level_3=" << msg.fields.level_3.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const mwcb_status_level_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",breached_level=\"" << itch_totalview::breached_level::to_string(msg.fields.breached_level.get().value()) << '"'
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const ipo_quoting_period_update& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",ipo_quotation_release_time=" << msg.fields.ipo_quotation_release_time.get().value()
-       << ",ipo_quotation_release_qualifier=\"" << itch_totalview::ipo_quotation_release_qualifier::to_string(msg.fields.ipo_quotation_release_qualifier.get().value()) << '"'
-       << ",ipo_price=" << msg.fields.ipo_price.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const luld_auction_collar_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",auction_collar_reference_price=" << msg.fields.auction_collar_reference_price.get().value()
-       << ",upper_auction_collar_price=" << msg.fields.upper_auction_collar_price.get().value()
-       << ",lower_auction_collar_price=" << msg.fields.lower_auction_collar_price.get().value()
-       << ",auction_collar_extension=" << msg.fields.auction_collar_extension.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const operational_halt_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",market_code=\"" << itch_totalview::market_code::to_string(msg.fields.market_code.get().value()) << '"'
-       << ",operational_halt_action=\"" << itch_totalview::operational_halt_action::to_string(msg.fields.operational_halt_action.get().value()) << '"'
-       ;
-    return os;
-}
-
 inline std::ostream& operator<<(std::ostream& os, const add_order_no_mpid_attribution_message& msg) {
     os << "stock_locate=" << msg.fields.stock_locate.get().value()
        << ",tracking_number=" << msg.fields.tracking_number.get().value()
@@ -245,20 +138,6 @@ inline std::ostream& operator<<(std::ostream& os, const add_order_no_mpid_attrib
     return os;
 }
 
-inline std::ostream& operator<<(std::ostream& os, const add_order_with_mpid_attribution_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",order_reference_number=" << msg.fields.order_reference_number.get().value()
-       << ",buy_sell_indicator=\"" << itch_totalview::buy_sell_indicator::to_string(msg.fields.buy_sell_indicator.get().value()) << '"'
-       << ",shares=" << msg.fields.shares.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",price=" << msg.fields.price.get().value()
-       << ",attribution=\"" << msg.fields.attribution.get_trimmed().value() << '"'
-       ;
-    return os;
-}
-
 inline std::ostream& operator<<(std::ostream& os, const order_executed_message& msg) {
     os << "stock_locate=" << msg.fields.stock_locate.get().value()
        << ",tracking_number=" << msg.fields.tracking_number.get().value()
@@ -266,29 +145,6 @@ inline std::ostream& operator<<(std::ostream& os, const order_executed_message& 
        << ",order_reference_number=" << msg.fields.order_reference_number.get().value()
        << ",executed_shares=" << msg.fields.executed_shares.get().value()
        << ",match_number=" << msg.fields.match_number.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const order_executed_with_price_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",order_reference_number=" << msg.fields.order_reference_number.get().value()
-       << ",executed_shares=" << msg.fields.executed_shares.get().value()
-       << ",match_number=" << msg.fields.match_number.get().value()
-       << ",printable=\"" << itch_totalview::printable::to_string(msg.fields.printable.get().value()) << '"'
-       << ",execution_price=" << msg.fields.execution_price.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const order_cancel_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",order_reference_number=" << msg.fields.order_reference_number.get().value()
-       << ",canceled_shares=" << msg.fields.canceled_shares.get().value()
        ;
     return os;
 }
@@ -310,85 +166,6 @@ inline std::ostream& operator<<(std::ostream& os, const order_replace_message& m
        << ",new_order_reference_number=" << msg.fields.new_order_reference_number.get().value()
        << ",shares=" << msg.fields.shares.get().value()
        << ",price=" << msg.fields.price.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const non_cross_trade_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",order_reference_number=" << msg.fields.order_reference_number.get().value()
-       << ",buy_sell_indicator=\"" << itch_totalview::buy_sell_indicator::to_string(msg.fields.buy_sell_indicator.get().value()) << '"'
-       << ",shares=" << msg.fields.shares.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",price=" << msg.fields.price.get().value()
-       << ",match_number=" << msg.fields.match_number.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const cross_trade_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",cross_shares=" << msg.fields.cross_shares.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",cross_price=" << msg.fields.cross_price.get().value()
-       << ",match_number=" << msg.fields.match_number.get().value()
-       << ",cross_type=\"" << itch_totalview::cross_type::to_string(msg.fields.cross_type.get().value()) << '"'
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const broken_trade_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",match_number=" << msg.fields.match_number.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const net_order_imbalance_indicator_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",paired_shares=" << msg.fields.paired_shares.get().value()
-       << ",imbalance_shares=" << msg.fields.imbalance_shares.get().value()
-       << ",imbalance_direction=\"" << itch_totalview::imbalance_direction::to_string(msg.fields.imbalance_direction.get().value()) << '"'
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",far_price=" << msg.fields.far_price.get().value()
-       << ",near_price=" << msg.fields.near_price.get().value()
-       << ",current_reference_price=" << msg.fields.current_reference_price.get().value()
-       << ",cross_type=\"" << itch_totalview::cross_type::to_string(msg.fields.cross_type.get().value()) << '"'
-       << ",price_variation_indicator=\"" << itch_totalview::price_variation_indicator::to_string(msg.fields.price_variation_indicator.get().value()) << '"'
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const retail_price_improvement_indicator_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",interest_flag=\"" << itch_totalview::interest_flag::to_string(msg.fields.interest_flag.get().value()) << '"'
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const direct_listing_with_capital_raise_price_discovery_message& msg) {
-    os << "stock_locate=" << msg.fields.stock_locate.get().value()
-       << ",tracking_number=" << msg.fields.tracking_number.get().value()
-       << ",timestamp=" << msg.fields.timestamp.get().value()
-       << ",stock=\"" << msg.fields.stock.get_trimmed().value() << '"'
-       << ",open_eligibility_status=\"" << itch_totalview::open_eligibility_status::to_string(msg.fields.open_eligibility_status.get().value()) << '"'
-       << ",minimum_allowable_price=" << msg.fields.minimum_allowable_price.get().value()
-       << ",maximum_allowable_price=" << msg.fields.maximum_allowable_price.get().value()
-       << ",near_execution_price=" << msg.fields.near_execution_price.get().value()
-       << ",near_execution_time=" << msg.fields.near_execution_time.get().value()
-       << ",lower_price_range_collar=" << msg.fields.lower_price_range_collar.get().value()
-       << ",upper_price_range_collar=" << msg.fields.upper_price_range_collar.get().value()
        ;
     return os;
 }

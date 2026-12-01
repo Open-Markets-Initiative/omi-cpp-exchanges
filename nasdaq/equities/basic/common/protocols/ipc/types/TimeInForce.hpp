@@ -7,24 +7,18 @@
 #include <string_view>
 #include "../cache/Required.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::basicmatchingengine::ipc::v2026 {
 
 // time_in_force
 struct time_in_force {
 
     enum class enum_type : char {
         day = '0',
-        ioc = '3',
-        gtx = '5',
-        gtt = '6',
-        after_hours = 'E'
+        ioc = '3'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 5> from_string_map = {{
-        {"After Hours", enum_type::after_hours},
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 2> from_string_map = {{
         {"Day", enum_type::day},
-        {"Gtt", enum_type::gtt},
-        {"Gtx", enum_type::gtx},
         {"Ioc", enum_type::ioc}
     }};
 
@@ -32,9 +26,6 @@ struct time_in_force {
         switch (value) {
             case enum_type::day: return "Day";
             case enum_type::ioc: return "Ioc";
-            case enum_type::gtx: return "Gtx";
-            case enum_type::gtt: return "Gtt";
-            case enum_type::after_hours: return "After Hours";
             default: return "unknown";
         }
     }
@@ -77,7 +68,7 @@ struct time_in_force {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::after_hours);
+            set(enum_type::ioc);
     }
 
   protected:

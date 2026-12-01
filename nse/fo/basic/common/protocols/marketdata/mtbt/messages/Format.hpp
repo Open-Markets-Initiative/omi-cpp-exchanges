@@ -7,11 +7,6 @@
 #include "OrderModificationMessage.hpp"
 #include "OrderCancellationMessage.hpp"
 #include "TradeMessage.hpp"
-#include "NewSpreadOrderMessage.hpp"
-#include "SpreadOrderModificationMessage.hpp"
-#include "SpreadOrderCancellationMessage.hpp"
-#include "SpreadTradeMessage.hpp"
-#include "TradeCancelMessage.hpp"
 #include "HeartbeatMessage.hpp"
 
 namespace nse::nsefo::mtbt::tbt::v7_1 {
@@ -66,61 +61,6 @@ inline std::ostream& operator<<(std::ostream& os, const order_cancellation_messa
 }
 
 inline std::ostream& operator<<(std::ostream& os, const trade_message& msg) {
-    os << "timestamp=" << msg.fields.timestamp.get().value()
-       << ",buy_order_id=" << msg.fields.buy_order_id.get().value()
-       << ",sell_order_id=" << msg.fields.sell_order_id.get().value()
-       << ",token=" << msg.fields.token.get().value()
-       << ",trade_price=" << msg.fields.trade_price.get().value()
-       << ",trade_quantity=" << msg.fields.trade_quantity.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const new_spread_order_message& msg) {
-    os << "timestamp=" << msg.fields.timestamp.get().value()
-       << ",order_id=" << msg.fields.order_id.get().value()
-       << ",token=" << msg.fields.token.get().value()
-       << ",order_type=\"" << tbt_mtbt::order_type::to_string(msg.fields.order_type.get().value()) << '"'
-       << ",price=" << msg.fields.price.get().value()
-       << ",quantity=" << msg.fields.quantity.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const spread_order_modification_message& msg) {
-    os << "timestamp=" << msg.fields.timestamp.get().value()
-       << ",order_id=" << msg.fields.order_id.get().value()
-       << ",token=" << msg.fields.token.get().value()
-       << ",order_type=\"" << tbt_mtbt::order_type::to_string(msg.fields.order_type.get().value()) << '"'
-       << ",price=" << msg.fields.price.get().value()
-       << ",quantity=" << msg.fields.quantity.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const spread_order_cancellation_message& msg) {
-    os << "timestamp=" << msg.fields.timestamp.get().value()
-       << ",order_id=" << msg.fields.order_id.get().value()
-       << ",token=" << msg.fields.token.get().value()
-       << ",order_type=\"" << tbt_mtbt::order_type::to_string(msg.fields.order_type.get().value()) << '"'
-       << ",price=" << msg.fields.price.get().value()
-       << ",quantity=" << msg.fields.quantity.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const spread_trade_message& msg) {
-    os << "timestamp=" << msg.fields.timestamp.get().value()
-       << ",buy_order_id=" << msg.fields.buy_order_id.get().value()
-       << ",sell_order_id=" << msg.fields.sell_order_id.get().value()
-       << ",token=" << msg.fields.token.get().value()
-       << ",trade_price=" << msg.fields.trade_price.get().value()
-       << ",quantity=" << msg.fields.quantity.get().value()
-       ;
-    return os;
-}
-
-inline std::ostream& operator<<(std::ostream& os, const trade_cancel_message& msg) {
     os << "timestamp=" << msg.fields.timestamp.get().value()
        << ",buy_order_id=" << msg.fields.buy_order_id.get().value()
        << ",sell_order_id=" << msg.fields.sell_order_id.get().value()

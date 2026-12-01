@@ -12,6 +12,8 @@
 #include "../types/RestingDisplay.hpp"
 #include "../types/AggressorDisplay.hpp"
 #include "../types/RestingMidpoint.hpp"
+#include "../types/ReplacedOrderId.hpp"
+#include "../types/RestingReserve.hpp"
 
 namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
 
@@ -32,6 +34,8 @@ struct trade_message {
     ipc_matchingengine::resting_display resting_display;
     ipc_matchingengine::aggressor_display aggressor_display;
     ipc_matchingengine::resting_midpoint resting_midpoint;
+    ipc_matchingengine::replaced_order_id replaced_order_id;
+    ipc_matchingengine::resting_reserve resting_reserve;
 
     // parse method
     static trade_message* parse(std::byte* buffer) {
@@ -56,7 +60,9 @@ static_assert(offsetof(trade_message, auction) == 52, "unexpected offset of trad
 static_assert(offsetof(trade_message, resting_display) == 53, "unexpected offset of trade_message::resting_display");
 static_assert(offsetof(trade_message, aggressor_display) == 54, "unexpected offset of trade_message::aggressor_display");
 static_assert(offsetof(trade_message, resting_midpoint) == 55, "unexpected offset of trade_message::resting_midpoint");
-static_assert(sizeof(trade_message) == 56, "unexpected sizeof trade_message");
+static_assert(offsetof(trade_message, replaced_order_id) == 56, "unexpected offset of trade_message::replaced_order_id");
+static_assert(offsetof(trade_message, resting_reserve) == 64, "unexpected offset of trade_message::resting_reserve");
+static_assert(sizeof(trade_message) == 65, "unexpected sizeof trade_message");
 
 #pragma pack(pop)
 }

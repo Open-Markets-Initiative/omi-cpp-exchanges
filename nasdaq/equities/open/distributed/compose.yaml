@@ -82,6 +82,14 @@ services:
         labels:
             nasdaq.tier: "matching"
 
+    # The instrument store: each instrument the venue lists, said once to the sequencer of the engine
+    # that trades it, which reads nothing else until every one is in order. It serves no one outside.
+    store:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_store"]
+        labels:
+            nasdaq.tier: "matching"
+
     # The TotalView feed: engine events through its transforms and out as multicast on
     # 233.54.12.111:26477, which a bridged network does not carry between hosts — a client
     # elsewhere takes the stream off the recovery tier instead.

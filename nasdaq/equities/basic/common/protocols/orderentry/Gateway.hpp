@@ -16,7 +16,9 @@
 #include <chrono>
 #include "messages/EnterOrderMessage.hpp"
 #include "messages/CancelOrderMessage.hpp"
+#include "messages/ReplaceOrderMessage.hpp"
 #include "messages/OrderAcceptedMessage.hpp"
+#include "messages/ReplacedMessage.hpp"
 #include "messages/OrderExecutedMessage.hpp"
 #include "messages/CanceledMessage.hpp"
 #include "messages/RejectedOrderMessage.hpp"
@@ -27,10 +29,13 @@
 #include "../ipc/IpcBus.hpp"
 #include "../ipc/structs/NewOrderMessage.hpp"
 #include "../ipc/structs/CancelOrderMessage.hpp"
+#include "../ipc/structs/ReplaceOrderMessage.hpp"
 #include "../ipc/structs/TradeMessage.hpp"
 #include "../ipc/structs/OrderCanceledMessage.hpp"
 #include "../ipc/structs/OrderRefusedMessage.hpp"
+#include "../ipc/structs/OrderEliminatedMessage.hpp"
 #include "../ipc/structs/OrderAcceptedMessage.hpp"
+#include "../ipc/structs/OrderReplacedMessage.hpp"
 
 namespace sim::orderentry {
 
@@ -67,8 +72,32 @@ struct Order {
     std::uint64_t reference = 0;
     std::uint64_t remaining = 0;
     std::size_t account = 0;
+    protocol::enter_order_message::fields_type entered{};   // what the client entered it with, which a response restates
     protocol::enter_order_message request{};   // the request that admitted it, answered once the engine has it
+    std::uint64_t executed = 0;   // the shares it has executed, which an intended size counts
+    char pending = 0;   // the code of the request last acting on it, which tells its answers apart
+    std::uint64_t replaced_id = 0;   // the order a replacement replaces, its number; 0 for an order entered
+    std::uint64_t replaced_reference{};   // and the reference it was known by
+    protocol::replace_order_message replace{};   // the replace that gave it, answered once the engine has it
 };
+
+// The size an intended order size leaves open. OUCH 5.0's is "the maximum number of shares
+// that can potentially be executed in total", so it counts what the order has executed; what
+// it leaves open is that less those, and never more than the order has open now. It is an
+// approximation, to be revisited: it counts the executions the gateway has heard of, so one the
+// engine makes after the request and before the request reaches it is not counted. Being exact
+// needs the engine to count what each order has executed and work this out itself.
+inline std::uint64_t intended(std::uint64_t size, const Order& order) {
+    const std::uint64_t open = size > order.executed ? size - order.executed : 0;
+    return open < order.remaining ? open : order.remaining;
+}
+
+// The size a replace leaves open. OUCH 5.0's is the "Total number of shares liable, inclusive
+// of previous executions" on the order chain, which its replacement carries on; a replace may
+// raise it, so what it leaves open is that less those alone.
+inline std::uint64_t liable(std::uint64_t size, const Order& order) {
+    return size > order.executed ? size - order.executed : 0;
+}
 
 // enter_order_message -> new_order_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_enter_order)
 inline ipc_ns::new_order_message to_ouch_enter_order(const protocol::enter_order_message& m, const Order& order) {
@@ -79,7 +108,8 @@ inline ipc_ns::new_order_message to_ouch_enter_order(const protocol::enter_order
     out.side.set(static_cast<value_of<decltype(out.side)>>([](char value) { switch (value) { case 'T': return 'S'; case 'E': return 'S'; default: return value; } }(static_cast<char>(m.fields.side.get().value()))));
     out.quantity.set(m.fields.quantity.get().value());
     out.symbol.set(m.fields.symbol.get().value());
-    out.price.set(static_cast<value_of<decltype(out.price)>>(m.fields.price.get().value()));
+    out.price.set(static_cast<long long>(m.fields.price.get().value()) == 2147483647 || static_cast<long long>(m.fields.price.get().value()) == 2000000000 ? std::nullopt : std::make_optional<value_of<decltype(out.price)>>(static_cast<value_of<decltype(out.price)>>(m.fields.price.get().value())));
+    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>(static_cast<char>(m.fields.time_in_force.get().value())));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -90,6 +120,22 @@ inline ipc_ns::cancel_order_message to_ouch_cancel_order(const protocol::cancel_
     (void)order;
     ipc_ns::cancel_order_message out{};
     out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.id));
+    out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
+    return out;
+}
+
+// replace_order_message -> replace_order_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_replace_order)
+inline ipc_ns::replace_order_message to_ouch_replace_order(const protocol::replace_order_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    ipc_ns::replace_order_message out{};
+    out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.replaced_id));
+    out.replacement_id.set(static_cast<value_of<decltype(out.replacement_id)>>(order.id));
+    out.symbol.set(order.entered.symbol.get().value());
+    out.side.set(static_cast<value_of<decltype(out.side)>>([](char value) { switch (value) { case 'T': return 'S'; case 'E': return 'S'; default: return value; } }(static_cast<char>(order.entered.side.get().value()))));
+    out.quantity.set(liable(static_cast<std::uint64_t>(m.fields.quantity.get().value()), order));
+    out.price.set(static_cast<long long>(m.fields.price.get().value()) == 2147483647 || static_cast<long long>(m.fields.price.get().value()) == 2000000000 ? std::nullopt : std::make_optional<value_of<decltype(out.price)>>(static_cast<value_of<decltype(out.price)>>(m.fields.price.get().value())));
+    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>(static_cast<char>(m.fields.time_in_force.get().value())));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -116,24 +162,25 @@ inline protocol::order_accepted_message to_ouch_order_accepted(const protocol::e
     return out;
 }
 
-// enter_order_message -> order_accepted_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_order_accepted_closed)
-inline protocol::order_accepted_message to_ouch_order_accepted_closed(const protocol::enter_order_message& m, const Order& order) {
+// replace_order_message -> replaced_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_replaced)
+inline protocol::replaced_message to_ouch_replaced(const protocol::replace_order_message& m, const Order& order) {
     (void)m;
     (void)order;
-    protocol::order_accepted_message out{};
+    protocol::replaced_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(static_cast<std::uint64_t>(send_time_nanos()), new_york())));
+    out.fields.side.set(static_cast<value_of<decltype(out.fields.side)>>(static_cast<char>(order.entered.side.get().value())));
+    out.fields.symbol.set(order.entered.symbol.get().value());
+    out.fields.display.set(static_cast<value_of<decltype(out.fields.display)>>(static_cast<char>(order.entered.display.get().value())));
     out.fields.order_reference_number.set(static_cast<value_of<decltype(out.fields.order_reference_number)>>(order.id));
+    out.fields.capacity.set(static_cast<value_of<decltype(out.fields.capacity)>>(static_cast<char>(order.entered.capacity.get().value())));
+    out.fields.cross_type.set(static_cast<value_of<decltype(out.fields.cross_type)>>(static_cast<char>(order.entered.cross_type.get().value())));
     out.fields.order_state.set(static_cast<value_of<decltype(out.fields.order_state)>>('L'));
+    out.fields.orig_user_ref_num.set(m.fields.orig_user_ref_num.get().value());
     out.fields.user_ref_num.set(m.fields.user_ref_num.get().value());
-    out.fields.side.set(static_cast<value_of<decltype(out.fields.side)>>(static_cast<char>(m.fields.side.get().value())));
-    out.fields.quantity.set(m.fields.quantity.get().value());
-    out.fields.symbol.set(m.fields.symbol.get().value());
+    out.fields.quantity.set(liable(static_cast<std::uint64_t>(m.fields.quantity.get().value()), order));
     out.fields.price.set(m.fields.price.get().value());
     out.fields.time_in_force.set(static_cast<value_of<decltype(out.fields.time_in_force)>>(static_cast<char>(m.fields.time_in_force.get().value())));
-    out.fields.display.set(static_cast<value_of<decltype(out.fields.display)>>(static_cast<char>(m.fields.display.get().value())));
-    out.fields.capacity.set(static_cast<value_of<decltype(out.fields.capacity)>>(static_cast<char>(m.fields.capacity.get().value())));
     out.fields.inter_market_sweep_eligibility.set(static_cast<value_of<decltype(out.fields.inter_market_sweep_eligibility)>>(static_cast<char>(m.fields.inter_market_sweep_eligibility.get().value())));
-    out.fields.cross_type.set(static_cast<value_of<decltype(out.fields.cross_type)>>(static_cast<char>(m.fields.cross_type.get().value())));
     out.fields.clordid.set(m.fields.clordid.get().value());
     return out;
 }
@@ -147,7 +194,7 @@ inline protocol::order_executed_message to_ouch_executed_resting(const ipc_ns::t
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>('A'));
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
     out.fields.quantity.set(m.quantity.get().value());
-    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value()));
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.match_number.set(m.execution_id.get().value());
     return out;
 }
@@ -161,7 +208,7 @@ inline protocol::order_executed_message to_ouch_executed_aggressor(const ipc_ns:
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>('R'));
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
     out.fields.quantity.set(m.quantity.get().value());
-    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value()));
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.match_number.set(m.execution_id.get().value());
     return out;
 }
@@ -178,15 +225,51 @@ inline protocol::canceled_message to_ouch_canceled(const ipc_ns::order_canceled_
     return out;
 }
 
-// order_refused_message -> canceled_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_refused)
-inline protocol::canceled_message to_ouch_refused(const ipc_ns::order_refused_message& m, const Order& order) {
+// order_refused_message -> rejected_order_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_rejected)
+inline protocol::rejected_order_message to_ouch_rejected(const ipc_ns::order_refused_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::rejected_order_message out{};
+    out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
+    out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(15));
+    out.fields.clordid.set(order.entered.clordid.get().value());
+    out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
+    return out;
+}
+
+// order_refused_message -> rejected_order_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_replace_rejected)
+inline protocol::rejected_order_message to_ouch_replace_rejected(const ipc_ns::order_refused_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::rejected_order_message out{};
+    out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
+    out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(21));
+    out.fields.clordid.set(order.replace.fields.clordid.get().value());
+    out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
+    return out;
+}
+
+// order_eliminated_message -> canceled_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_eliminated)
+inline protocol::canceled_message to_ouch_eliminated(const ipc_ns::order_eliminated_message& m, const Order& order) {
     (void)m;
     (void)order;
     protocol::canceled_message out{};
     out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
-    out.fields.quantity.set(static_cast<value_of<decltype(out.fields.quantity)>>(order.remaining));
-    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>('E'));
+    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>('I'));
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
+    out.fields.quantity.set(m.quantity.get().value());
+    return out;
+}
+
+// order_eliminated_message -> canceled_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_eliminated_market)
+inline protocol::canceled_message to_ouch_eliminated_market(const ipc_ns::order_eliminated_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::canceled_message out{};
+    out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
+    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>('Z'));
+    out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
+    out.fields.quantity.set(m.quantity.get().value());
     return out;
 }
 
@@ -209,6 +292,42 @@ inline protocol::rejected_order_message to_ouch_rejected_price(const protocol::e
     protocol::rejected_order_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(static_cast<std::uint64_t>(send_time_nanos()), new_york())));
     out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(29));
+    out.fields.user_ref_num.set(m.fields.user_ref_num.get().value());
+    out.fields.clordid.set(m.fields.clordid.get().value());
+    return out;
+}
+
+// replace_order_message -> rejected_order_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_rejected_replace_quantity)
+inline protocol::rejected_order_message to_ouch_rejected_replace_quantity(const protocol::replace_order_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::rejected_order_message out{};
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(static_cast<std::uint64_t>(send_time_nanos()), new_york())));
+    out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(19));
+    out.fields.user_ref_num.set(m.fields.user_ref_num.get().value());
+    out.fields.clordid.set(m.fields.clordid.get().value());
+    return out;
+}
+
+// enter_order_message -> rejected_order_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_rejected_time_in_force)
+inline protocol::rejected_order_message to_ouch_rejected_time_in_force(const protocol::enter_order_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::rejected_order_message out{};
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(static_cast<std::uint64_t>(send_time_nanos()), new_york())));
+    out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(15));
+    out.fields.user_ref_num.set(m.fields.user_ref_num.get().value());
+    out.fields.clordid.set(m.fields.clordid.get().value());
+    return out;
+}
+
+// replace_order_message -> rejected_order_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_rejected_replace_time_in_force)
+inline protocol::rejected_order_message to_ouch_rejected_replace_time_in_force(const protocol::replace_order_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::rejected_order_message out{};
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(static_cast<std::uint64_t>(send_time_nanos()), new_york())));
+    out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(15));
     out.fields.user_ref_num.set(m.fields.user_ref_num.get().value());
     out.fields.clordid.set(m.fields.clordid.get().value());
     return out;
@@ -246,7 +365,7 @@ class Gateway {
 public:
     using Send = std::function<void(const char*, std::size_t)>;
 
-    // One of the venue's gateways, a gateway for each trader. Each numbers the orders it admits
+    // One of the venue's gateways, a gateway for each client. Each numbers the orders it admits
     // in an interleave of its own - the k-th of n gateways k, k + n, k + 2n ... - so no two of them
     // give one number, and none has to ask another what it gave. The simulator's own scheme:
     // Nasdaq's feeds show orders numbered by the engine as they arrive, not by any gateway.
@@ -297,7 +416,9 @@ public:
     void on_event(const ipc_ns::trade_message& m) {
         if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) respond(to_ouch_executed_resting(m, found->second));
         if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) respond(to_ouch_executed_aggressor(m, found->second));
+        if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
         fill(m.resting_order_id.get().value(), m.quantity.get().value());
+        if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
         fill(m.aggressor_order_id.get().value(), m.quantity.get().value());
     }
 
@@ -309,14 +430,28 @@ public:
 
     // The engine's order_refused_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_refused_message& m) {
-        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_ouch_order_accepted_closed(found->second.request, found->second));
-        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_ouch_refused(m, found->second));
+        if (static_cast<char>(m.refusal_reason.get().value()) == 'O') if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end() && found->second.pending != static_cast<char>('U')) respond(to_ouch_rejected(m, found->second));
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end() && found->second.pending == static_cast<char>('U')) respond(to_ouch_replace_rejected(m, found->second));
         close(m.order_id.get().value());
+    }
+
+    // The engine's order_eliminated_message: answered to the client owning each order it names.
+    void on_event(const ipc_ns::order_eliminated_message& m) {
+        if (static_cast<char>(m.time_in_force.get().value()) == '3') if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_ouch_eliminated(m, found->second));
+        if (!m.price.get().has_value() && static_cast<char>(m.time_in_force.get().value()) != '3') if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_ouch_eliminated_market(m, found->second));
+        fill(m.order_id.get().value(), m.quantity.get().value());
     }
 
     // The engine's order_accepted_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_accepted_message& m) {
         if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_ouch_order_accepted(found->second.request, found->second));
+    }
+
+    // The engine's order_replaced_message: answered to the client owning each order it names.
+    void on_event(const ipc_ns::order_replaced_message& m) {
+        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) respond(to_ouch_replaced(found->second.replace, found->second));
+        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) found->second.remaining = m.quantity.get().value();
+        if (m.order_id.get().value() != m.replacement_id.get().value()) close(m.order_id.get().value());
     }
 
 private:
@@ -363,12 +498,14 @@ private:
                 if (auto& last = last_reference_; static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()) <= last) return;   // a retransmission
                 else last = static_cast<std::uint64_t>(m.fields.user_ref_num.get().value());
                 if (!((static_cast<long long>(m.fields.quantity.get().value()) >= 1 && static_cast<long long>(m.fields.quantity.get().value()) <= 999999))) { respond(to_ouch_rejected_quantity(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
-                if (!((static_cast<long long>(m.fields.price.get().value()) >= 0 && static_cast<long long>(m.fields.price.get().value()) <= 1999999900))) { respond(to_ouch_rejected_price(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.price.get().value()) >= 0 && static_cast<long long>(m.fields.price.get().value()) <= 1999999900) || static_cast<long long>(m.fields.price.get().value()) == 2000000000 || static_cast<long long>(m.fields.price.get().value()) == 2147483647)) { respond(to_ouch_rejected_price(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
+                if (!(static_cast<char>(m.fields.time_in_force.get().value()) == '0' || static_cast<char>(m.fields.time_in_force.get().value()) == '3')) { respond(to_ouch_rejected_time_in_force(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
                 if (!(static_cast<char>(m.fields.side.get().value()) == 'B' || static_cast<char>(m.fields.side.get().value()) == 'S' || static_cast<char>(m.fields.side.get().value()) == 'T' || static_cast<char>(m.fields.side.get().value()) == 'E')) { respond(to_ouch_rejected_side(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
                 if (!([](std::string_view named) { while (!named.empty() && named.back() == ' ') named.remove_suffix(1); return named == "ZVZZT"; }(m.fields.symbol.get().value()))) { respond(to_ouch_rejected_symbol(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
                 Order order{ numbered(), static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ };
                 auto ipc = to_ouch_enter_order(m, order);
                 order.remaining = ipc.quantity.get().value();
+                order.entered = m.fields;
                 std::memcpy(&order.request, packet.data(), std::min(packet.size(), sizeof order.request));   // as much of it as arrived
                 orders_[order.id] = order;
                 references_[order.reference] = order.id;
@@ -382,9 +519,35 @@ private:
                 const auto key = static_cast<std::uint64_t>(m.fields.user_ref_num.get().value());
                 const auto found = references_.find(key);
                 if (found == references_.end()) return;
-                const Order& order = orders_.at(found->second);
+                Order& order = orders_.at(found->second);
+                order.pending = static_cast<char>('X');
                 auto ipc = to_ouch_cancel_order(m, order);
                 detail_ipc::emit_framed(emit_, 'C', ipc);
+                return;
+            }
+            case static_cast<decltype(selector)>('U'): {
+                if (packet.size() < fixed_size<protocol::replace_order_message>()) return;
+                const auto& m = *protocol::replace_order_message::parse(bytes);
+                if (!((static_cast<long long>(m.fields.quantity.get().value()) >= 1 && static_cast<long long>(m.fields.quantity.get().value()) <= 999999))) { respond(to_ouch_rejected_replace_quantity(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
+                if (!(static_cast<char>(m.fields.time_in_force.get().value()) == '0' || static_cast<char>(m.fields.time_in_force.get().value()) == '3')) { respond(to_ouch_rejected_replace_time_in_force(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
+                const auto key = static_cast<std::uint64_t>(m.fields.orig_user_ref_num.get().value());
+                const auto found = references_.find(key);
+                if (found == references_.end()) return;
+                if (auto& last = last_reference_; static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()) <= last) return;   // a retransmission, or a number already used
+                else last = static_cast<std::uint64_t>(m.fields.user_ref_num.get().value());
+                const Order& replaced = orders_.at(found->second);
+                Order order = replaced;
+                order.id = numbered();
+                order.reference = static_cast<std::uint64_t>(m.fields.user_ref_num.get().value());
+                order.replaced_id = replaced.id;
+                order.replaced_reference = replaced.reference;
+                std::memcpy(&order.replace, packet.data(), std::min(packet.size(), sizeof order.replace));   // as much of it as arrived
+                order.pending = static_cast<char>('U');
+                auto ipc = to_ouch_replace_order(m, order);
+                order.remaining = ipc.quantity.get().value();
+                orders_[order.id] = order;
+                references_[order.reference] = order.id;
+                detail_ipc::emit_framed(emit_, 'M', ipc);
                 return;
             }
             default:

@@ -1,6 +1,6 @@
 # Investors Exchange Equities Open Simulator
 
-Generated exchange simulator for Investors Exchange Equities Open: an order-entry gateway, an always open price-time matching engine,
+Generated exchange simulator for Investors Exchange Equities Open: an order-entry gateway for each trader, an always open price-time matching engine,
 market data feed publishers, snapshot (replay) servers,
 and traders that exercise the exchange end to end. Every link between two components carries
 framed Iex.IexEquities.MatchingEngine.Ipc.v2026 messages: the gateway owns the client sockets, the engine owns the
@@ -41,6 +41,23 @@ and a `verify.sh` that runs the venue and checks what its components carried.
 | Always Open | Iex.IexEquities.Equities.Open.TradingSession |
 | Internal Messaging | Iex.IexEquities.MatchingEngine.Ipc.v2026 |
 
+## Orders and Clients
+
+What a new order may be, as the venue's internal messaging carries it:
+
+| Order | What it may be |
+| --- | --- |
+| Type | Market, Limit, Pegged |
+| Time in force | Day (`0`), Ioc (`3`), Fok (`4`), Gtx (`5`), Gtt (`6`), System Hours (`M`), At The Opening (`2`), At The Close (`7`) |
+| Cross | Continuous (`N`), Opening (`O`), Closing (`C`), Halt (`H`) |
+
+The venue declares no clients; its own traders log in as:
+
+| Login | Logs in at | Trader |
+| --- | --- | --- |
+| alice | Fix 9011 | MakerBasic |
+| bob | Fix 9012 | TakerBasic |
+
 ## Always Open
 
 The engine runs `Iex.IexEquities.Equities.Open.TradingSession`: one phase, whatever the time, in which an order
@@ -68,7 +85,7 @@ Runtime endpoints are read from simulator.ini at process start:
 
 | Connection | Default |
 | --- | --- |
-| Order entry (Tcp) | 127.0.0.1:9001 |
+| Order entry (Tcp) | 127.0.0.1:9011 (MakerBasic), 9012 (TakerBasic) |
 | Tops feed (Udp multicast) | 233.54.12.1:10001 |
 | Deep feed (Udp multicast) | 233.54.12.2:10002 |
 | DeepPlus feed (Udp multicast) | 233.54.12.3:10003 |

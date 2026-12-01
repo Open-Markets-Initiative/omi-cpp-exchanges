@@ -54,6 +54,7 @@ int main(int argc, char** argv) {
         glimpse.allow("KILLSW", "killsw0000");
         glimpse.allow("GROSSX", "grossx0000");
         glimpse.allow("FATFNG", "fatfng0000");
+        glimpse.allow("LOCREQ", "locreq0000");
         glimpse.allow("OUCETC", "oucetc0000");
         glimpse.allow("HALTCX", "haltcx0000");
         glimpse.allow("MELOBY", "meloby0000");

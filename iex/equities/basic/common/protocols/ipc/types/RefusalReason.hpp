@@ -13,15 +13,21 @@ namespace iex::iexequities::basicmatchingengine::ipc::v2026 {
 struct refusal_reason {
 
     enum class enum_type : char {
+        invalid_type = 'T',
+        invalid_time_in_force = 'L',
         closed = 'P'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 1> from_string_map = {{
-        {"Closed", enum_type::closed}
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 3> from_string_map = {{
+        {"Closed", enum_type::closed},
+        {"Invalid Time In Force", enum_type::invalid_time_in_force},
+        {"Invalid Type", enum_type::invalid_type}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
         switch (value) {
+            case enum_type::invalid_type: return "Invalid Type";
+            case enum_type::invalid_time_in_force: return "Invalid Time In Force";
             case enum_type::closed: return "Closed";
             default: return "unknown";
         }

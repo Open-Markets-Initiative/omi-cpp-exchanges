@@ -36,9 +36,10 @@ int main(int argc, char** argv) {
         day.books(cfg.book_every == "phase");   // whether it asks for the engine's book after each change of phase
         { char* rest = nullptr; const long long each = std::strtoll(cfg.book_every.c_str(), &rest, 10); if (rest != cfg.book_every.c_str() && *rest == '\0') day.books_each(each); }   // or every so many milliseconds
         day.every(cfg.clock_tick_milliseconds);   // how often the venue's time is sent its engine
+        day.off(cfg.day_off);   // the changes the settings turn off for the run
         day.serve(cfg.day_at);
         day.supervise(cfg.supervisor_port);   // a supervisor's requests, where the settings give a port
-        std::printf("nasdaq-day: serving the day, %zu change(s)\n", day.schedule.size());
+        std::printf("nasdaq-day: serving the day, %zu change(s)\n", day.due());
 
         // A pass with nothing due is a pass the day had nothing to ask; it waits a moment rather than spin.
         while (running.load(std::memory_order_acquire)) {
@@ -47,7 +48,7 @@ int main(int argc, char** argv) {
             if (!worked) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 
-        std::printf("nasdaq-day: stopped — asked %zu of %zu change(s)\n", day.asked(), day.schedule.size());
+        std::printf("nasdaq-day: stopped — asked %zu of %zu change(s)\n", day.asked(), day.due());
     } catch (const std::exception& problem) {
         std::fprintf(stderr, "nasdaq-day: %s\n", problem.what());
         return 1;

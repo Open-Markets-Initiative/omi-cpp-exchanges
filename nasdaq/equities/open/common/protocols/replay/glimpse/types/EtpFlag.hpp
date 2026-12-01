@@ -1,6 +1,10 @@
 #pragma once
 
 #include <cstddef>
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <string_view>
 #include "../cache/Required.hpp"
 
 namespace nasdaq::nsmequities::totalview::glimpse::v5_0_2026 {
@@ -8,24 +12,58 @@ namespace nasdaq::nsmequities::totalview::glimpse::v5_0_2026 {
 // etp_flag
 struct etp_flag {
 
+    enum class enum_type : char {
+        instrument_is_an_etp = 'Y',
+        instrument_is_not_an_etp = 'N',
+        not_available = ' '
+    };
+
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 3> from_string_map = {{
+        {"Instrument Is An Etp", enum_type::instrument_is_an_etp},
+        {"Instrument Is Not An Etp", enum_type::instrument_is_not_an_etp},
+        {"Not Available", enum_type::not_available}
+    }};
+
+    static constexpr std::string_view to_string(enum_type value) {
+        switch (value) {
+            case enum_type::instrument_is_an_etp: return "Instrument Is An Etp";
+            case enum_type::instrument_is_not_an_etp: return "Instrument Is Not An Etp";
+            case enum_type::not_available: return "Not Available";
+            default: return "unknown";
+        }
+    }
+
+    static constexpr std::optional<enum_type> from_string(std::string_view str) {
+        auto it = std::lower_bound(
+            from_string_map.begin(),
+            from_string_map.end(),
+            str,
+            [](const auto& pair, std::string_view s) { return pair.first < s; }
+        );
+        if (it != from_string_map.end() && it->first == str) {
+            return it->second;
+        }
+        return std::nullopt;
+    }
+
     static constexpr const char* name = "etp_flag";
     static constexpr std::size_t size = 1;
     static constexpr bool is_optional = false;
 
-    using result_type = required<char>;
+    using result_type = required<etp_flag::enum_type>;
     using storage_type = result_type;
 
     constexpr etp_flag()
-     : value{ 0 } {}
+     : value{ enum_type{} } {}
 
-    constexpr etp_flag(char v)
+    constexpr etp_flag(enum_type v)
      : value{ v } {}
 
     [[nodiscard]] constexpr result_type get() const {
         return result_type{value};
     }
 
-    constexpr void set(char v) {
+    constexpr void set(enum_type v) {
         value = v;
     }
 
@@ -33,10 +71,10 @@ struct etp_flag {
         if (value.has_value())
             set(value.value());
         else
-            set(0);
+            set(enum_type::not_available);
     }
 
   protected:
-    char value;
+    enum_type value;
 };
 }

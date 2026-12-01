@@ -29,6 +29,7 @@ int main(int argc, char** argv) {
         sim::RuntimeConfig cfg = sim::load_config(argc, argv);
 
         // The links, attached the way their names say.
+        sim::IpcSocket from_store("store -> sequencer", sim::IpcSocket::End::Reads, cfg.from_store_link.host, cfg.from_store_link.port);
         sim::IpcSocket to_sequencer_gatewaymakerbasic("gatewaymakerbasic -> sequencer", sim::IpcSocket::End::Reads, cfg.to_sequencer_gatewaymakerbasic_link.host, cfg.to_sequencer_gatewaymakerbasic_link.port);
         sim::IpcSocket to_sequencer_gatewaytakerbasic("gatewaytakerbasic -> sequencer", sim::IpcSocket::End::Reads, cfg.to_sequencer_gatewaytakerbasic_link.host, cfg.to_sequencer_gatewaytakerbasic_link.port);
         sim::IpcSocket to_sequencer_gatewayreplay("gatewayreplay -> sequencer", sim::IpcSocket::End::Reads, cfg.to_sequencer_gatewayreplay_link.host, cfg.to_sequencer_gatewayreplay_link.port);
@@ -42,15 +43,16 @@ int main(int argc, char** argv) {
 
         sim::components::Sequencer<decltype(emit)> sequencer(emit);
 
-        std::printf("nasdaq-sequencer: sequencing, 4 in, 1 out\n");
+        std::printf("nasdaq-sequencer: sequencing, 5 in, 1 out\n");
 
         // A message off each producer in turn; nothing to do means back off rather than spin a core.
         while (running.load(std::memory_order_acquire)) {
-            const bool worked = sequencer.step(to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, to_sequencer_gatewayreplay, to_sequencer_gatewayrequests);
+            const bool worked = sequencer.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, to_sequencer_gatewayreplay, to_sequencer_gatewayrequests);
             sequenced.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
 
+        if (from_store.gaps() > 0) std::printf("nasdaq-sequencer: %llu gap(s) on store -> sequencer — messages were lost\n", (unsigned long long)from_store.gaps());
         if (to_sequencer_gatewaymakerbasic.gaps() > 0) std::printf("nasdaq-sequencer: %llu gap(s) on gatewaymakerbasic -> sequencer — messages were lost\n", (unsigned long long)to_sequencer_gatewaymakerbasic.gaps());
         if (to_sequencer_gatewaytakerbasic.gaps() > 0) std::printf("nasdaq-sequencer: %llu gap(s) on gatewaytakerbasic -> sequencer — messages were lost\n", (unsigned long long)to_sequencer_gatewaytakerbasic.gaps());
         if (to_sequencer_gatewayreplay.gaps() > 0) std::printf("nasdaq-sequencer: %llu gap(s) on gatewayreplay -> sequencer — messages were lost\n", (unsigned long long)to_sequencer_gatewayreplay.gaps());

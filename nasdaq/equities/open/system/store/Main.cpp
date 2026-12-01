@@ -1,0 +1,53 @@
+// Generated Nasdaq Stock Market Open instrument store — one component, one process.
+// 
+// It says each instrument the venue lists, once, to the sequencer of the engine that trades it, as the
+// single binary's does; only the links differ, and those are rings in shared memory that the venue's launcher created.
+
+#include "store/Store.hpp"
+#include "run/SharedRing.hpp"
+#include "SimulatorConfiguration.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <csignal>
+#include <cstddef>
+#include <cstdio>
+#include <exception>
+#include <thread>
+
+namespace {
+// Interrupted by the launcher stopping the venue; the handler only asks.
+std::atomic<bool> running{true};
+void on_interrupt(int) { running.store(false, std::memory_order_release); }
+}
+
+int main(int argc, char** argv) {
+    std::signal(SIGINT, on_interrupt);
+    std::signal(SIGTERM, on_interrupt);
+
+    try {
+        sim::RuntimeConfig cfg = sim::load_config(argc, argv);
+
+        // The links, attached the way their names say.
+        sim::IpcRing from_store("store -> sequencer", sim::IpcRing::End::Writes);
+
+        auto emit = [&](std::size_t, const char* b, std::size_t n) { sim::write_blocking(from_store, b, n); };
+        sim::components::Store<decltype(emit)> store(emit, sim::components::listed_or_stop(cfg.instruments_file, cfg.instruments_select));
+        std::printf("nasdaq-store: listing %zu instrument(s)\n", store.listed());
+
+        // Everything said on the first pass; after it, only what a link still owes its reader is handed on.
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire)) {
+            const bool worked = store.step();
+            from_store.deliver();
+            if (!worked) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        std::printf("nasdaq-store: stopped — said %zu of %zu instrument(s)\n", store.said(), store.listed());
+    } catch (const std::exception& problem) {
+        std::fprintf(stderr, "nasdaq-store: %s\n", problem.what());
+        return 1;
+    }
+
+    return 0;
+}

@@ -248,6 +248,19 @@ struct OrderReplaceReport {
 // holds per listing, and the operations a feed may ask of it.
 class Equities {
 public:
+    // How many orders the routing is reserved for when the book is made, as the venue's
+    // data was measured, so it is sized once rather than rehashed while orders arrive.
+    // A deployment expecting another count names its own.
+    static constexpr std::size_t routing_reserved = 16777216; // Orders
+
+    Equities() {
+        routing_.reserve(routing_reserved);
+    }
+
+    explicit Equities(std::size_t orders) {
+        routing_.reserve(orders);
+    }
+
     // What a message does to the book. Defined in Book.hpp, which is generated from
     // the statements each operation declares.
     void order_add(OrderId orderId, Key key, Side side, Price price, Quantity qty);

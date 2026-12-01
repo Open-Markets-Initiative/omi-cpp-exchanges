@@ -113,7 +113,7 @@ private:
             }
             case 'X': {   // Order Cancel Message: OrderExecute
                 const auto& m = *feed::order_cancel_message::parse(bytes);
-                if (!built.order_execute(static_cast<book::OrderId>(m.fields.order_reference_number.get().value()), static_cast<book::Quantity>(m.fields.canceled_shares.get().value())).reported) ++unknown;   // for an order the book does not hold
+                if (!built.order_execute(static_cast<book::OrderId>(m.fields.order_reference_number.get().value()), static_cast<book::Quantity>(m.fields.cancelled_shares.get().value())).reported) ++unknown;   // for an order the book does not hold
                 ++applied;
                 break;
             }

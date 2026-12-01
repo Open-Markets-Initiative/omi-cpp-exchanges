@@ -3,6 +3,7 @@
 #include <cstddef>
 #include "../types/Timestamp.hpp"
 #include "../types/OrderId.hpp"
+#include "../types/Symbol.hpp"
 #include "../types/Display.hpp"
 #include "../types/Prevented.hpp"
 #include "../types/PreventedLiquidity.hpp"
@@ -21,6 +22,7 @@ struct order_canceled_message {
 
     ipc_matchingengine::timestamp timestamp;
     ipc_matchingengine::order_id order_id;
+    ipc_matchingengine::symbol symbol;
     ipc_matchingengine::display display;
     ipc_matchingengine::prevented prevented;
     ipc_matchingengine::prevented_liquidity prevented_liquidity;
@@ -43,14 +45,15 @@ struct order_canceled_message {
 // layout verification
 static_assert(offsetof(order_canceled_message, timestamp) == 0, "unexpected offset of order_canceled_message::timestamp");
 static_assert(offsetof(order_canceled_message, order_id) == 8, "unexpected offset of order_canceled_message::order_id");
-static_assert(offsetof(order_canceled_message, display) == 16, "unexpected offset of order_canceled_message::display");
-static_assert(offsetof(order_canceled_message, prevented) == 17, "unexpected offset of order_canceled_message::prevented");
-static_assert(offsetof(order_canceled_message, prevented_liquidity) == 18, "unexpected offset of order_canceled_message::prevented_liquidity");
-static_assert(offsetof(order_canceled_message, prevented_display) == 19, "unexpected offset of order_canceled_message::prevented_display");
-static_assert(offsetof(order_canceled_message, prevented_quantity) == 20, "unexpected offset of order_canceled_message::prevented_quantity");
-static_assert(offsetof(order_canceled_message, prevented_price) == 24, "unexpected offset of order_canceled_message::prevented_price");
-static_assert(offsetof(order_canceled_message, prevented_against) == 32, "unexpected offset of order_canceled_message::prevented_against");
-static_assert(sizeof(order_canceled_message) == 40, "unexpected sizeof order_canceled_message");
+static_assert(offsetof(order_canceled_message, symbol) == 16, "unexpected offset of order_canceled_message::symbol");
+static_assert(offsetof(order_canceled_message, display) == 24, "unexpected offset of order_canceled_message::display");
+static_assert(offsetof(order_canceled_message, prevented) == 25, "unexpected offset of order_canceled_message::prevented");
+static_assert(offsetof(order_canceled_message, prevented_liquidity) == 26, "unexpected offset of order_canceled_message::prevented_liquidity");
+static_assert(offsetof(order_canceled_message, prevented_display) == 27, "unexpected offset of order_canceled_message::prevented_display");
+static_assert(offsetof(order_canceled_message, prevented_quantity) == 28, "unexpected offset of order_canceled_message::prevented_quantity");
+static_assert(offsetof(order_canceled_message, prevented_price) == 32, "unexpected offset of order_canceled_message::prevented_price");
+static_assert(offsetof(order_canceled_message, prevented_against) == 40, "unexpected offset of order_canceled_message::prevented_against");
+static_assert(sizeof(order_canceled_message) == 48, "unexpected sizeof order_canceled_message");
 
 #pragma pack(pop)
 }

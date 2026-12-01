@@ -71,6 +71,7 @@ struct Order {
     std::uint64_t group = 0;   // whose it is: two orders of one group, not 0, do not trade with each other
     Prevention    prevention = Prevention::None;   // what is done of two such orders that would trade, as the arriving one says
     Prevented     prevented{};   // what a prevented match took of it, on the cancel or the reduce that says so
+    bool          traded_arriving = false;   // a replacement told replaced having traded as it arrived
 };
 
 // The price a market order stands at: it trades at any price, so it is ahead of every limit on
@@ -93,6 +94,7 @@ struct Trade {
     Cross         cross = Cross::None;
     bool          resting_shown   = true;    // did the book show the resting side
     bool          aggressor_shown = false;   // and the aggressor: only one that rested was, as both sides of an uncross did
+    std::uint64_t replaced = 0;   // the order a replacement replaced, on its first fill as it arrives where the book showed that order; 0 on any other
 };
 
 // What an auction would cross at now: the price, how much would trade there, what would be left
@@ -191,6 +193,7 @@ public:
         if (order.qty == 0) return;
         if (order.lifetime == Lifetime::Immediate || order.lifetime == Lifetime::Whole || order.price == market(order.side)) {
             order.shown = false;   // never to rest, so never shown: what is left goes
+            if (replacing_ != 0) { replaced(order); }   // a replacement that traded nothing: its replace told first
             on_eliminated_(order);
         }
         else rest(order);
@@ -289,6 +292,7 @@ public:
         if (!erase(bids_, id, removed) && !erase(asks_, id, removed) && !unparked(id, removed)) return false;
         replacing_ = id;
         expires_replaced_ = removed.expires;
+        told_replaced_ = removed.shown ? id : 0;   // named on the replacement's first fill as it arrives, where the book showed it
         return true;
     }
 
@@ -296,7 +300,7 @@ public:
     // the original's on a replace (IEX FIX Specification v2.91, p. 78).
     std::int64_t expires_replaced() const { return expires_replaced_; }
 
-    // A replacement that rested nothing - it traded away as it arrived, or was never to rest - is the
+    // A replacement that rested nothing - it was never to rest - is the
     // order replaced with nothing left of it.
     void replaced(Order order) {
         if (replacing_ == 0) return;
@@ -304,6 +308,18 @@ public:
         const std::uint64_t id = replacing_;
         replacing_ = 0;
         on_replaced_(id, order);
+    }
+
+    // A replacement that trades as it arrives, told replaced ahead of its first fill, as an order accepted is
+    // told before anything made of it: all of it, as it arrived, said to have traded - its first fill names the
+    // order it replaced, which its feed deletes ahead of the fills. What it then rests is told as any order
+    // resting, which its feed publishes as a new order.
+    void acknowledge_replaced(const Order& in) {
+        Order told = in;
+        told.traded_arriving = true;
+        const std::uint64_t id = replacing_;
+        replacing_ = 0;
+        on_replaced_(id, told);
     }
 
     // The venue's time come: every order that expires by a time of its own and whose time has come
@@ -438,6 +454,7 @@ public:
         if (order.qty == 0) return;
         if (order.lifetime == Lifetime::Immediate || order.lifetime == Lifetime::Whole || order.price == market(order.side)) {
             order.shown = false;   // never to rest, so never shown: what is left goes
+            if (replacing_ != 0) { replaced(order); }   // a replacement that traded nothing: its replace told first
             on_eliminated_(order);
         }
         else rest(order);
@@ -480,6 +497,7 @@ private:
                 std::uint64_t fill = std::min(in.qty, resting.qty);
                 Trade trade{ in.id, resting.id, best->first, fill, ++matches_ };
                 trade.resting_shown = resting.shown;   // the aggressor was never shown: it had not rested
+                if (replacing_ != 0) { trade.replaced = told_replaced_; acknowledge_replaced(in); }   // a replacement's first fill as it arrives: the replace told first, and the fill naming the order it replaced
                 on_trade_(trade);
                 in.qty -= fill;
                 resting.qty -= fill;
@@ -629,6 +647,7 @@ private:
     OnAccepted   on_accepted_;
     OnReplaced   on_replaced_;
     std::uint64_t replacing_ = 0;   // the order a replace takes the place of, while its replacement is given; 0 when none is
+    std::uint64_t told_replaced_ = 0;   // and that order where the book showed it, which the replacement's first fill as it arrives names
     std::uint64_t matches_ = 0;
     std::map<std::int64_t, std::deque<Order>, std::greater<std::int64_t>> bids_;  // best = highest
     std::map<std::int64_t, std::deque<Order>>                            asks_;  // best = lowest

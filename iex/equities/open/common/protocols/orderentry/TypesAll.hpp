@@ -60,3 +60,5 @@
 #include "types/Execrestatementreason.hpp"
 #include "types/Cxlrejreason.hpp"
 #include "types/Cxlrejresponseto.hpp"
+#include "types/Refmsgtype.hpp"
+#include "types/Businessrejectreason.hpp"

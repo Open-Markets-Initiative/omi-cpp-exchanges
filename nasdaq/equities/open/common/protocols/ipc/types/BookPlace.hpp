@@ -17,11 +17,13 @@ struct book_place {
         held = 'H',
         parked = 'P',
         queued = 'Q',
-        waiting = 'W'
+        waiting = 'W',
+        extended = 'E'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 5> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 6> from_string_map = {{
         {"Book", enum_type::book},
+        {"Extended", enum_type::extended},
         {"Held", enum_type::held},
         {"Parked", enum_type::parked},
         {"Queued", enum_type::queued},
@@ -35,6 +37,7 @@ struct book_place {
             case enum_type::parked: return "Parked";
             case enum_type::queued: return "Queued";
             case enum_type::waiting: return "Waiting";
+            case enum_type::extended: return "Extended";
             default: return "unknown";
         }
     }
@@ -77,7 +80,7 @@ struct book_place {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::waiting);
+            set(enum_type::extended);
     }
 
   protected:

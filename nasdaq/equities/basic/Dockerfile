@@ -31,15 +31,13 @@ COPY docker/simulator.ini ./simulator.ini
 
 RUN mkdir -p recordings
 
-# Order entry, and the replay services a client logs in to.
-EXPOSE 15001
-# Glimpse
-EXPOSE 15002
-# TotalViewTcp
-EXPOSE 15003
+# Order entry.
+EXPOSE 15011
+EXPOSE 15012
+EXPOSE 15013
 
 # Its feeds are multicast, which a bridged network does not carry: a client on another
-# machine takes the feed off a replay service above, or shares this container's network.
+# machine shares this container's network.
 # feed TotalView: 233.54.12.111:26477/udp
 
 ENTRYPOINT ["./nasdaq_simulator"]

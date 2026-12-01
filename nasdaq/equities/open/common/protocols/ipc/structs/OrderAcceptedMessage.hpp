@@ -5,6 +5,7 @@
 #include "../types/OrderId.hpp"
 #include "../types/Symbol.hpp"
 #include "../types/Price.hpp"
+#include "../types/OrderState.hpp"
 
 namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
 
@@ -18,6 +19,7 @@ struct order_accepted_message {
     ipc_matchingengine::order_id order_id;
     ipc_matchingengine::symbol symbol;
     ipc_matchingengine::price price;
+    ipc_matchingengine::order_state order_state;
 
     // parse method
     static order_accepted_message* parse(std::byte* buffer) {
@@ -35,7 +37,8 @@ static_assert(offsetof(order_accepted_message, timestamp) == 0, "unexpected offs
 static_assert(offsetof(order_accepted_message, order_id) == 8, "unexpected offset of order_accepted_message::order_id");
 static_assert(offsetof(order_accepted_message, symbol) == 16, "unexpected offset of order_accepted_message::symbol");
 static_assert(offsetof(order_accepted_message, price) == 24, "unexpected offset of order_accepted_message::price");
-static_assert(sizeof(order_accepted_message) == 32, "unexpected sizeof order_accepted_message");
+static_assert(offsetof(order_accepted_message, order_state) == 32, "unexpected offset of order_accepted_message::order_state");
+static_assert(sizeof(order_accepted_message) == 33, "unexpected sizeof order_accepted_message");
 
 #pragma pack(pop)
 }

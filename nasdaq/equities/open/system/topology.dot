@@ -20,6 +20,7 @@ digraph nasdaq {
     gatewayrequests [label = "gatewayrequests\norder entry"];
     engine [label = "engine\nmatching"];
     sequencer [label = "sequencer\nsequencer"];
+    store [label = "store\ninstrument store"];
     totalview [label = "totalview\nfeed"];
     glimpse [label = "glimpse\nreplay"];
     totalviewtcp [label = "totalviewtcp\nreplay"];
@@ -39,6 +40,7 @@ digraph nasdaq {
     gatewaytakerbasic -> sequencer [label = "ipc ring"];
     gatewayreplay -> sequencer [label = "ipc ring"];
     gatewayrequests -> sequencer [label = "ipc ring"];
+    store -> sequencer [label = "ipc ring"];
     sequencer -> engine [label = "ipc ring"];
     engine -> gatewaymakerbasic [label = "ipc ring"];
     engine -> gatewaytakerbasic [label = "ipc ring"];

@@ -10,6 +10,9 @@
 #include "../types/Quantity.hpp"
 #include "../types/OpenQuantity.hpp"
 #include "../types/Display.hpp"
+#include "../types/Arrival.hpp"
+#include "../types/OrderState.hpp"
+#include "../types/Showing.hpp"
 
 namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
 
@@ -28,6 +31,9 @@ struct order_replaced_message {
     ipc_matchingengine::quantity quantity;
     ipc_matchingengine::open_quantity open_quantity;
     ipc_matchingengine::display display;
+    ipc_matchingengine::arrival arrival;
+    ipc_matchingengine::order_state order_state;
+    ipc_matchingengine::showing showing;
 
     // parse method
     static order_replaced_message* parse(std::byte* buffer) {
@@ -50,7 +56,10 @@ static_assert(offsetof(order_replaced_message, price) == 33, "unexpected offset 
 static_assert(offsetof(order_replaced_message, quantity) == 41, "unexpected offset of order_replaced_message::quantity");
 static_assert(offsetof(order_replaced_message, open_quantity) == 45, "unexpected offset of order_replaced_message::open_quantity");
 static_assert(offsetof(order_replaced_message, display) == 49, "unexpected offset of order_replaced_message::display");
-static_assert(sizeof(order_replaced_message) == 50, "unexpected sizeof order_replaced_message");
+static_assert(offsetof(order_replaced_message, arrival) == 50, "unexpected offset of order_replaced_message::arrival");
+static_assert(offsetof(order_replaced_message, order_state) == 51, "unexpected offset of order_replaced_message::order_state");
+static_assert(offsetof(order_replaced_message, showing) == 52, "unexpected offset of order_replaced_message::showing");
+static_assert(sizeof(order_replaced_message) == 53, "unexpected sizeof order_replaced_message");
 
 #pragma pack(pop)
 }

@@ -43,7 +43,8 @@ COPY docker/simulator.ini ./simulator.ini
 RUN mkdir -p recordings
 
 # Order entry, and the replay services a client logs in to.
-EXPOSE 17101
+EXPOSE 17111
+EXPOSE 17112
 # ItchTcp
 EXPOSE 17103
 

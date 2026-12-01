@@ -40,6 +40,7 @@ inline constexpr std::size_t ipc_slot_bytes = 3 + std::max({
     sizeof(ipc_ns::book_request_message),
     sizeof(ipc_ns::book_order_message),
     sizeof(ipc_ns::book_end_message),
+    sizeof(ipc_ns::instrument_message),
 });
 
 // What a bystander needs of a link: whether everything written has been read. Components never

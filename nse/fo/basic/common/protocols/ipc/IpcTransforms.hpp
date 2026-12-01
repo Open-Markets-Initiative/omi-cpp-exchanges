@@ -1,10 +1,13 @@
 #pragma once
 
 #include "../marketdata/mtbt/messages/NewOrderMessage.hpp"
+#include "../marketdata/mtbt/messages/OrderModificationMessage.hpp"
 #include "../marketdata/mtbt/messages/OrderCancellationMessage.hpp"
 #include "../marketdata/mtbt/messages/TradeMessage.hpp"
-#include "structs/OrderRestedMessage.hpp"
+#include "structs/OrderAcceptedMessage.hpp"
+#include "structs/OrderReplacedMessage.hpp"
 #include "structs/OrderCanceledMessage.hpp"
+#include "structs/OrderEliminatedMessage.hpp"
 #include "structs/TradeMessage.hpp"
 #include <type_traits>
 #include <utility>
@@ -41,8 +44,8 @@ inline const std::chrono::time_zone* kolkata() {
     return zone;
 }
 
-// order_rested_message -> mtbt:new_order_message  (NseFo.Ipc.Transforms.xml: mtbt_new_order)
-inline nse::nsefo::mtbt::tbt::v7_1::new_order_message to_mtbt_new_order(const ipc_ns::order_rested_message& m) {
+// order_accepted_message -> mtbt:new_order_message  (NseFo.Basic.Ipc.Transforms.xml: mtbt_new_order)
+inline nse::nsefo::mtbt::tbt::v7_1::new_order_message to_mtbt_new_order(const ipc_ns::order_accepted_message& m) {
     nse::nsefo::mtbt::tbt::v7_1::new_order_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_dos_epoch(m.timestamp.get().value(), kolkata())));
     out.fields.order_id.set(static_cast<double>(m.order_id.get().value()));
@@ -53,7 +56,31 @@ inline nse::nsefo::mtbt::tbt::v7_1::new_order_message to_mtbt_new_order(const ip
     return out;
 }
 
-// order_canceled_message -> mtbt:order_cancellation_message  (NseFo.Ipc.Transforms.xml: mtbt_order_cancellation)
+// order_replaced_message -> mtbt:order_modification_message  (NseFo.Basic.Ipc.Transforms.xml: mtbt_order_modification)
+inline nse::nsefo::mtbt::tbt::v7_1::order_modification_message to_mtbt_order_modification(const ipc_ns::order_replaced_message& m) {
+    nse::nsefo::mtbt::tbt::v7_1::order_modification_message out{};
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_dos_epoch(m.timestamp.get().value(), kolkata())));
+    out.fields.order_id.set(static_cast<double>(m.replacement_id.get().value()));
+    out.fields.token.set(m.token.get().value());
+    out.fields.order_type.set(static_cast<value_of<decltype(out.fields.order_type)>>(static_cast<char>(m.side.get().value())));
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value()));
+    out.fields.quantity.set(static_cast<value_of<decltype(out.fields.quantity)>>(m.quantity.get().value()));
+    return out;
+}
+
+// order_replaced_message -> mtbt:order_modification_message  (NseFo.Basic.Ipc.Transforms.xml: mtbt_order_modification_market)
+inline nse::nsefo::mtbt::tbt::v7_1::order_modification_message to_mtbt_order_modification_market(const ipc_ns::order_replaced_message& m) {
+    nse::nsefo::mtbt::tbt::v7_1::order_modification_message out{};
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_dos_epoch(m.timestamp.get().value(), kolkata())));
+    out.fields.order_id.set(static_cast<double>(m.replacement_id.get().value()));
+    out.fields.token.set(m.token.get().value());
+    out.fields.order_type.set(static_cast<value_of<decltype(out.fields.order_type)>>(static_cast<char>(m.side.get().value())));
+    out.fields.quantity.set(static_cast<value_of<decltype(out.fields.quantity)>>(m.quantity.get().value()));
+    return out;
+}
+
+// order_canceled_message -> mtbt:order_cancellation_message  (NseFo.Basic.Ipc.Transforms.xml: mtbt_order_cancellation)
 inline nse::nsefo::mtbt::tbt::v7_1::order_cancellation_message to_mtbt_order_cancellation(const ipc_ns::order_canceled_message& m) {
     nse::nsefo::mtbt::tbt::v7_1::order_cancellation_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_dos_epoch(m.timestamp.get().value(), kolkata())));
@@ -65,7 +92,31 @@ inline nse::nsefo::mtbt::tbt::v7_1::order_cancellation_message to_mtbt_order_can
     return out;
 }
 
-// trade_message -> mtbt:trade_message  (NseFo.Ipc.Transforms.xml: mtbt_trade)
+// order_eliminated_message -> mtbt:order_cancellation_message  (NseFo.Basic.Ipc.Transforms.xml: mtbt_order_elimination)
+inline nse::nsefo::mtbt::tbt::v7_1::order_cancellation_message to_mtbt_order_elimination(const ipc_ns::order_eliminated_message& m) {
+    nse::nsefo::mtbt::tbt::v7_1::order_cancellation_message out{};
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_dos_epoch(m.timestamp.get().value(), kolkata())));
+    out.fields.order_id.set(static_cast<double>(m.order_id.get().value()));
+    out.fields.token.set(m.token.get().value());
+    out.fields.order_type.set(static_cast<value_of<decltype(out.fields.order_type)>>(static_cast<char>(m.side.get().value())));
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value()));
+    out.fields.quantity.set(static_cast<value_of<decltype(out.fields.quantity)>>(m.quantity.get().value()));
+    return out;
+}
+
+// order_eliminated_message -> mtbt:order_cancellation_message  (NseFo.Basic.Ipc.Transforms.xml: mtbt_order_elimination_market)
+inline nse::nsefo::mtbt::tbt::v7_1::order_cancellation_message to_mtbt_order_elimination_market(const ipc_ns::order_eliminated_message& m) {
+    nse::nsefo::mtbt::tbt::v7_1::order_cancellation_message out{};
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_dos_epoch(m.timestamp.get().value(), kolkata())));
+    out.fields.order_id.set(static_cast<double>(m.order_id.get().value()));
+    out.fields.token.set(m.token.get().value());
+    out.fields.order_type.set(static_cast<value_of<decltype(out.fields.order_type)>>(static_cast<char>(m.side.get().value())));
+    out.fields.quantity.set(static_cast<value_of<decltype(out.fields.quantity)>>(m.quantity.get().value()));
+    return out;
+}
+
+// trade_message -> mtbt:trade_message  (NseFo.Basic.Ipc.Transforms.xml: mtbt_trade)
 inline nse::nsefo::mtbt::tbt::v7_1::trade_message to_mtbt_trade(const ipc_ns::trade_message& m) {
     nse::nsefo::mtbt::tbt::v7_1::trade_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_dos_epoch(m.timestamp.get().value(), kolkata())));

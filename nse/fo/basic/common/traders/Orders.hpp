@@ -11,8 +11,10 @@
 #include "../protocols/orderentry/messages/OrderEntryRequestMessage.hpp"
 #include "../protocols/orderentry/messages/OrderCancellationRequestMessage.hpp"
 #include "../protocols/orderentry/messages/OrderConfirmationMessage.hpp"
+#include "../protocols/orderentry/messages/OrderModificationConfirmationMessage.hpp"
 #include "../protocols/orderentry/messages/OrderCancellationConfirmationOrderEntryBody.hpp"
 #include "../protocols/orderentry/messages/TradeConfirmationMessage.hpp"
+#include "../protocols/orderentry/messages/OrderModificationRequestMessage.hpp"
 #include "../protocols/orderentry/NnfClient.hpp"
 #include "../protocols/ipc/IpcBus.hpp"
 
@@ -32,9 +34,10 @@ constexpr std::size_t fixed_size() {
     else return sizeof(Message);
 }
 
-// What the venue answered, counted by the message each response transform builds (NseFo.Ipc.Transforms.xml).
+// What the venue answered, counted by the message each response transform builds (NseFo.Basic.Ipc.Transforms.xml).
 struct Answers {
     std::uint64_t order_confirmation_message = 0;
+    std::uint64_t order_modification_confirmation_message = 0;
     std::uint64_t order_cancellation_confirmation_order_entry_body = 0;
     std::uint64_t trade_confirmation_message = 0;
 };
@@ -79,6 +82,23 @@ public:
                 ++entered_;
                 return reference;
             }
+            case static_cast<decltype(selector)>(2040): {
+                if (length < fixed_size<protocol::order_modification_request_message>() - sizeof(protocol::message_header)) return 0;
+                protocol::order_modification_request_message out{};
+                // the captured message, then the reference this trader knows its own order by
+                std::memcpy(reinterpret_cast<char*>(&out) + sizeof(protocol::message_header), message,
+                            std::min(length, sizeof out - sizeof(protocol::message_header)));
+                // the capture's own reference, so a request acting on an earlier order still names it
+                const std::uint64_t captured = static_cast<std::uint64_t>(out.fields.order_entry_body.order_number.get().value());
+                const auto entered = replayed_.find(static_cast<std::uint64_t>(out.fields.order_entry_body.order_number.get().value()));
+                if (entered == replayed_.end()) return 0;   // an order this trader never entered
+                out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(entered->second));
+                const std::uint64_t reference = ++next_;
+                replayed_[captured] = reference;
+                out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(reference));
+                send(out);
+                return reference;
+            }
             case static_cast<decltype(selector)>(2070): {
                 if (length < fixed_size<protocol::order_cancellation_request_message>() - sizeof(protocol::message_header)) return 0;
                 protocol::order_cancellation_request_message out{};
@@ -113,6 +133,7 @@ private:
         out.fields.order_entry_body.volume.set(static_cast<value_of<decltype(out.fields.order_entry_body.volume)>>(quantity));
         out.fields.order_entry_body.price.set(static_cast<value_of<decltype(out.fields.order_entry_body.price)>>(price));
         out.fields.order_entry_body.token_no.set(instrument_id);
+        out.fields.order_entry_body.st_order_flags.set_ioc(static_cast<long long>(0) == static_cast<long long>(1));
         send(out);
         ++entered_;
         return reference;
@@ -167,6 +188,7 @@ public:
         auto selector = protocol::message_header::parse(reinterpret_cast<const std::byte*>(packet.data()))->transaction_code.get().value();
         switch (selector) {
             case static_cast<decltype(selector)>(2073): ++answers_.order_confirmation_message; return;
+            case static_cast<decltype(selector)>(2074): ++answers_.order_modification_confirmation_message; return;
             case static_cast<decltype(selector)>(2075): ++answers_.order_cancellation_confirmation_order_entry_body; return;
             case static_cast<decltype(selector)>(2222): ++answers_.trade_confirmation_message; return;
             default: return;   // a message this trader's venue does not answer orders with

@@ -126,16 +126,16 @@ inline std::ostream& operator<<(std::ostream& os, const stock_directory_message&
        << ",market_category=\"" << glimpse_totalview::market_category::to_string(msg.fields.market_category.get().value()) << '"'
        << ",financial_status_indicator=\"" << glimpse_totalview::financial_status_indicator::to_string(msg.fields.financial_status_indicator.get().value()) << '"'
        << ",round_lot_size=" << msg.fields.round_lot_size.get().value()
-       << ",round_lots_only=\"" << msg.fields.round_lots_only.get().value() << '"'
-       << ",issue_classification=\"" << msg.fields.issue_classification.get().value() << '"'
+       << ",round_lots_only=\"" << glimpse_totalview::round_lots_only::to_string(msg.fields.round_lots_only.get().value()) << '"'
+       << ",issue_classification=\"" << glimpse_totalview::issue_classification::to_string(msg.fields.issue_classification.get().value()) << '"'
        << ",issue_sub_type=\"" << msg.fields.issue_sub_type.get_trimmed().value() << '"'
        << ",authenticity=\"" << glimpse_totalview::authenticity::to_string(msg.fields.authenticity.get().value()) << '"'
-       << ",short_sale_threshold_indicator=\"" << msg.fields.short_sale_threshold_indicator.get().value() << '"'
+       << ",short_sale_threshold_indicator=\"" << glimpse_totalview::short_sale_threshold_indicator::to_string(msg.fields.short_sale_threshold_indicator.get().value()) << '"'
        << ",ipo_flag=\"" << glimpse_totalview::ipo_flag::to_string(msg.fields.ipo_flag.get().value()) << '"'
-       << ",luld_reference_price_tier=\"" << msg.fields.luld_reference_price_tier.get().value() << '"'
-       << ",etp_flag=\"" << msg.fields.etp_flag.get().value() << '"'
+       << ",luld_reference_price_tier=\"" << glimpse_totalview::luld_reference_price_tier::to_string(msg.fields.luld_reference_price_tier.get().value()) << '"'
+       << ",etp_flag=\"" << glimpse_totalview::etp_flag::to_string(msg.fields.etp_flag.get().value()) << '"'
        << ",etp_leverage_factor=" << msg.fields.etp_leverage_factor.get().value()
-       << ",inverse_indicator=\"" << msg.fields.inverse_indicator.get().value() << '"'
+       << ",inverse_indicator=\"" << glimpse_totalview::inverse_indicator::to_string(msg.fields.inverse_indicator.get().value()) << '"'
        ;
     return os;
 }

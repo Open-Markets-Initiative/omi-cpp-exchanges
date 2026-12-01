@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated check of the Nasdaq Stock Market Open venue as 13 separate processes, joined by sockets.
+# Generated check of the Nasdaq Stock Market Open venue as 14 separate processes, joined by sockets.
 #
 # Usage: bash verify.sh [build-directory] [seconds]
 #
@@ -32,7 +32,7 @@ atleast() { if [ -n "$2" ] && [ "$2" -ge "$3" ] 2>/dev/null; then ok "$1 ($2)"; 
 # component whose own name has a digit in it does not count as one.
 number() { grep -m1 -- "$1" "$out" | sed "s/.*$1//" | grep -oE '[0-9]+' | sed -n "$2p"; }
 
-echo "verify: Nasdaq Stock Market Open — distributed, 13 components, ${seconds}s"
+echo "verify: Nasdaq Stock Market Open — distributed, 14 components, ${seconds}s"
 
 bash "$here/launch.sh" "$build" > "$out" 2>&1 &
 launcher=$!
@@ -67,7 +67,7 @@ totalviewtcp_held=$(number "nasdaq-totalviewtcp: stopped" 1)
 makerbasic_entered=$(number "nasdaq-makerbasic: stopped" 1)
 takerbasic_entered=$(number "nasdaq-takerbasic: stopped" 1)
 echo "verify: what the venue did"
-same "components up while it ran" "$up" 13
+same "components up while it ran" "$up" 14
 said "launch: down" "the launcher brought it down in order"
 said "nasdaq-gatewaymakerbasic: stopped" "gatewaymakerbasic ran and stopped cleanly"
 said "nasdaq-gatewaytakerbasic: stopped" "gatewaytakerbasic ran and stopped cleanly"
@@ -75,6 +75,7 @@ said "nasdaq-gatewayreplay: stopped" "gatewayreplay ran and stopped cleanly"
 said "nasdaq-gatewayrequests: stopped" "gatewayrequests ran and stopped cleanly"
 said "nasdaq-engine: stopped" "engine ran and stopped cleanly"
 said "nasdaq-sequencer: stopped" "sequencer ran and stopped cleanly"
+said "nasdaq-store: stopped" "store ran and stopped cleanly"
 said "nasdaq-totalview: stopped" "totalview ran and stopped cleanly"
 said "nasdaq-glimpse: stopped" "glimpse ran and stopped cleanly"
 said "nasdaq-totalviewtcp: stopped" "totalviewtcp ran and stopped cleanly"

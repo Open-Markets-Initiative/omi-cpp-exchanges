@@ -312,6 +312,7 @@ int main(int argc, char** argv) {
     day_component.books(cfg.book_every == "phase");   // whether it asks for the engine's book after each change of phase
     { char* rest = nullptr; const long long each = std::strtoll(cfg.book_every.c_str(), &rest, 10); if (rest != cfg.book_every.c_str() && *rest == '\0') day_component.books_each(each); }   // or every so many milliseconds
     day_component.every(cfg.clock_tick_milliseconds);   // how often the venue's time is sent its engine
+    day_component.off(cfg.day_off);   // the changes the settings turn off for a served day
     if (serve) day_component.serve(cfg.day_at);
     // Each engine's sequencer: what is bound for the engine, from every producer, put in one
     // order, each message stamped with its place in it and the time, and handed to the engine.

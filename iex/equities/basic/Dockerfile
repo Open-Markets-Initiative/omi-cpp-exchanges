@@ -31,19 +31,13 @@ COPY docker/simulator.ini ./simulator.ini
 
 RUN mkdir -p recordings
 
-# Order entry, and the replay services a client logs in to.
-EXPOSE 9001
-# Deep snapshot
-EXPOSE 11379
-# Tops snapshot
-EXPOSE 11380
-# DeepPlus snapshot
-EXPOSE 11381
+# Order entry.
+EXPOSE 9011
+EXPOSE 9012
+EXPOSE 9013
 
 # Its feeds are multicast, which a bridged network does not carry: a client on another
-# machine takes the feed off a replay service above, or shares this container's network.
-# feed Tops: 233.54.12.1:10001/udp
-# feed Deep: 233.54.12.2:10002/udp
+# machine shares this container's network.
 # feed DeepPlus: 233.54.12.3:10003/udp
 
 ENTRYPOINT ["./iex_simulator"]

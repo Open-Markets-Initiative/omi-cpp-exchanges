@@ -6,14 +6,9 @@ BINARY = os.environ.get("IEX_SIMULATOR", "./build/iex_simulator")
 ORDER_ENTRY = ("127.0.0.1", 9011)
 # (name, group, port, expected_to_publish)
 FEEDS = [
-    ("Tops", "233.54.12.1", 10001, True),
-    ("Deep", "233.54.12.2", 10002, True),
     ("DeepPlus", "233.54.12.3", 10003, True),
 ]
 SNAPS = [
-    ("Deep", 11379),
-    ("Tops", 11380),
-    ("DeepPlus", 11381),
 ]
 
 failures = []

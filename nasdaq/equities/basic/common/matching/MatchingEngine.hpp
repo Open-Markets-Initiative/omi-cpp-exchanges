@@ -12,11 +12,20 @@ namespace matching {
 
 enum class Side : std::uint8_t { Buy, Sell };
 
+// How long an order lives, as the venue's time in force means it.
+//   Session   — until the trading session it was entered in ends
+//   Canceled  — until it is canceled, through any number of sessions
+//   Immediate — what does not trade as it arrives is eliminated
+//   Date      — until the session of a date it names ends
+enum class Lifetime : std::uint8_t { Session, Canceled, Immediate, Date };
+
 struct Order {
     std::uint64_t id;
     Side          side;
     std::int64_t  price;   // in ticks
     std::uint64_t qty;
+    Lifetime      lifetime = Lifetime::Session;   // how long it lives, as its time in force means
+    bool          traded_arriving = false;   // a replacement told replaced having traded as it arrived
 };
 
 // The price a market order stands at: it trades at any price, so it is ahead of every limit on
@@ -37,6 +46,7 @@ struct Trade {
     // The auction this trade ended. An uncross has no aggressor: both sides waited for it, so
     // aggressor_id is the buy side and resting_id the sell side, and price is the one it crossed at.
     Cross         cross = Cross::None;
+    std::uint64_t replaced = 0;   // the order a replacement replaced, on its first fill as it arrives where the book showed that order; 0 on any other
 };
 
 // What an auction would cross at now: the price, how much would trade there, what would be left
@@ -54,34 +64,52 @@ struct IgnoreCancel {
     void operator()(const Order&) const {}
 };
 
+// The replace callback of an engine whose owner does not listen for replaces.
+struct IgnoreReplace {
+    void operator()(std::uint64_t, const Order&) const {}
+};
+
 // Continuous price-time-priority matching engine for one instrument.
 //   on_trade(Trade)             — a fill was generated (aggressor vs resting)
 //   on_rest(const Order&)       — residual quantity now rests in the book
 //   on_canceled(const Order&)   — a resting order was removed by a cancel
+//   on_eliminated(const Order&) — what was left of an order never to rest was taken out
 //   on_accepted(const Order&)   — the book took an order, as it now stands, before anything it makes of it
+//   on_replaced(std::uint64_t, const Order&) — an order replaced: its old id, and what of it now rests
 // Pure logic: no I/O, no threading — the owner drives it and forwards the callbacks
 // to the order gateway and the market-data feeds.
-template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreCancel, typename OnAccepted = IgnoreCancel>
+template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreCancel, typename OnEliminated = IgnoreCancel, typename OnAccepted = IgnoreCancel, typename OnReplaced = IgnoreReplace>
 class MatchingEngine {
 public:
     MatchingEngine(OnTrade on_trade, OnRest on_rest)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(), on_accepted_() {}
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(), on_eliminated_(), on_accepted_(), on_replaced_() {}
 
     MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_() {}
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(), on_accepted_(), on_replaced_() {}
 
-    MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted) {}
+    MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnEliminated on_eliminated)
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(), on_replaced_() {}
+
+    MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnEliminated on_eliminated, OnAccepted on_accepted)
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(on_accepted), on_replaced_() {}
+
+    MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnEliminated on_eliminated, OnAccepted on_accepted, OnReplaced on_replaced)
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(on_accepted), on_replaced_(on_replaced) {}
 
 
     void on_new_order(Order order) {
-        on_accepted_(order);   // taken, before anything it makes of it
+        if (replacing_ == 0) on_accepted_(order);   // taken, before anything it makes of it - a replacement is said as the replace
         if (order.side == Side::Buy)
             cross(order, asks_, [&](std::int64_t level) { return level <= order.price; });
         else
             cross(order, bids_, [&](std::int64_t level) { return level >= order.price; });
 
-        if (order.qty > 0) rest(order);
+        if (order.qty == 0) return;
+        if (order.lifetime == Lifetime::Immediate || order.price == market(order.side)) {   // never to rest: what is left goes
+            if (replacing_ != 0) { replaced(order); }   // a replacement that traded nothing: its replace told first
+            on_eliminated_(order);
+        }
+        else rest(order);
     }
 
     // Remove a resting order by id, telling the owner what left the book. Returns true if it was found.
@@ -100,9 +128,45 @@ public:
         return true;
     }
 
+    // A replace, raised as one event: the order replaced, as what of it now rests. Its old order is
+    // taken out without a word, and the replacement given as the phase it arrives in gives an
+    // order; where it rests, that rest is the replace. Returns false, and nothing changes, when no
+    // such order rests.
+    bool take_replaced(std::uint64_t id) {
+        Order removed{};
+        if (!erase(bids_, id, removed) && !erase(asks_, id, removed)) return false;
+        replacing_ = id;
+        told_replaced_ = id;   // named on the replacement's first fill as it arrives: the book shows every order
+        return true;
+    }
+
+    // A replacement that rested nothing - it was never to rest - is the
+    // order replaced with nothing left of it.
+    void replaced(Order order) {
+        if (replacing_ == 0) return;
+        order.qty = 0;
+        const std::uint64_t id = replacing_;
+        replacing_ = 0;
+        on_replaced_(id, order);
+    }
+
+    // A replacement that trades as it arrives, told replaced ahead of its first fill, as an order accepted is
+    // told before anything made of it: all of it, as it arrived, said to have traded - its first fill names the
+    // order it replaced, which its feed deletes ahead of the fills. What it then rests is told as any order
+    // resting, which its feed publishes as a new order.
+    void acknowledge_replaced(const Order& in) {
+        Order told = in;
+        told.traded_arriving = true;
+        const std::uint64_t id = replacing_;
+        replacing_ = 0;
+        on_replaced_(id, told);
+    }
+
     // An order held without crossing: an auction collects, and nothing trades until it uncrosses.
     // The book may stand crossed while it does.
-    void hold(Order order) { on_accepted_(order); rest(order); }
+    // An order never to rest has nothing it could trade with as it arrives, so it is eliminated - the
+    // simulator's reading of a time in force no venue document here states for an auction.
+    void hold(Order order) { if (replacing_ == 0) on_accepted_(order); if (order.lifetime == Lifetime::Immediate) on_eliminated_(order); else rest(order); }
 
     // The price an auction would cross at now, inside the band [floor, ceiling]. Of every price an
     // order is limited to - one beyond the band at the limit it is willing at, a buy above the
@@ -187,14 +251,19 @@ public:
     // An order that may trade only at one price - trade at last, at the closing auction's: it
     // crosses what rests at exactly that price, and the rest of it rests there.
     void on_new_order_at(Order order, std::int64_t price) {
-        on_accepted_(order);   // taken, before anything it makes of it
+        if (replacing_ == 0) on_accepted_(order);   // taken, before anything it makes of it - a replacement is said as the replace
         order.price = price;
         if (order.side == Side::Buy)
             cross(order, asks_, [&](std::int64_t level) { return level == price; });
         else
             cross(order, bids_, [&](std::int64_t level) { return level == price; });
 
-        if (order.qty > 0) rest(order);
+        if (order.qty == 0) return;
+        if (order.lifetime == Lifetime::Immediate || order.price == market(order.side)) {   // never to rest: what is left goes
+            if (replacing_ != 0) { replaced(order); }   // a replacement that traded nothing: its replace told first
+            on_eliminated_(order);
+        }
+        else rest(order);
     }
 
 private:
@@ -210,7 +279,9 @@ private:
             while (in.qty > 0 && !queue.empty()) {
                 Order& resting = queue.front();
                 std::uint64_t fill = std::min(in.qty, resting.qty);
-                on_trade_(Trade{ in.id, resting.id, best->first, fill, ++matches_ });
+                Trade trade{ in.id, resting.id, best->first, fill, ++matches_ };
+                if (replacing_ != 0) { trade.replaced = told_replaced_; acknowledge_replaced(in); }   // a replacement's first fill as it arrives: the replace told first, and the fill naming the order it replaced
+                on_trade_(trade);
                 in.qty -= fill;
                 resting.qty -= fill;
                 if (resting.qty == 0) queue.pop_front();
@@ -222,7 +293,10 @@ private:
     void rest(const Order& o) {
         if (o.side == Side::Buy) bids_[o.price].push_back(o);
         else                     asks_[o.price].push_back(o);
-        on_rest_(o);
+        if (replacing_ == 0) { on_rest_(o); return; }
+        const std::uint64_t id = replacing_;
+        replacing_ = 0;
+        on_replaced_(id, o);
     }
 
     template <typename Book>
@@ -244,7 +318,11 @@ private:
     OnTrade    on_trade_;
     OnRest     on_rest_;
     OnCanceled on_canceled_;
+    OnEliminated on_eliminated_;
     OnAccepted   on_accepted_;
+    OnReplaced   on_replaced_;
+    std::uint64_t replacing_ = 0;   // the order a replace takes the place of, while its replacement is given; 0 when none is
+    std::uint64_t told_replaced_ = 0;   // and that order where the book showed it, which the replacement's first fill as it arrives names
     std::uint64_t matches_ = 0;
     std::map<std::int64_t, std::deque<Order>, std::greater<std::int64_t>> bids_;  // best = highest
     std::map<std::int64_t, std::deque<Order>>                            asks_;  // best = lowest

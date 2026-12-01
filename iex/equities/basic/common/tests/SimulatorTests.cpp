@@ -10,20 +10,10 @@
 #include "MatchingEngine.hpp"
 #include "protocols/orderentry/FixWire.hpp"
 #include "protocols/orderentry/FixAcceptor.hpp"
-#include "SnapServer.hpp"
-#include "protocols/marketdata/tops/messages/SystemEventMessage.hpp"
-#include "protocols/marketdata/tops/messages/SecurityDirectoryMessage.hpp"
-#include "protocols/marketdata/tops/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/tops/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "protocols/marketdata/deep/messages/SystemEventMessage.hpp"
-#include "protocols/marketdata/deep/messages/SecurityDirectoryMessage.hpp"
-#include "protocols/marketdata/deep/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/deep/messages/RetailLiquidityIndicatorMessage.hpp"
 #include "protocols/marketdata/deepplus/messages/SystemEventMessage.hpp"
 #include "protocols/marketdata/deepplus/messages/SecurityDirectoryMessage.hpp"
 #include "protocols/marketdata/deepplus/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "protocols/ipc/structs/HeartbeatMessage.hpp"
+#include "protocols/marketdata/deepplus/messages/AddOrderMessage.hpp"
 #include "protocols/ipc/structs/NewOrderMessage.hpp"
 #include "protocols/ipc/structs/CancelOrderMessage.hpp"
 #include "protocols/ipc/structs/OrderRestedMessage.hpp"
@@ -31,8 +21,11 @@
 #include "protocols/ipc/structs/TradeMessage.hpp"
 #include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
 #include "protocols/ipc/structs/OrderRefusedMessage.hpp"
+#include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
 #include "protocols/ipc/structs/PhaseRequestMessage.hpp"
 #include "protocols/ipc/structs/PhaseAnnouncedMessage.hpp"
+#include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
+#include "protocols/ipc/structs/OrderReplacedMessage.hpp"
 #include "protocols/ipc/IpcBus.hpp"
 
 using namespace iexiexequities::order_entry;
@@ -181,123 +174,6 @@ BOOST_AUTO_TEST_CASE(fix_acceptor_refuses_a_logon_for_another_target) {
     BOOST_CHECK(session.ended());
     BOOST_CHECK_EQUAL(asked, 0);
 }
-// --- Snap snapshot (replay) service ---
-
-static std::vector<char> snap_request(std::uint64_t minimum = 0) {
-    std::vector<char> req(3 + 40 + 4 + 4 + 8, '\0');
-    std::uint16_t len = static_cast<std::uint16_t>(req.size() - 2);
-    std::memcpy(req.data(), &len, 2);
-    req[2] = snap::MessageType::SnapshotRequest;
-    std::memcpy(req.data() + 3 + 40 + 4 + 4, &minimum, 8);
-    return req;
-}
-
-BOOST_AUTO_TEST_CASE(snap_serves_start_data_end) {
-    snap::SnapServer server;
-    const char seg1[] = "SEGMENT-ONE";
-    const char seg2[] = "SEGMENT-TWO!";
-    server.on_segment(seg1, sizeof seg1 - 1);
-    server.on_segment(seg2, sizeof seg2 - 1);
-
-    std::vector<char> types;
-    std::size_t data_bytes = 0;
-    auto req = snap_request();
-    bool ok = server.on_message(std::string_view(req.data(), req.size()),
-        [&](const char* b, std::size_t n) {
-            types.push_back(b[2]);
-            if (b[2] == snap::MessageType::SnapshotData) data_bytes += n - 3;
-        });
-
-    BOOST_REQUIRE(ok);
-    BOOST_REQUIRE_EQUAL(types.size(), 4u);   // s, d, d, x
-    BOOST_CHECK_EQUAL(types.front(), snap::MessageType::SnapshotStart);
-    BOOST_CHECK_EQUAL(types[1], snap::MessageType::SnapshotData);
-    BOOST_CHECK_EQUAL(types[2], snap::MessageType::SnapshotData);
-    BOOST_CHECK_EQUAL(types.back(), snap::MessageType::SnapshotEnd);
-    BOOST_CHECK_EQUAL(data_bytes, (sizeof seg1 - 1) + (sizeof seg2 - 1));   // segments verbatim
-}
-
-BOOST_AUTO_TEST_CASE(snap_rejects_unknown_and_unavailable) {
-    snap::SnapServer server;
-
-    // Unknown message type -> ErrorResponse 'U'.
-    char bad[4] = { 2, 0, 'z', 0 };
-    char reason = 0; char rtype = 0;
-    server.on_message(std::string_view(bad, 4),
-        [&](const char* b, std::size_t) { rtype = b[2]; reason = b[3]; });
-    BOOST_CHECK_EQUAL(rtype, snap::MessageType::ErrorResponse);
-    BOOST_CHECK_EQUAL(reason, snap::RejectReason::UnknownMessage);
-
-    // Minimum sequence beyond what the server has -> 'R' Snapshot Not Yet Available.
-    auto req = snap_request(/*minimum*/99);
-    server.on_message(std::string_view(req.data(), req.size()),
-        [&](const char* b, std::size_t) { rtype = b[2]; reason = b[3]; });
-    BOOST_CHECK_EQUAL(rtype, snap::MessageType::ErrorResponse);
-    BOOST_CHECK_EQUAL(reason, snap::RejectReason::NotYetAvailable);
-}
-// --- Tops feed messages ---
-namespace tops_ns = iex::iexequities::tops::iextp::v1_66;
-
-BOOST_AUTO_TEST_CASE(tops_system_event_message_encodes_type) {
-    tops_ns::system_event_message m{};
-    const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(tops_ns::message_type::enum_type::system_event_message));
-    BOOST_CHECK(sizeof m >= sizeof(tops_ns::message_header));
-}
-
-BOOST_AUTO_TEST_CASE(tops_security_directory_message_encodes_type) {
-    tops_ns::security_directory_message m{};
-    const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(tops_ns::message_type::enum_type::security_directory_message));
-    BOOST_CHECK(sizeof m >= sizeof(tops_ns::message_header));
-}
-
-BOOST_AUTO_TEST_CASE(tops_trading_status_message_encodes_type) {
-    tops_ns::trading_status_message m{};
-    const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(tops_ns::message_type::enum_type::trading_status_message));
-    BOOST_CHECK(sizeof m >= sizeof(tops_ns::message_header));
-}
-
-BOOST_AUTO_TEST_CASE(tops_retail_liquidity_indicator_message_encodes_type) {
-    tops_ns::retail_liquidity_indicator_message m{};
-    const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(tops_ns::message_type::enum_type::retail_liquidity_indicator_message));
-    BOOST_CHECK(sizeof m >= sizeof(tops_ns::message_header));
-}
-
-
-// --- Deep feed messages ---
-namespace deep_ns = iex::iexequities::deep::iextp::v1_08;
-
-BOOST_AUTO_TEST_CASE(deep_system_event_message_encodes_type) {
-    deep_ns::system_event_message m{};
-    const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(deep_ns::message_type::enum_type::system_event_message));
-    BOOST_CHECK(sizeof m >= sizeof(deep_ns::message_header));
-}
-
-BOOST_AUTO_TEST_CASE(deep_security_directory_message_encodes_type) {
-    deep_ns::security_directory_message m{};
-    const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(deep_ns::message_type::enum_type::security_directory_message));
-    BOOST_CHECK(sizeof m >= sizeof(deep_ns::message_header));
-}
-
-BOOST_AUTO_TEST_CASE(deep_trading_status_message_encodes_type) {
-    deep_ns::trading_status_message m{};
-    const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(deep_ns::message_type::enum_type::trading_status_message));
-    BOOST_CHECK(sizeof m >= sizeof(deep_ns::message_header));
-}
-
-BOOST_AUTO_TEST_CASE(deep_retail_liquidity_indicator_message_encodes_type) {
-    deep_ns::retail_liquidity_indicator_message m{};
-    const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(deep_ns::message_type::enum_type::retail_liquidity_indicator_message));
-    BOOST_CHECK(sizeof m >= sizeof(deep_ns::message_header));
-}
-
 
 // --- DeepPlus feed messages ---
 namespace deepplus_ns = iex::iexequities::deepplus::iextp::v1_05;
@@ -323,23 +199,16 @@ BOOST_AUTO_TEST_CASE(deepplus_trading_status_message_encodes_type) {
     BOOST_CHECK(sizeof m >= sizeof(deepplus_ns::message_header));
 }
 
-BOOST_AUTO_TEST_CASE(deepplus_retail_liquidity_indicator_message_encodes_type) {
-    deepplus_ns::retail_liquidity_indicator_message m{};
+BOOST_AUTO_TEST_CASE(deepplus_add_order_message_encodes_type) {
+    deepplus_ns::add_order_message m{};
     const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(deepplus_ns::message_type::enum_type::retail_liquidity_indicator_message));
+    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(deepplus_ns::message_type::enum_type::add_order_message));
     BOOST_CHECK(sizeof m >= sizeof(deepplus_ns::message_header));
 }
 
 
 // --- Exchange-internal Ipc messages ---
 namespace ipc_ns = iex::iexequities::basicmatchingengine::ipc::v2026;
-
-BOOST_AUTO_TEST_CASE(ipc_heartbeat_message_compiles_and_parses) {
-    ipc_ns::heartbeat_message m{};
-    auto* buffer = reinterpret_cast<std::byte*>(&m);
-    BOOST_CHECK(ipc_ns::heartbeat_message::parse(buffer) == &m);
-    BOOST_CHECK(sizeof m > 0u);
-}
 
 BOOST_AUTO_TEST_CASE(ipc_new_order_message_compiles_and_parses) {
     ipc_ns::new_order_message m{};
@@ -390,6 +259,13 @@ BOOST_AUTO_TEST_CASE(ipc_order_refused_message_compiles_and_parses) {
     BOOST_CHECK(sizeof m > 0u);
 }
 
+BOOST_AUTO_TEST_CASE(ipc_order_eliminated_message_compiles_and_parses) {
+    ipc_ns::order_eliminated_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::order_eliminated_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
 BOOST_AUTO_TEST_CASE(ipc_phase_request_message_compiles_and_parses) {
     ipc_ns::phase_request_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
@@ -401,6 +277,20 @@ BOOST_AUTO_TEST_CASE(ipc_phase_announced_message_compiles_and_parses) {
     ipc_ns::phase_announced_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
     BOOST_CHECK(ipc_ns::phase_announced_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_replace_order_message_compiles_and_parses) {
+    ipc_ns::replace_order_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::replace_order_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_order_replaced_message_compiles_and_parses) {
+    ipc_ns::order_replaced_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::order_replaced_message::parse(buffer) == &m);
     BOOST_CHECK(sizeof m > 0u);
 }
 

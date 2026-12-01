@@ -13,16 +13,19 @@ namespace nasdaq::nsmequities::basicmatchingengine::ipc::v2026 {
 struct refusal_reason {
 
     enum class enum_type : char {
-        closed = 'E'
+        closed = 'E',
+        other = 'O'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 1> from_string_map = {{
-        {"Closed", enum_type::closed}
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 2> from_string_map = {{
+        {"Closed", enum_type::closed},
+        {"Other", enum_type::other}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
         switch (value) {
             case enum_type::closed: return "Closed";
+            case enum_type::other: return "Other";
             default: return "unknown";
         }
     }
@@ -65,7 +68,7 @@ struct refusal_reason {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::closed);
+            set(enum_type::other);
     }
 
   protected:

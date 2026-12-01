@@ -54,6 +54,7 @@ int main(int argc, char** argv) {
         totalviewtcp.allow("KILLSW", "killsw0000");
         totalviewtcp.allow("GROSSX", "grossx0000");
         totalviewtcp.allow("FATFNG", "fatfng0000");
+        totalviewtcp.allow("LOCREQ", "locreq0000");
         totalviewtcp.allow("OUCETC", "oucetc0000");
         totalviewtcp.allow("HALTCX", "haltcx0000");
         totalviewtcp.allow("MELOBY", "meloby0000");

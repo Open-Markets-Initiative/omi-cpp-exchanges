@@ -30,10 +30,11 @@ struct reason_code {
         price_freeze = 17,
         quantity_freeze = 18,
         contract = 20,
-        exercise_mode_mismatch = 30
+        exercise_mode_mismatch = 30,
+        no_value = 0
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 16> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 17> from_string_map = {{
         {"Auction Number", enum_type::auction_number},
         {"Branch", enum_type::branch},
         {"Broker", enum_type::broker},
@@ -42,6 +43,7 @@ struct reason_code {
         {"Exercise", enum_type::exercise},
         {"Exercise Mode Mismatch", enum_type::exercise_mode_mismatch},
         {"Market Status", enum_type::market_status},
+        {"No Value", enum_type::no_value},
         {"Order Number", enum_type::order_number},
         {"Order Type", enum_type::order_type},
         {"Participant", enum_type::participant},
@@ -70,6 +72,7 @@ struct reason_code {
             case enum_type::quantity_freeze: return "Quantity Freeze";
             case enum_type::contract: return "Contract";
             case enum_type::exercise_mode_mismatch: return "Exercise Mode Mismatch";
+            case enum_type::no_value: return "No Value";
             default: return "unknown";
         }
     }
@@ -89,19 +92,21 @@ struct reason_code {
 
     static constexpr const char* name = "reason_code";
     static constexpr std::size_t size = 2;
-    static constexpr bool is_optional = false;
+    static constexpr bool is_optional = true;
+    static constexpr enum_type null_value = static_cast<enum_type>(0);
 
-    using result_type = required<reason_code::enum_type>;
+    using result_type = std::optional<reason_code::enum_type>;
     using storage_type = result_type;
 
     reason_code()
-     : value{ enum_type{} } {}
+     : value{ static_cast<enum_type>(__builtin_bswap16(static_cast<std::underlying_type_t<enum_type>>(static_cast<enum_type>(0)))) } {}
 
     reason_code(enum_type v)
      : value{ static_cast<enum_type>(__builtin_bswap16(static_cast<std::underlying_type_t<enum_type>>(v))) } {}
 
     [[nodiscard]] result_type get() const {
-        return result_type{static_cast<enum_type>(__builtin_bswap16(static_cast<std::underlying_type_t<enum_type>>(value)))};
+        const enum_type held = static_cast<enum_type>(__builtin_bswap16(static_cast<std::underlying_type_t<enum_type>>(value)));
+        return held == null_value ? std::nullopt : result_type{held};
     }
 
     void set(enum_type v) {
@@ -112,7 +117,11 @@ struct reason_code {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::exercise_mode_mismatch);
+            set(null_value);
+    }
+
+    void set_null() {
+        set(null_value);
     }
 
   protected:

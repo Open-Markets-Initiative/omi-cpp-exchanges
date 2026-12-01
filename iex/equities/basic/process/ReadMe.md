@@ -10,8 +10,7 @@ clients --(Fix)--> [gateway] --(ipc)--> [engine] --(ipc)--> [gateway] --> client
 ```
 
 Everything it runs lives in `../common/`: the protocols, the book, the components themselves and
-the queues. This directory holds only `main.cpp`, which wires them together — the same components
-the per-process version under `../system/` wires to shared-memory rings instead.
+the queues. This directory holds only `main.cpp`, which wires them together.
 
 ## The two modes
 

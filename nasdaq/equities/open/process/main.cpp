@@ -21,6 +21,7 @@
 #include "run/Components.hpp"
 #include "engine/Engine.hpp"
 #include "sequencer/Sequencer.hpp"
+#include "store/Store.hpp"
 #include "MarketDataLog.hpp"
 #include "SimulatorConfiguration.hpp"
 #include "net/Network.hpp"
@@ -83,6 +84,7 @@ int main(int argc, char** argv) {
     sim::IpcQueue to_sequencer_gatewaytakerbasic("gatewaytakerbasic -> sequencer");
     sim::IpcQueue to_sequencer_gatewayreplay("gatewayreplay -> sequencer");
     sim::IpcQueue to_sequencer_gatewayrequests("gatewayrequests -> sequencer");
+    sim::IpcQueue from_store("store -> sequencer");
     sim::IpcQueue sequenced("sequencer -> engine");
     sim::IpcQueue to_clients_gatewaymakerbasic("engine -> gatewaymakerbasic");
     sim::IpcQueue to_clients_gatewaytakerbasic("engine -> gatewaytakerbasic");
@@ -97,6 +99,12 @@ int main(int argc, char** argv) {
     sim::IpcEventServer totalview_events(
         [&](const sim::ipc_ns::trade_message& t) {
             // trade_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (t.replaced_order_id.get().value() != 0) {
+                auto totalview_replaced_traded = sim::to_totalview_replaced_traded(t);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_replaced_traded), sizeof totalview_replaced_traded);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_replaced_traded), sizeof totalview_replaced_traded);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_replaced_traded), sizeof totalview_replaced_traded);
+            }
             if (static_cast<char>(t.resting_display.get().value()) != 'N') {
                 auto totalview_order_executed = sim::to_totalview_order_executed(t);
                 totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_executed), sizeof totalview_order_executed);
@@ -163,17 +171,35 @@ int main(int argc, char** argv) {
         [](const sim::ipc_ns::order_refused_message&) {},
         [&](const sim::ipc_ns::order_replaced_message& w) {
             // order_replaced_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
-            if (static_cast<char>(w.display.get().value()) == 'Y' && w.quantity.get().value() != 0) {
+            if (static_cast<char>(w.showing.get().value()) == 'C' && static_cast<char>(w.arrival.get().value()) != 'Y') {
                 auto totalview_order_replace = sim::to_totalview_order_replace(w);
                 totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replace), sizeof totalview_order_replace);
                 sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replace), sizeof totalview_order_replace);
                 sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replace), sizeof totalview_order_replace);
             }
-            if (w.quantity.get().value() == 0 && static_cast<char>(w.display.get().value()) != 'N') {
+            if (static_cast<char>(w.showing.get().value()) == 'W' && static_cast<char>(w.arrival.get().value()) != 'Y') {
                 auto totalview_order_replaced_away = sim::to_totalview_order_replaced_away(w);
                 totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_away), sizeof totalview_order_replaced_away);
                 sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_away), sizeof totalview_order_replaced_away);
                 sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_away), sizeof totalview_order_replaced_away);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_moved = sim::to_totalview_order_replaced_moved(w);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_moved_add = sim::to_totalview_order_replaced_moved_add(w);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'A' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_added = sim::to_totalview_order_replaced_added(w);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
             }
             totalview.flush();
         },
@@ -188,7 +214,8 @@ int main(int argc, char** argv) {
             totalview.flush();
         },
         [](const sim::ipc_ns::cancel_pending_message&) {},
-        [](const sim::ipc_ns::reduce_refused_message&) {});
+        [](const sim::ipc_ns::reduce_refused_message&) {},
+        [](const sim::ipc_ns::instrument_message&) {});
 
     // MakerBasic's gateway: each client's session reaches the engine as framed Ipc messages.
     auto gatewaymakerbasic_emit = [&](const char* b, std::size_t n) {
@@ -212,7 +239,8 @@ int main(int argc, char** argv) {
         [&](const sim::ipc_ns::order_replaced_message& w) { gatewaymakerbasic.on_event(w); },
         [&](const sim::ipc_ns::order_reduced_message& y) { gatewaymakerbasic.on_event(y); },
         [&](const sim::ipc_ns::cancel_pending_message& g) { gatewaymakerbasic.on_event(g); },
-        [&](const sim::ipc_ns::reduce_refused_message& z) { gatewaymakerbasic.on_event(z); });
+        [&](const sim::ipc_ns::reduce_refused_message& z) { gatewaymakerbasic.on_event(z); },
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
 
     // TakerBasic's gateway: each client's session reaches the engine as framed Ipc messages.
     auto gatewaytakerbasic_emit = [&](const char* b, std::size_t n) {
@@ -236,7 +264,8 @@ int main(int argc, char** argv) {
         [&](const sim::ipc_ns::order_replaced_message& w) { gatewaytakerbasic.on_event(w); },
         [&](const sim::ipc_ns::order_reduced_message& y) { gatewaytakerbasic.on_event(y); },
         [&](const sim::ipc_ns::cancel_pending_message& g) { gatewaytakerbasic.on_event(g); },
-        [&](const sim::ipc_ns::reduce_refused_message& z) { gatewaytakerbasic.on_event(z); });
+        [&](const sim::ipc_ns::reduce_refused_message& z) { gatewaytakerbasic.on_event(z); },
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); });
 
     // Replay's gateway: each client's session reaches the engine as framed Ipc messages.
     auto gatewayreplay_emit = [&](const char* b, std::size_t n) {
@@ -260,7 +289,8 @@ int main(int argc, char** argv) {
         [&](const sim::ipc_ns::order_replaced_message& w) { gatewayreplay.on_event(w); },
         [&](const sim::ipc_ns::order_reduced_message& y) { gatewayreplay.on_event(y); },
         [&](const sim::ipc_ns::cancel_pending_message& g) { gatewayreplay.on_event(g); },
-        [&](const sim::ipc_ns::reduce_refused_message& z) { gatewayreplay.on_event(z); });
+        [&](const sim::ipc_ns::reduce_refused_message& z) { gatewayreplay.on_event(z); },
+        [&](const sim::ipc_ns::instrument_message& l) { gatewayreplay.on_event(l); });
 
     // Requests's gateway: each client's session reaches the engine as framed Ipc messages.
     auto gatewayrequests_emit = [&](const char* b, std::size_t n) {
@@ -284,7 +314,8 @@ int main(int argc, char** argv) {
         [&](const sim::ipc_ns::order_replaced_message& w) { gatewayrequests.on_event(w); },
         [&](const sim::ipc_ns::order_reduced_message& y) { gatewayrequests.on_event(y); },
         [&](const sim::ipc_ns::cancel_pending_message& g) { gatewayrequests.on_event(g); },
-        [&](const sim::ipc_ns::reduce_refused_message& z) { gatewayrequests.on_event(z); });
+        [&](const sim::ipc_ns::reduce_refused_message& z) { gatewayrequests.on_event(z); },
+        [&](const sim::ipc_ns::instrument_message& l) { gatewayrequests.on_event(l); });
 
     // The engine's events, framed onto every consumer's queue.
     auto event_emit = [&](const char* b, std::size_t n) {
@@ -303,6 +334,11 @@ int main(int argc, char** argv) {
     // order, each message stamped with its place in it and the time, and handed to the engine.
     auto sequencer_emit = [&](const char* b, std::size_t n) { sim::write_blocking(sequenced, b, n); };
     sim::components::Sequencer<decltype(sequencer_emit)> sequencer_component(sequencer_emit);
+    // The instrument store: each instrument the settings select of the venue's instruments file, said once as
+    // it starts, in the order selected, to the sequencer of the engine that trades it, which puts every one in its
+    // engine's order before anything else. A file not there, or a symbol it does not list, stops the venue here.
+    auto store_emit = [&](std::size_t, const char* b, std::size_t n) { sim::write_blocking(from_store, b, n); };
+    sim::components::Store<decltype(store_emit)> store_component(store_emit, sim::components::listed_or_stop(cfg.instruments_file, cfg.instruments_select));
 
     // Traders: each trades through the venue's own order entry, as a client session like any
     // other — its bytes reach the gateway over a queue instead of a socket.
@@ -390,7 +426,8 @@ int main(int argc, char** argv) {
     // One thread per component. Each owns its own state: the gateway its client sockets,
     // the engine its book, each feed its publisher — nothing is shared but the queues.
     sim::Component engine_thread("engine", [&] { return engine_component.step(sequenced); });
-    sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, to_sequencer_gatewayreplay, to_sequencer_gatewayrequests); });
+    sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, to_sequencer_gatewayreplay, to_sequencer_gatewayrequests); });
+    sim::Component store_thread("store", [&] { return store_component.step(); });
     sim::Component totalview_thread("totalview", [&] {
         const bool worked = to_totalview.read([&](std::string_view message) { if (const auto asked = sim::book_end_of(message)) totalview_rec.mark(*asked); totalview_events.on_message(message); });
         // A feed that has published nothing for a second says its session is alive, or over.
@@ -624,6 +661,7 @@ int main(int argc, char** argv) {
 
     engine_thread.start();
     sequencer_thread.start();
+    store_thread.start();   // before the day and the gateways, though its sequencer puts every instrument first whatever starts first
     totalview_thread.start();
     gatewaymakerbasic_thread.start();
     gatewaytakerbasic_thread.start();
@@ -640,20 +678,20 @@ int main(int argc, char** argv) {
     // same orders meet in the same order every time, whatever the threads' timing.
     if (!serve) {
         // Everyone is logged in before the first turn.
-        bool settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000));
+        bool settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000));
         for (int tick = 0; tick < 20; ++tick) {
             makerbasic_turn.ask();
             settled = makerbasic_turn.wait() && settled;
-            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
             takerbasic_turn.ask();
             settled = takerbasic_turn.wait() && settled;
-            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
             replay_turn.ask();
             settled = replay_turn.wait() && settled;
-            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
             requests_turn.ask();
             settled = requests_turn.wait() && settled;
-            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
         }
         if (!settled)
             std::puts("nasdaq-simulator: the run did not settle between turns — see the counts below");
@@ -690,7 +728,9 @@ int main(int argc, char** argv) {
     gatewayrequests_thread.stop();
     to_clients_gatewayrequests.close();
     from_requests.close();
+    store_thread.stop();
     sequencer_thread.stop();
+    from_store.close();
     to_sequencer_gatewaymakerbasic.close();
     to_sequencer_gatewaytakerbasic.close();
     to_sequencer_gatewayreplay.close();
