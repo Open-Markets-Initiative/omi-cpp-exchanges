@@ -7,6 +7,9 @@
 #include "../types/Side.hpp"
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
+#include "../types/TriggerPrice.hpp"
+#include "../types/OpenQuantity.hpp"
+#include "../types/Display.hpp"
 
 namespace nse::nsefo::matchingengine::ipc::v2026_session {
 
@@ -22,6 +25,9 @@ struct order_canceled_message {
     ipc_matchingengine::side side;
     ipc_matchingengine::price price;
     ipc_matchingengine::quantity quantity;
+    ipc_matchingengine::trigger_price trigger_price;
+    ipc_matchingengine::open_quantity open_quantity;
+    ipc_matchingengine::display display;
 
     // parse method
     static order_canceled_message* parse(std::byte* buffer) {
@@ -41,7 +47,10 @@ static_assert(offsetof(order_canceled_message, token) == 16, "unexpected offset 
 static_assert(offsetof(order_canceled_message, side) == 20, "unexpected offset of order_canceled_message::side");
 static_assert(offsetof(order_canceled_message, price) == 21, "unexpected offset of order_canceled_message::price");
 static_assert(offsetof(order_canceled_message, quantity) == 29, "unexpected offset of order_canceled_message::quantity");
-static_assert(sizeof(order_canceled_message) == 33, "unexpected sizeof order_canceled_message");
+static_assert(offsetof(order_canceled_message, trigger_price) == 33, "unexpected offset of order_canceled_message::trigger_price");
+static_assert(offsetof(order_canceled_message, open_quantity) == 41, "unexpected offset of order_canceled_message::open_quantity");
+static_assert(offsetof(order_canceled_message, display) == 49, "unexpected offset of order_canceled_message::display");
+static_assert(sizeof(order_canceled_message) == 50, "unexpected sizeof order_canceled_message");
 
 #pragma pack(pop)
 }

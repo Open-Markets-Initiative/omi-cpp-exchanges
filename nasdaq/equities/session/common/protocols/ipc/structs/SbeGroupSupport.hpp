@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <string_view>
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
 // A group's dimension: how long each entry's block is, and how many entries follow
 template <typename Header>

@@ -31,6 +31,10 @@ namespace sim {
 
 namespace ipc_ns = odx::odxequities::matchingengine::ipc::v2026;
 
+// The price the book's daily limits are taken from: the instrument's reference, as the venue
+// declares it.
+inline constexpr std::int64_t instrument_reference = 10000;
+
 // The changes of phase the trading day answers, as its chart names them.
 enum class PhaseChange : std::uint8_t { Start, PreOpen, Open, Halt, Close, Resume, End };
 
@@ -108,7 +112,7 @@ constexpr std::optional<matching::Lifetime> lifetime_of(Code code) {
 
 
 // Why the engine refused an order: its type, or how long it lives, is none the engine has.
-enum class Refusal { Lifetime, Phase, Halt };
+enum class Refusal { Lifetime, Phase, Tick, Limit, Lot, PostOnly, Halt };
 
 // What a server built straight over a book - a test's - does with an order it refuses, with
 // nobody to tell: says so, as the engine does of an order for an instrument it does not trade.
@@ -237,9 +241,14 @@ public:
         const std::byte* data = reinterpret_cast<const std::byte*>(bytes.data()) + 3;
         // Its place in the order the engine's sequencer put everything in: the next, or a message was
         // lost between them. One no sequencer numbered - a test's, put straight here - is read as it is.
+        // INTERIM (Replay.md case 2, until Omi.IpcStream stage H): past a gap nothing is applied.
+        if (gapped_) return false;
         if (const std::uint64_t sequence = sequence_of(bytes); sequence != 0) {
-            if (sequence != sequenced_ + 1)
-                std::printf("SEQUENCE GAP: expected %llu, read %llu\n", (unsigned long long)(sequenced_ + 1), (unsigned long long)sequence);
+            if (sequence != sequenced_ + 1) {
+                std::printf("SEQUENCE GAP: expected %llu, read %llu; the engine stops, applying nothing after %llu\n", (unsigned long long)(sequenced_ + 1), (unsigned long long)sequence, (unsigned long long)sequenced_);
+                gapped_ = true;
+                return false;
+            }
             sequenced_ = sequence;
         }
 
@@ -264,6 +273,8 @@ public:
                     m->price.get().value(),
                     m->quantity.get().value(),
                     *lifetime,
+                    static_cast<std::uint64_t>(m->minimum_quantity.get().value()),
+                    static_cast<char>(m->posting.get().value()) == 'P',
                 });
                 return true;
             }
@@ -293,6 +304,8 @@ public:
                     m->price.get().value(),
                     m->quantity.get().value(),
                     *lifetime,
+                    static_cast<std::uint64_t>(m->minimum_quantity.get().value()),
+                    static_cast<char>(m->posting.get().value()) == 'P',
                 };
                 // To the day, which replaces; an engine without one - a test's bare book - replaces nothing.
                 if constexpr (requires { engine_.on_replace(order, m->order_id.get().value()); })
@@ -329,6 +342,7 @@ private:
     Engine& engine_;
     OnRefused on_refused_;
     std::uint64_t sequenced_ = 0;   // the last place in its sequencer's order it read
+    bool          gapped_ = false;  // INTERIM (Replay.md case 2): a place came that was not the next, so it applies nothing more
 };
 
 // The event callback of a consumer that does not listen for that event.
@@ -443,14 +457,16 @@ inline void emit_canceled(Emit& emit, const matching::Order& order) {
     ipc_ns::order_canceled_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
+    m.cancel_reason.set(static_cast<std::remove_cvref_t<decltype(m.cancel_reason.get().value())>>(order.eliminated == matching::Elimination::Tick ? 'X' : order.eliminated == matching::Elimination::Limit ? 'X' : order.eliminated == matching::Elimination::Lot ? 'Z' : order.eliminated == matching::Elimination::PostOnly ? 'D' : 'U'));
     detail_ipc::emit_framed(emit, IpcType::OrderCanceled, m);
 }
 
 template <typename Emit>
-inline void emit_accepted(Emit& emit, const matching::Order& order) {
+inline void emit_accepted(Emit& emit, const matching::Order& order, bool done = false) {
     ipc_ns::order_accepted_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
+    m.order_state.set(static_cast<std::remove_cvref_t<decltype(m.order_state.get().value())>>(done ? 'D' : 'L'));
     detail_ipc::emit_framed(emit, IpcType::OrderAccepted, m);
 }
 
@@ -469,7 +485,7 @@ inline void emit_eliminated(Emit& emit, const matching::Order& order) {
 
 
 template <typename Emit>
-inline void emit_replaced(Emit& emit, std::uint64_t replaced, const matching::Order& order) {
+inline void emit_replaced(Emit& emit, std::uint64_t replaced, const matching::Order& order, bool done = false) {
     ipc_ns::order_replaced_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(replaced);
@@ -478,6 +494,7 @@ inline void emit_replaced(Emit& emit, std::uint64_t replaced, const matching::Or
     m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>(order.side == matching::Side::Buy ? 'B' : 'S'));
     m.price.set(order.price);
     m.quantity.set(static_cast<std::uint32_t>(order.qty));
+    m.order_state.set(static_cast<std::remove_cvref_t<decltype(m.order_state.get().value())>>(done ? 'D' : 'L'));
     detail_ipc::emit_framed(emit, IpcType::OrderReplaced, m);
 }
 
@@ -489,7 +506,7 @@ inline void emit_refused(Emit& emit, const matching::Order& order, Refusal reaso
     ipc_ns::order_refused_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
-    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Lifetime ? 'O' : reason == Refusal::Phase ? 'R' : 'H'));
+    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Lifetime ? 'O' : reason == Refusal::Phase ? 'R' : reason == Refusal::Halt ? 'H' : reason == Refusal::Tick ? 'X' : reason == Refusal::Limit ? 'X' : reason == Refusal::Lot ? 'Z' : 'D'));
     detail_ipc::emit_framed(emit, IpcType::OrderRefused, m);
 }
 

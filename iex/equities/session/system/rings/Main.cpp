@@ -24,8 +24,6 @@ int main(int argc, char** argv) {
         else        sim::IpcRing::discard("gatewaymakerbasic -> sequencer");
         if (create) sim::IpcRing::create("gatewaytakerbasic -> sequencer");
         else        sim::IpcRing::discard("gatewaytakerbasic -> sequencer");
-        if (create) sim::IpcRing::create("day -> sequencer");
-        else        sim::IpcRing::discard("day -> sequencer");
         if (create) sim::IpcRing::create("store -> sequencer");
         else        sim::IpcRing::discard("store -> sequencer");
         if (create) sim::IpcRing::create("sequencer -> engine");
@@ -40,6 +38,12 @@ int main(int argc, char** argv) {
         else        sim::IpcRing::discard("engine -> tops");
         if (create) sim::IpcRing::create("engine -> deepplus");
         else        sim::IpcRing::discard("engine -> deepplus");
+        if (create) sim::MessageRing::create("deep -> deepsnap");
+        else        sim::MessageRing::discard("deep -> deepsnap");
+        if (create) sim::MessageRing::create("tops -> topssnap");
+        else        sim::MessageRing::discard("tops -> topssnap");
+        if (create) sim::MessageRing::create("deepplus -> deepplussnap");
+        else        sim::MessageRing::discard("deepplus -> deepplussnap");
         if (create) sim::MessageRing::create("gatewaymakerbasic -> makerbasic");
         else        sim::MessageRing::discard("gatewaymakerbasic -> makerbasic");
         if (create) sim::MessageRing::create("makerbasic -> gatewaymakerbasic");
@@ -53,6 +57,6 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    std::printf("iex-rings: %s 14 links\n", create ? "created" : "discarded");
+    std::printf("iex-rings: %s 16 links\n", create ? "created" : "discarded");
     return 0;
 }

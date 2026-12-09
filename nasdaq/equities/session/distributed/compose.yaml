@@ -107,18 +107,43 @@ services:
         ports:
             - "15118:15118"   # FixTaker's order entry
 
-    # The book, on its own: what the venue matches should fail by itself.
-    engine:
+    # The books of enginea, one of the engines the venue composes over its symbols, on their own:
+    # one engine failing is not another's.
+    enginea:
         <<: *component
-        entrypoint: ["./nasdaq_distributed_engine"]
+        entrypoint: ["./nasdaq_distributed_enginea"]
         labels:
             nasdaq.tier: "matching"
 
-    # The sequencer of engine: everything bound for it, from every gateway and the day, put in
-    # one order and stamped. It sits beside its engine, and keeps no book.
-    sequencer:
+    # The books of engineb, one of the engines the venue composes over its symbols, on their own:
+    # one engine failing is not another's.
+    engineb:
         <<: *component
-        entrypoint: ["./nasdaq_distributed_sequencer"]
+        entrypoint: ["./nasdaq_distributed_engineb"]
+        labels:
+            nasdaq.tier: "matching"
+
+    # The outbound sequencer: every engine's events put in one order, the venue's matches numbered once,
+    # on their way to the gateways and the feeds. It keeps no book.
+    outbound:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_outbound"]
+        labels:
+            nasdaq.tier: "matching"
+
+    # The sequencer of enginea: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencera:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_sequencera"]
+        labels:
+            nasdaq.tier: "matching"
+
+    # The sequencer of engineb: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencerb:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_sequencerb"]
         labels:
             nasdaq.tier: "matching"
 

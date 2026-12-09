@@ -19,6 +19,7 @@
 #include "../ipc/structs/CancelOrderMessage.hpp"
 #include "../ipc/structs/ReplaceOrderMessage.hpp"
 #include "../ipc/structs/TradeMessage.hpp"
+#include "../ipc/structs/TradeBrokenMessage.hpp"
 #include "../ipc/structs/OrderCanceledMessage.hpp"
 #include "../ipc/structs/OrderEliminatedMessage.hpp"
 #include "../ipc/structs/OrderReplacedMessage.hpp"
@@ -45,6 +46,7 @@ struct Tag {
     static constexpr std::uint32_t CxlRejResponseTo = 434;
     static constexpr std::uint32_t ExecID = 17;
     static constexpr std::uint32_t ExecInst = 18;
+    static constexpr std::uint32_t ExecRefID = 19;
     static constexpr std::uint32_t ExecTransType = 20;
     static constexpr std::uint32_t ExecType = 150;
     static constexpr std::uint32_t ExpireTime = 126;
@@ -64,6 +66,7 @@ struct Tag {
     static constexpr std::uint32_t OrderID = 37;
     static constexpr std::uint32_t OrderQty = 38;
     static constexpr std::uint32_t OrigClOrdID = 41;
+    static constexpr std::uint32_t OrigTime = 42;
     static constexpr std::uint32_t PegDifference = 211;
     static constexpr std::uint32_t Price = 44;
     static constexpr std::uint32_t SecondaryOrderID = 198;
@@ -77,77 +80,41 @@ struct Tag {
 };
 
 // A UTCTimestamp, YYYYMMDD-HH:MM:SS with up to nine places of a second, as nanoseconds since the
-
 // epoch: the days from the civil date by Howard Hinnant's days-from-civil algorithm. 0 where the
-
 // request carries none, or text that is no timestamp.
-
 inline std::int64_t utc_nanos(std::string_view text) {
-
     if (text.size() < 17 || text[8] != '-' || text[11] != ':' || text[14] != ':') return 0;
-
     constexpr std::size_t at[6] = { 0, 4, 6, 9, 12, 15 };
-
     constexpr std::size_t width[6] = { 4, 2, 2, 2, 2, 2 };
-
     std::int64_t part[6] = {};
-
     for (std::size_t which = 0; which < 6; ++which) {
-
         for (std::size_t digit = 0; digit < width[which]; ++digit) {
-
             const char c = text[at[which] + digit];
-
             if (c < '0' || c > '9') return 0;
-
             part[which] = part[which] * 10 + (c - '0');
-
         }
-
     }
-
     const auto [year, month, day, hour, minute, second] = part;
-
     if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60) return 0;
 
-
-
     std::int64_t fraction = 0;
-
     std::size_t places = 0;
-
     if (text.size() > 17) {
-
         if (text[17] != '.' || text.size() == 18 || text.size() > 27) return 0;
-
         for (std::size_t digit = 18; digit < text.size(); ++digit, ++places) {
-
             if (text[digit] < '0' || text[digit] > '9') return 0;
-
             fraction = fraction * 10 + (text[digit] - '0');
-
         }
-
     }
-
     for (; places < 9; ++places) fraction *= 10;
 
-
-
     const std::int64_t shifted = month <= 2 ? year - 1 : year;
-
     const std::int64_t era = (shifted >= 0 ? shifted : shifted - 399) / 400;
-
     const std::int64_t of_era = shifted - era * 400;
-
     const std::int64_t of_year = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
-
     const std::int64_t days = era * 146'097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719'468;
-
     return ((days * 86'400 + hour * 3'600 + minute * 60 + second) * 1'000'000'000) + fraction;
-
 }
-
 
 // An order the gateway admitted: its id, the client's reference to it, the shares still open,
 // the comp id's session that entered it, which its reports go to, and the Account that owns it -
@@ -180,6 +147,9 @@ struct Order {
     char display = 0;   // whether the engine was told to show it, its own code
     std::uint64_t executed_value = 0;   // each execution's price times its shares, summed: what its average price is read from
     char status = 0;   // FIX's OrdStatus once it has left the book - 2 filled, 4 canceled, 8 rejected - and 0 while it is open
+    struct Fill { std::uint64_t report = 0; std::int64_t time = 0; };   // a fill told of it: the report it was told in, and when the match was made
+    std::map<std::uint64_t, Fill> fills{};   // its fills, by the engine's number for the match: what a match broken names
+    Fill busted{};   // the fill a match broken is answered about
 };
 
 // The quantity a replace leaves open. FIX's OrderQty is the order's total, executions included,
@@ -222,6 +192,7 @@ inline ipc_ns::cancel_order_message to_fix_cancel_order(std::string_view m, cons
     (void)order;
     ipc_ns::cancel_order_message out{};
     out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.id));
+    out.symbol.set(protocol::field(m, Tag::Symbol));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -885,7 +856,7 @@ inline void to_fix_rejected_h(protocol::Writer& out, std::string_view m, const O
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"2"});
-    out.put(Tag::Text, std::string_view{"Exchange closed"});
+    out.put(Tag::Text, std::string_view{"SymbolHalted"});
 }
 
 // NewOrderSingle -> ExecutionReport  (IexEquities.Ipc.Transforms.xml: fix_rejected_t)
@@ -1154,6 +1125,48 @@ inline void to_fix_partially_filled_aggressor(protocol::Writer& out, const ipc_n
     out.put(Tag::ContraBroker, std::string_view{"IEXG"});
     out.put(Tag::NoContraBrokers, std::string_view{"1"});
     out.put(Tag::LastLiquidityInd, [](char value) { switch (value) { case 'N': return '2'; default: return '4'; } }(static_cast<char>(m.auction.get().value())));
+}
+
+// trade_broken_message -> IEXTradeBust  (IexEquities.Ipc.Transforms.xml: fix_trade_bust_resting)
+inline void to_fix_trade_bust_resting(protocol::Writer& out, const ipc_ns::trade_broken_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::ClOrdID, std::string_view{order.reference});
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    out.put(Tag::ExecRefID, static_cast<std::int64_t>(order.busted.report));
+    out.put(Tag::ExecTransType, std::string_view{"1"});
+    out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
+    out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put_time(Tag::OrigTime, order.busted.time);
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
+    out.put(Tag::ContraBroker, std::string_view{"IEXG"});
+    out.put(Tag::NoContraBrokers, std::string_view{"1"});
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+}
+
+// trade_broken_message -> IEXTradeBust  (IexEquities.Ipc.Transforms.xml: fix_trade_bust_aggressor)
+inline void to_fix_trade_bust_aggressor(protocol::Writer& out, const ipc_ns::trade_broken_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::ClOrdID, std::string_view{order.reference});
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    out.put(Tag::ExecRefID, static_cast<std::int64_t>(order.busted.report));
+    out.put(Tag::ExecTransType, std::string_view{"1"});
+    out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
+    out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put_time(Tag::OrigTime, order.busted.time);
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
+    out.put(Tag::ContraBroker, std::string_view{"IEXG"});
+    out.put(Tag::NoContraBrokers, std::string_view{"1"});
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
 }
 
 // order_canceled_message -> ExecutionReport  (IexEquities.Ipc.Transforms.xml: fix_aiq_canceled)
@@ -1465,18 +1478,37 @@ public:
             found->second.executed_value += static_cast<std::uint64_t>(m.price.get().value()) * m.quantity.get().value();
             Order answered = found->second;
             answered.remaining -= std::min<std::uint64_t>(m.quantity.get().value(), answered.remaining);
-            if (answered.remaining == 0) respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_filled_resting(out, m, answered, now, reported()); }, now);
-            if (answered.remaining != 0) respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_partially_filled_resting(out, m, answered, now, reported()); }, now);
+            if (answered.remaining == 0) { const std::uint64_t report = reported(); respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_filled_resting(out, m, answered, now, report); }, now); found->second.fills[m.execution_id.get().value()] = Order::Fill{ report, static_cast<std::int64_t>(m.timestamp.get().value()) }; }
+            if (answered.remaining != 0) { const std::uint64_t report = reported(); respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_partially_filled_resting(out, m, answered, now, report); }, now); found->second.fills[m.execution_id.get().value()] = Order::Fill{ report, static_cast<std::int64_t>(m.timestamp.get().value()) }; }
         }
         if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) {
             found->second.executed_value += static_cast<std::uint64_t>(m.price.get().value()) * m.quantity.get().value();
             Order answered = found->second;
             answered.remaining -= std::min<std::uint64_t>(m.quantity.get().value(), answered.remaining);
-            if (answered.remaining == 0) respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_filled_aggressor(out, m, answered, now, reported()); }, now);
-            if (answered.remaining != 0) respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_partially_filled_aggressor(out, m, answered, now, reported()); }, now);
+            if (answered.remaining == 0) { const std::uint64_t report = reported(); respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_filled_aggressor(out, m, answered, now, report); }, now); found->second.fills[m.execution_id.get().value()] = Order::Fill{ report, static_cast<std::int64_t>(m.timestamp.get().value()) }; }
+            if (answered.remaining != 0) { const std::uint64_t report = reported(); respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_partially_filled_aggressor(out, m, answered, now, report); }, now); found->second.fills[m.execution_id.get().value()] = Order::Fill{ report, static_cast<std::int64_t>(m.timestamp.get().value()) }; }
         }
         fill(m.resting_order_id.get().value(), m.quantity.get().value());
         fill(m.aggressor_order_id.get().value(), m.quantity.get().value());
+    }
+
+    // The engine's trade_broken_message: a match broken, answered to the client owning each order it names about the fill it breaks.
+    void on_event(const ipc_ns::trade_broken_message& m) {
+        const auto now = clock_();
+        if (const Order* found = traded(m.resting_order_id.get().value()); found != nullptr) {
+            if (const auto fill = found->fills.find(m.execution_id.get().value()); fill != found->fills.end()) {
+                Order answered = *found;
+                answered.busted = fill->second;
+                respond(answered.client, "UCC", [&](protocol::Writer& out) { to_fix_trade_bust_resting(out, m, answered, now, reported()); }, now);
+            }
+        }
+        if (const Order* found = traded(m.aggressor_order_id.get().value()); found != nullptr) {
+            if (const auto fill = found->fills.find(m.execution_id.get().value()); fill != found->fills.end()) {
+                Order answered = *found;
+                answered.busted = fill->second;
+                respond(answered.client, "UCC", [&](protocol::Writer& out) { to_fix_trade_bust_aggressor(out, m, answered, now, reported()); }, now);
+            }
+        }
     }
 
     // The engine's order_canceled_message: answered to the session that entered each order it names, as the event leaves it.
@@ -1873,7 +1905,15 @@ private:
         if (found == orders_.end()) return;
         closed_[{ found->second.client, found->second.reference }] = { id, status };
         references_.erase({ found->second.client, found->second.reference });
+        if (!found->second.fills.empty()) { traded_.insert(orders_.extract(found)); return; }   // kept the day, for a match broken's answer
         orders_.erase(found);
+    }
+
+    // An order the gateway holds open, or closed after it traded; none where it holds neither.
+    const Order* traded(std::uint64_t id) const {
+        if (const auto open = orders_.find(id); open != orders_.end()) return &open->second;
+        if (const auto kept = traded_.find(id); kept != traded_.end()) return &kept->second;
+        return nullptr;
     }
 
     Emit emit_;
@@ -1893,6 +1933,7 @@ private:
     std::map<std::string, std::string, std::less<>> credentials_;
     std::size_t account_;   // the Account its port is bound to: the gateway's place among the venue's gateways
     std::map<std::uint64_t, Order> orders_;
+    std::map<std::uint64_t, Order> traded_;   // orders that traded and have closed, kept the day: a match broken is told their owners
     std::map<std::pair<std::size_t, std::string>, std::uint64_t, std::less<>> references_;
     struct Closed { std::uint64_t id = 0; char status = 0; };   // an order that has left the book, and how it ended
     std::map<std::pair<std::size_t, std::string>, Closed, std::less<>> closed_;   // the day's orders that have left the book, which a late request is refused naming

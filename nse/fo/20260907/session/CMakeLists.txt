@@ -16,6 +16,13 @@ foreach(entry ${SIM_ENTRIES})
     endif()
 endforeach()
 
+# Its order entry seals each message (Envelope.hpp): Md5 and Aes 256 Gcm from OpenSSL's libcrypto,
+# linked for every target below, as any of them may hold the session.
+# Its gateway router listens over Tls (net/Tls.hpp): OpenSSL's libssl, linked for every target below,
+# as any of them may hold the gateway.
+find_package(OpenSSL REQUIRED)
+link_libraries(OpenSSL::Crypto OpenSSL::SSL)
+
 add_executable(nse_simulator process/main.cpp)
 target_include_directories(nse_simulator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 
@@ -59,6 +66,10 @@ add_executable(nse_system_gateway system/gateway/Main.cpp)
 target_include_directories(nse_system_gateway PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nse_system_gateway PRIVATE Boost::program_options Threads::Threads)
 
+add_executable(nse_system_gatewaynnfdirect system/gatewaynnfdirect/Main.cpp)
+target_include_directories(nse_system_gatewaynnfdirect PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nse_system_gatewaynnfdirect PRIVATE Boost::program_options Threads::Threads)
+
 add_executable(nse_system_engine system/engine/Main.cpp)
 target_include_directories(nse_system_engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nse_system_engine PRIVATE Boost::program_options Threads::Threads)
@@ -87,9 +98,17 @@ add_executable(nse_system_takerbasic system/takerbasic/Main.cpp)
 target_include_directories(nse_system_takerbasic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nse_system_takerbasic PRIVATE Boost::program_options Threads::Threads)
 
+add_executable(nse_system_directmaker system/directmaker/Main.cpp)
+target_include_directories(nse_system_directmaker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nse_system_directmaker PRIVATE Boost::program_options Threads::Threads)
+
 add_executable(nse_distributed_gateway distributed/gateway/Main.cpp)
 target_include_directories(nse_distributed_gateway PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nse_distributed_gateway PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nse_distributed_gatewaynnfdirect distributed/gatewaynnfdirect/Main.cpp)
+target_include_directories(nse_distributed_gatewaynnfdirect PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nse_distributed_gatewaynnfdirect PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(nse_distributed_engine distributed/engine/Main.cpp)
 target_include_directories(nse_distributed_engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
@@ -118,3 +137,7 @@ target_link_libraries(nse_distributed_makerbasic PRIVATE Boost::program_options 
 add_executable(nse_distributed_takerbasic distributed/takerbasic/Main.cpp)
 target_include_directories(nse_distributed_takerbasic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nse_distributed_takerbasic PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nse_distributed_directmaker distributed/directmaker/Main.cpp)
+target_include_directories(nse_distributed_directmaker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nse_distributed_directmaker PRIVATE Boost::program_options Threads::Threads)

@@ -72,13 +72,13 @@ int main(int argc, char** argv) {
             },
             [&](const sim::ipc_ns::order_canceled_message& c) {
                 // order_canceled_message -> the feeds its transforms declare (NseFo.Session.Ipc.Transforms.xml).
-                if (c.price.get().has_value()) {
+                if (c.trigger_price.get().value() == 0 && c.price.get().has_value()) {
                     auto mtbt_order_cancellation = sim::to_mtbt_order_cancellation(c);
                     mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_cancellation), sizeof mtbt_order_cancellation);
                     sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_cancellation), sizeof mtbt_order_cancellation);
                     sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_cancellation), sizeof mtbt_order_cancellation);
                 }
-                if (!c.price.get().has_value()) {
+                if (!c.price.get().has_value() && static_cast<char>(c.display.get().value()) != 'N') {
                     auto mtbt_order_cancellation_market = sim::to_mtbt_order_cancellation_market(c);
                     mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_cancellation_market), sizeof mtbt_order_cancellation_market);
                     sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_cancellation_market), sizeof mtbt_order_cancellation_market);
@@ -89,13 +89,13 @@ int main(int argc, char** argv) {
             [](const sim::ipc_ns::order_accepted_message&) {},
             [&](const sim::ipc_ns::order_eliminated_message& e) {
                 // order_eliminated_message -> the feeds its transforms declare (NseFo.Session.Ipc.Transforms.xml).
-                if (e.price.get().has_value()) {
+                if (e.trigger_price.get().value() == 0 && e.price.get().has_value()) {
                     auto mtbt_order_elimination = sim::to_mtbt_order_elimination(e);
                     mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_elimination), sizeof mtbt_order_elimination);
                     sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_elimination), sizeof mtbt_order_elimination);
                     sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_elimination), sizeof mtbt_order_elimination);
                 }
-                if (!e.price.get().has_value()) {
+                if (!e.price.get().has_value() && static_cast<char>(e.display.get().value()) != 'N') {
                     auto mtbt_order_elimination_market = sim::to_mtbt_order_elimination_market(e);
                     mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_elimination_market), sizeof mtbt_order_elimination_market);
                     sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_elimination_market), sizeof mtbt_order_elimination_market);
@@ -109,21 +109,28 @@ int main(int argc, char** argv) {
             [](const sim::ipc_ns::imbalance_indicated_message&) {},
             [&](const sim::ipc_ns::order_replaced_message& w) {
                 // order_replaced_message -> the feeds its transforms declare (NseFo.Session.Ipc.Transforms.xml).
-                if (w.price.get().has_value()) {
+                if (w.trigger_price.get().value() == 0 && w.price.get().has_value()) {
                     auto mtbt_order_modification = sim::to_mtbt_order_modification(w);
                     mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_modification), sizeof mtbt_order_modification);
                     sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_modification), sizeof mtbt_order_modification);
                     sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_modification), sizeof mtbt_order_modification);
                 }
-                if (!w.price.get().has_value()) {
+                if (!w.price.get().has_value() && static_cast<char>(w.display.get().value()) != 'N') {
                     auto mtbt_order_modification_market = sim::to_mtbt_order_modification_market(w);
                     mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_modification_market), sizeof mtbt_order_modification_market);
                     sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_modification_market), sizeof mtbt_order_modification_market);
                     sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_modification_market), sizeof mtbt_order_modification_market);
                 }
+                if (w.trigger_price.get().value() != 0) {
+                    auto mtbt_order_withheld = sim::to_mtbt_order_withheld(w);
+                    mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_withheld), sizeof mtbt_order_withheld);
+                    sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_withheld), sizeof mtbt_order_withheld);
+                    sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_withheld), sizeof mtbt_order_withheld);
+                }
                 mtbt.flush();
             },
-            [](const sim::ipc_ns::cancel_refused_message&) {});
+            [](const sim::ipc_ns::cancel_refused_message&) {},
+            [](const sim::ipc_ns::order_triggered_message&) {});
 
         std::printf("nse-mtbt: publishing to %s:%u\n", cfg.mtbt_feed.host.c_str(), (unsigned)cfg.mtbt_feed.port);
 

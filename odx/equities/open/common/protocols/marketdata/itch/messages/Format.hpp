@@ -13,6 +13,8 @@
 #include "OrderExecutedMessage.hpp"
 #include "OrderDeletedMessage.hpp"
 #include "OrderReplacedMessage.hpp"
+#include "../structs/PacketHeader.hpp"
+#include "../structs/MessageHeader.hpp"
 
 namespace odx::odxequities::pts::itch::v2_2 {
 

@@ -7,19 +7,19 @@
 #include "../types/Symbol.hpp"
 #include "../types/Quantity.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct reduce_order_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::sequence sequence;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::quantity quantity;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::sequence sequence;
+    ipc_sessionmatchingengine::order_id order_id;
+    ipc_sessionmatchingengine::symbol symbol;
+    ipc_sessionmatchingengine::quantity quantity;
 
     // parse method
     static reduce_order_message* parse(std::byte* buffer) {

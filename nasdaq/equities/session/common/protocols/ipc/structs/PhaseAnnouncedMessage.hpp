@@ -11,23 +11,23 @@
 #include "../types/CollarLower.hpp"
 #include "../types/CollarExtension.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct phase_announced_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::announcement announcement;
-    ipc_matchingengine::reason reason;
-    ipc_matchingengine::release release;
-    ipc_matchingengine::collar_reference collar_reference;
-    ipc_matchingengine::collar_upper collar_upper;
-    ipc_matchingengine::collar_lower collar_lower;
-    ipc_matchingengine::collar_extension collar_extension;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::symbol symbol;
+    ipc_sessionmatchingengine::announcement announcement;
+    ipc_sessionmatchingengine::reason reason;
+    ipc_sessionmatchingengine::release release;
+    ipc_sessionmatchingengine::collar_reference collar_reference;
+    ipc_sessionmatchingengine::collar_upper collar_upper;
+    ipc_sessionmatchingengine::collar_lower collar_lower;
+    ipc_sessionmatchingengine::collar_extension collar_extension;
 
     // parse method
     static phase_announced_message* parse(std::byte* buffer) {

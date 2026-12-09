@@ -10,7 +10,16 @@
 #include "MatchingEngine.hpp"
 #include "protocols/orderentry/FixWire.hpp"
 #include "protocols/orderentry/FixAcceptor.hpp"
-#include "SnapServer.hpp"
+#include <algorithm>
+#include <functional>
+#include <string>
+#include <type_traits>
+#include "protocols/replay/deepsnap/ReplayServer.hpp"
+#include "protocols/replay/deepsnap/SnapClient.hpp"
+#include "protocols/replay/topssnap/ReplayServer.hpp"
+#include "protocols/replay/topssnap/SnapClient.hpp"
+#include "protocols/replay/deepplussnap/ReplayServer.hpp"
+#include "protocols/replay/deepplussnap/SnapClient.hpp"
 #include "protocols/marketdata/tops/messages/SystemEventMessage.hpp"
 #include "protocols/marketdata/tops/messages/SecurityDirectoryMessage.hpp"
 #include "protocols/marketdata/tops/messages/TradingStatusMessage.hpp"
@@ -32,6 +41,9 @@
 #include "protocols/ipc/structs/OrderRestedMessage.hpp"
 #include "protocols/ipc/structs/OrderCanceledMessage.hpp"
 #include "protocols/ipc/structs/TradeMessage.hpp"
+#include "protocols/ipc/structs/BreakTradeMessage.hpp"
+#include "protocols/ipc/structs/AdjustScheduleMessage.hpp"
+#include "protocols/ipc/structs/TradeBrokenMessage.hpp"
 #include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
 #include "protocols/ipc/structs/OrderRefusedMessage.hpp"
 #include "protocols/ipc/structs/CancelRefusedMessage.hpp"
@@ -193,60 +205,272 @@ BOOST_AUTO_TEST_CASE(fix_acceptor_refuses_a_logon_for_another_target) {
     BOOST_CHECK(session.ended());
     BOOST_CHECK_EQUAL(asked, 0);
 }
-// --- Snap snapshot (replay) service ---
+// --- Snapshots asked by a request answered with a Start: what each serves, as a client of its own reads it ---
 
-static std::vector<char> snap_request(std::uint64_t minimum = 0) {
-    std::vector<char> req(3 + 40 + 4 + 4 + 8, '\0');
-    std::uint16_t len = static_cast<std::uint16_t>(req.size() - 2);
-    std::memcpy(req.data(), &len, 2);
-    req[2] = snap::MessageType::SnapshotRequest;
-    std::memcpy(req.data() + 3 + 40 + 4 + 4, &minimum, 8);
-    return req;
+namespace {
+// A field written as its type holds it.
+template <typename Field, typename Value>
+void started_put(Field& field, Value value) { field.set(static_cast<std::remove_cvref_t<decltype(field.get().value())>>(value)); }
 }
 
-BOOST_AUTO_TEST_CASE(snap_serves_start_data_end) {
-    snap::SnapServer server;
-    const char seg1[] = "SEGMENT-ONE";
-    const char seg2[] = "SEGMENT-TWO!";
-    server.on_segment(seg1, sizeof seg1 - 1);
-    server.on_segment(seg2, sizeof seg2 - 1);
+// DeepSnap: one message of each kind its snapshot keeps the latest of - security_directory_message, system_event_message, trading_status_message, security_event_message, operational_halt_status_message, short_sale_price_test_status_message, official_price_message, retail_liquidity_indicator_message -
+// served as a Start saying every byte of the response, each message whole in a Data, and an End saying the last.
+BOOST_AUTO_TEST_CASE(VerifyDeepSnapServesStartDataEnd) {
+    sim::replay::deepsnap::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    auto publish = [&](const auto& message) {
+        published.emplace_back(reinterpret_cast<const char*>(&message), sizeof message);
+        service.on_message(reinterpret_cast<const char*>(&message), sizeof message);
+    };
+    publish(::iex::iexequities::deep::iextp::v1_08::security_directory_message{});
+    publish(::iex::iexequities::deep::iextp::v1_08::system_event_message{});
+    publish(::iex::iexequities::deep::iextp::v1_08::trading_status_message{});
+    publish(::iex::iexequities::deep::iextp::v1_08::security_event_message{});
+    publish(::iex::iexequities::deep::iextp::v1_08::operational_halt_status_message{});
+    publish(::iex::iexequities::deep::iextp::v1_08::short_sale_price_test_status_message{});
+    publish(::iex::iexequities::deep::iextp::v1_08::official_price_message{});
+    publish(::iex::iexequities::deep::iextp::v1_08::retail_liquidity_indicator_message{});
 
-    std::vector<char> types;
-    std::size_t data_bytes = 0;
-    auto req = snap_request();
-    bool ok = server.on_message(std::string_view(req.data(), req.size()),
-        [&](const char* b, std::size_t n) {
-            types.push_back(b[2]);
-            if (b[2] == snap::MessageType::SnapshotData) data_bytes += n - 3;
-        });
+    struct watcher {
+        std::vector<char> kinds;   // s start, d data, e end, r refused, in the order told
+        std::uint64_t length = 0, bytes = 0, number = 0;
+        std::vector<std::string> data;
+        void refused(long long, std::string_view frame) { kinds.push_back('r'); bytes += frame.size(); }
+        void started(std::uint64_t whole, std::string_view frame) { kinds.push_back('s'); length = whole; bytes += frame.size(); }
+        void message(std::string_view frame) { kinds.push_back('d'); data.emplace_back(frame); bytes += frame.size(); }
+        void ended(std::uint64_t last, std::string_view frame) { kinds.push_back('e'); number = last; bytes += frame.size(); }
+    };
+    watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepsnap::snap::Client<decltype(to_service), watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.stream());
+    service.pump();
+    service.disconnect(session);
 
-    BOOST_REQUIRE(ok);
-    BOOST_REQUIRE_EQUAL(types.size(), 4u);   // s, d, d, x
-    BOOST_CHECK_EQUAL(types.front(), snap::MessageType::SnapshotStart);
-    BOOST_CHECK_EQUAL(types[1], snap::MessageType::SnapshotData);
-    BOOST_CHECK_EQUAL(types[2], snap::MessageType::SnapshotData);
-    BOOST_CHECK_EQUAL(types.back(), snap::MessageType::SnapshotEnd);
-    BOOST_CHECK_EQUAL(data_bytes, (sizeof seg1 - 1) + (sizeof seg2 - 1));   // segments verbatim
+    BOOST_REQUIRE_EQUAL(watched.kinds.size(), 10u);
+    BOOST_CHECK_EQUAL(watched.kinds.front(), 's');
+    BOOST_CHECK_EQUAL(watched.kinds.back(), 'e');
+    BOOST_CHECK_EQUAL(watched.length, watched.bytes);
+    BOOST_CHECK_EQUAL(watched.number, 8u);
+    // Each message published is carried whole, once, at the end of a Data of its own.
+    BOOST_REQUIRE_EQUAL(watched.data.size(), 8u);
+    for (const auto& frame : watched.data) {
+        const auto carried = std::find_if(published.begin(), published.end(), [&](const std::string& message) { return frame.size() > message.size() && frame.ends_with(message); });
+        BOOST_REQUIRE(carried != published.end());
+        published.erase(carried);
+    }
+    BOOST_CHECK(published.empty());
 }
 
-BOOST_AUTO_TEST_CASE(snap_rejects_unknown_and_unavailable) {
-    snap::SnapServer server;
+// DeepSnap: a frame that is not its request is refused 'U', another stream 'S', a message not yet published 'R';
+// each is answered by the refusal alone.
+BOOST_AUTO_TEST_CASE(VerifyDeepSnapRefusesWhatItDoesNotServe) {
+    sim::replay::deepsnap::Server<std::function<void(const char*, std::size_t)>> service("");
+    { const ::iex::iexequities::deep::iextp::v1_08::security_directory_message message{}; service.on_message(reinterpret_cast<const char*>(&message), sizeof message); }
+    // What a connection sending these bytes is answered, frame by frame as the service's model frames it.
+    auto answered = [&](const char* bytes, std::size_t length) {
+        std::string received;
+        const auto session = service.connect([&](const char* b, std::size_t n) { received.append(b, n); });
+        service.on_bytes(session, bytes, length);
+        service.pump();
+        service.disconnect(session);
+        return received;
+    };
+    auto refused = [&](const std::string& received, long long reason) {
+        BOOST_REQUIRE_GT(received.size(), 2u);
+        BOOST_CHECK_EQUAL(received[2], 'e');
+        const auto& r = *::iex::iexequities::deep::snap::v1_6::error_response_message::parse(reinterpret_cast<const std::byte*>(received.data()));
+        BOOST_CHECK_EQUAL(static_cast<long long>(r.fields.reject_reason_code.get().value()), reason);
+        BOOST_CHECK_EQUAL(received.size(), std::size_t(static_cast<std::size_t>(::iex::iexequities::deep::snap::v1_6::message_header::parse(reinterpret_cast<const std::byte*>(received.data()))->message_length.get().value()) + 2));   // the refusal alone
+    };
+    auto ask = [&](std::uint64_t stream, std::uint64_t minimum, bool kind) {
+        ::iex::iexequities::deep::snap::v1_6::snapshot_request_message asking{};
+        started_put(asking.fields.session_id, stream);
+        started_put(asking.fields.minimum_sequence_number, minimum);
+        std::string bytes(reinterpret_cast<const char*>(&asking), sizeof asking);
+        if (!kind) bytes[2] = '?';   // not its request
+        return answered(bytes.data(), bytes.size());
+    };
 
-    // Unknown message type -> ErrorResponse 'U'.
-    char bad[4] = { 2, 0, 'z', 0 };
-    char reason = 0; char rtype = 0;
-    server.on_message(std::string_view(bad, 4),
-        [&](const char* b, std::size_t) { rtype = b[2]; reason = b[3]; });
-    BOOST_CHECK_EQUAL(rtype, snap::MessageType::ErrorResponse);
-    BOOST_CHECK_EQUAL(reason, snap::RejectReason::UnknownMessage);
-
-    // Minimum sequence beyond what the server has -> 'R' Snapshot Not Yet Available.
-    auto req = snap_request(/*minimum*/99);
-    server.on_message(std::string_view(req.data(), req.size()),
-        [&](const char* b, std::size_t) { rtype = b[2]; reason = b[3]; });
-    BOOST_CHECK_EQUAL(rtype, snap::MessageType::ErrorResponse);
-    BOOST_CHECK_EQUAL(reason, snap::RejectReason::NotYetAvailable);
+    refused(ask(service.stream(), 0, false), 'U');
+    refused(ask(service.stream() + 1, 0, true), 'S');
+    refused(ask(service.stream(), service.seen() + 1, true), 'R');
 }
+
+// TopsSnap: one message of each kind its snapshot keeps the latest of - security_directory_message, system_event_message, trading_status_message, operational_halt_status_message, short_sale_price_test_status_message, official_price_message, quote_update_message, retail_liquidity_indicator_message -
+// served as a Start saying every byte of the response, each message whole in a Data, and an End saying the last.
+BOOST_AUTO_TEST_CASE(VerifyTopsSnapServesStartDataEnd) {
+    sim::replay::topssnap::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    auto publish = [&](const auto& message) {
+        published.emplace_back(reinterpret_cast<const char*>(&message), sizeof message);
+        service.on_message(reinterpret_cast<const char*>(&message), sizeof message);
+    };
+    publish(::iex::iexequities::tops::iextp::v1_66::security_directory_message{});
+    publish(::iex::iexequities::tops::iextp::v1_66::system_event_message{});
+    publish(::iex::iexequities::tops::iextp::v1_66::trading_status_message{});
+    publish(::iex::iexequities::tops::iextp::v1_66::operational_halt_status_message{});
+    publish(::iex::iexequities::tops::iextp::v1_66::short_sale_price_test_status_message{});
+    publish(::iex::iexequities::tops::iextp::v1_66::official_price_message{});
+    publish(::iex::iexequities::tops::iextp::v1_66::quote_update_message{});
+    publish(::iex::iexequities::tops::iextp::v1_66::retail_liquidity_indicator_message{});
+
+    struct watcher {
+        std::vector<char> kinds;   // s start, d data, e end, r refused, in the order told
+        std::uint64_t length = 0, bytes = 0, number = 0;
+        std::vector<std::string> data;
+        void refused(long long, std::string_view frame) { kinds.push_back('r'); bytes += frame.size(); }
+        void started(std::uint64_t whole, std::string_view frame) { kinds.push_back('s'); length = whole; bytes += frame.size(); }
+        void message(std::string_view frame) { kinds.push_back('d'); data.emplace_back(frame); bytes += frame.size(); }
+        void ended(std::uint64_t last, std::string_view frame) { kinds.push_back('e'); number = last; bytes += frame.size(); }
+    };
+    watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::topssnap::snap::Client<decltype(to_service), watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.stream());
+    service.pump();
+    service.disconnect(session);
+
+    BOOST_REQUIRE_EQUAL(watched.kinds.size(), 10u);
+    BOOST_CHECK_EQUAL(watched.kinds.front(), 's');
+    BOOST_CHECK_EQUAL(watched.kinds.back(), 'e');
+    BOOST_CHECK_EQUAL(watched.length, watched.bytes);
+    BOOST_CHECK_EQUAL(watched.number, 8u);
+    // Each message published is carried whole, once, at the end of a Data of its own.
+    BOOST_REQUIRE_EQUAL(watched.data.size(), 8u);
+    for (const auto& frame : watched.data) {
+        const auto carried = std::find_if(published.begin(), published.end(), [&](const std::string& message) { return frame.size() > message.size() && frame.ends_with(message); });
+        BOOST_REQUIRE(carried != published.end());
+        published.erase(carried);
+    }
+    BOOST_CHECK(published.empty());
+}
+
+// TopsSnap: a frame that is not its request is refused 'U', another stream 'S', a message not yet published 'R';
+// each is answered by the refusal alone.
+BOOST_AUTO_TEST_CASE(VerifyTopsSnapRefusesWhatItDoesNotServe) {
+    sim::replay::topssnap::Server<std::function<void(const char*, std::size_t)>> service("");
+    { const ::iex::iexequities::tops::iextp::v1_66::security_directory_message message{}; service.on_message(reinterpret_cast<const char*>(&message), sizeof message); }
+    // What a connection sending these bytes is answered, frame by frame as the service's model frames it.
+    auto answered = [&](const char* bytes, std::size_t length) {
+        std::string received;
+        const auto session = service.connect([&](const char* b, std::size_t n) { received.append(b, n); });
+        service.on_bytes(session, bytes, length);
+        service.pump();
+        service.disconnect(session);
+        return received;
+    };
+    auto refused = [&](const std::string& received, long long reason) {
+        BOOST_REQUIRE_GT(received.size(), 2u);
+        BOOST_CHECK_EQUAL(received[2], 'e');
+        const auto& r = *::iex::iexequities::tops::snap::v1_6::error_response_message::parse(reinterpret_cast<const std::byte*>(received.data()));
+        BOOST_CHECK_EQUAL(static_cast<long long>(r.fields.reject_reason_code.get().value()), reason);
+        BOOST_CHECK_EQUAL(received.size(), std::size_t(static_cast<std::size_t>(::iex::iexequities::tops::snap::v1_6::message_header::parse(reinterpret_cast<const std::byte*>(received.data()))->message_length.get().value()) + 2));   // the refusal alone
+    };
+    auto ask = [&](std::uint64_t stream, std::uint64_t minimum, bool kind) {
+        ::iex::iexequities::tops::snap::v1_6::snapshot_request_message asking{};
+        started_put(asking.fields.session_id, stream);
+        started_put(asking.fields.minimum_sequence_number, minimum);
+        std::string bytes(reinterpret_cast<const char*>(&asking), sizeof asking);
+        if (!kind) bytes[2] = '?';   // not its request
+        return answered(bytes.data(), bytes.size());
+    };
+
+    refused(ask(service.stream(), 0, false), 'U');
+    refused(ask(service.stream() + 1, 0, true), 'S');
+    refused(ask(service.stream(), service.seen() + 1, true), 'R');
+}
+
+// DeepPlusSnap: one message of each kind its snapshot keeps the latest of - security_directory_message, system_event_message, trading_status_message, security_event_message, operational_halt_status_message, short_sale_price_test_status_message, retail_liquidity_indicator_message -
+// served as a Start saying every byte of the response, each message whole in a Data, and an End saying the last.
+BOOST_AUTO_TEST_CASE(VerifyDeepPlusSnapServesStartDataEnd) {
+    sim::replay::deepplussnap::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    auto publish = [&](const auto& message) {
+        published.emplace_back(reinterpret_cast<const char*>(&message), sizeof message);
+        service.on_message(reinterpret_cast<const char*>(&message), sizeof message);
+    };
+    publish(::iex::iexequities::deepplus::iextp::v1_05::security_directory_message{});
+    publish(::iex::iexequities::deepplus::iextp::v1_05::system_event_message{});
+    publish(::iex::iexequities::deepplus::iextp::v1_05::trading_status_message{});
+    publish(::iex::iexequities::deepplus::iextp::v1_05::security_event_message{});
+    publish(::iex::iexequities::deepplus::iextp::v1_05::operational_halt_status_message{});
+    publish(::iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_message{});
+    publish(::iex::iexequities::deepplus::iextp::v1_05::retail_liquidity_indicator_message{});
+
+    struct watcher {
+        std::vector<char> kinds;   // s start, d data, e end, r refused, in the order told
+        std::uint64_t length = 0, bytes = 0, number = 0;
+        std::vector<std::string> data;
+        void refused(long long, std::string_view frame) { kinds.push_back('r'); bytes += frame.size(); }
+        void started(std::uint64_t whole, std::string_view frame) { kinds.push_back('s'); length = whole; bytes += frame.size(); }
+        void message(std::string_view frame) { kinds.push_back('d'); data.emplace_back(frame); bytes += frame.size(); }
+        void ended(std::uint64_t last, std::string_view frame) { kinds.push_back('e'); number = last; bytes += frame.size(); }
+    };
+    watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepplussnap::snap::Client<decltype(to_service), watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.stream());
+    service.pump();
+    service.disconnect(session);
+
+    BOOST_REQUIRE_EQUAL(watched.kinds.size(), 9u);
+    BOOST_CHECK_EQUAL(watched.kinds.front(), 's');
+    BOOST_CHECK_EQUAL(watched.kinds.back(), 'e');
+    BOOST_CHECK_EQUAL(watched.length, watched.bytes);
+    BOOST_CHECK_EQUAL(watched.number, 7u);
+    // Each message published is carried whole, once, at the end of a Data of its own.
+    BOOST_REQUIRE_EQUAL(watched.data.size(), 7u);
+    for (const auto& frame : watched.data) {
+        const auto carried = std::find_if(published.begin(), published.end(), [&](const std::string& message) { return frame.size() > message.size() && frame.ends_with(message); });
+        BOOST_REQUIRE(carried != published.end());
+        published.erase(carried);
+    }
+    BOOST_CHECK(published.empty());
+}
+
+// DeepPlusSnap: a frame that is not its request is refused 'U', another stream 'S', a message not yet published 'R';
+// each is answered by the refusal alone.
+BOOST_AUTO_TEST_CASE(VerifyDeepPlusSnapRefusesWhatItDoesNotServe) {
+    sim::replay::deepplussnap::Server<std::function<void(const char*, std::size_t)>> service("");
+    { const ::iex::iexequities::deepplus::iextp::v1_05::security_directory_message message{}; service.on_message(reinterpret_cast<const char*>(&message), sizeof message); }
+    // What a connection sending these bytes is answered, frame by frame as the service's model frames it.
+    auto answered = [&](const char* bytes, std::size_t length) {
+        std::string received;
+        const auto session = service.connect([&](const char* b, std::size_t n) { received.append(b, n); });
+        service.on_bytes(session, bytes, length);
+        service.pump();
+        service.disconnect(session);
+        return received;
+    };
+    auto refused = [&](const std::string& received, long long reason) {
+        BOOST_REQUIRE_GT(received.size(), 2u);
+        BOOST_CHECK_EQUAL(received[2], 'e');
+        const auto& r = *::iex::iexequities::deepplus::snap::v1_06::error_response_message::parse(reinterpret_cast<const std::byte*>(received.data()));
+        BOOST_CHECK_EQUAL(static_cast<long long>(r.fields.reject_reason_code.get().value()), reason);
+        BOOST_CHECK_EQUAL(received.size(), std::size_t(static_cast<std::size_t>(::iex::iexequities::deepplus::snap::v1_06::message_header::parse(reinterpret_cast<const std::byte*>(received.data()))->message_length.get().value()) + 2));   // the refusal alone
+    };
+    auto ask = [&](std::uint64_t stream, std::uint64_t minimum, bool kind) {
+        ::iex::iexequities::deepplus::snap::v1_06::snapshot_request_message asking{};
+        started_put(asking.fields.session_id, stream);
+        started_put(asking.fields.minimum_sequence_number, minimum);
+        std::string bytes(reinterpret_cast<const char*>(&asking), sizeof asking);
+        if (!kind) bytes[2] = '?';   // not its request
+        return answered(bytes.data(), bytes.size());
+    };
+
+    refused(ask(service.stream(), 0, false), 'U');
+    refused(ask(service.stream() + 1, 0, true), 'S');
+    refused(ask(service.stream(), service.seen() + 1, true), 'R');
+}
+
+
 // --- Tops feed messages ---
 namespace tops_ns = iex::iexequities::tops::iextp::v1_66;
 
@@ -409,6 +633,27 @@ BOOST_AUTO_TEST_CASE(ipc_trade_message_compiles_and_parses) {
     BOOST_CHECK(sizeof m > 0u);
 }
 
+BOOST_AUTO_TEST_CASE(ipc_break_trade_message_compiles_and_parses) {
+    ipc_ns::break_trade_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::break_trade_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_adjust_schedule_message_compiles_and_parses) {
+    ipc_ns::adjust_schedule_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::adjust_schedule_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_trade_broken_message_compiles_and_parses) {
+    ipc_ns::trade_broken_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::trade_broken_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
 BOOST_AUTO_TEST_CASE(ipc_order_accepted_message_compiles_and_parses) {
     ipc_ns::order_accepted_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
@@ -523,4 +768,31 @@ BOOST_AUTO_TEST_CASE(ipc_bus_round_trip_matches_and_cancels) {
     BOOST_CHECK_EQUAL(frames, 3u);
     BOOST_CHECK_EQUAL(trades, 1);
     BOOST_CHECK_EQUAL(rests, 1);
+}// A sequenced engine applies nothing past a gap in its sequencer's order: the order put in order first rests, the
+// third - the second lost - is not applied, and nothing after it is, the second arriving late included. INTERIM, with
+// the stop it checks: superseded by Omi.IpcStream stage H's gap handling.
+BOOST_AUTO_TEST_CASE(ipc_engine_stops_at_a_sequence_gap) {
+    int trades = 0, rests = 0;
+    matching::MatchingEngine engine(
+        [&](const matching::Trade&) { ++trades; },
+        [&](const matching::Order&) { ++rests; });
+
+    sim::IpcEngineServer server(engine);
+    std::vector<std::vector<char>> frames;
+    auto keep = [&](const char* b, std::size_t n) { frames.emplace_back(b, b + n); };
+    sim::IpcEngineClient client(keep);
+
+    client.on_new_order({1, matching::Side::Sell, 100, 50});
+    client.on_new_order({2, matching::Side::Buy,  100, 50});
+    client.on_new_order({3, matching::Side::Buy,  100, 50});
+    BOOST_REQUIRE_EQUAL(frames.size(), 3u);
+    for (std::size_t at = 0; at < frames.size(); ++at)
+        BOOST_REQUIRE(sim::stamp_sequence(frames[at].data(), frames[at].size(), at + 1, static_cast<std::int64_t>(at + 1)));
+    const auto frame = [&](std::size_t at) { return std::string_view(frames[at].data(), frames[at].size()); };
+
+    BOOST_CHECK(server.on_message(frame(0)));    // first in order: rests
+    BOOST_CHECK(!server.on_message(frame(2)));   // third, the second lost: the engine stops
+    BOOST_CHECK(!server.on_message(frame(1)));   // the second, late: nothing after the gap is applied
+    BOOST_CHECK_EQUAL(rests, 1);
+    BOOST_CHECK_EQUAL(trades, 0);
 }

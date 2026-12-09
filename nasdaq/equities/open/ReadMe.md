@@ -3,7 +3,7 @@
 Generated exchange simulator for Nasdaq Stock Market Open: an order-entry gateway for each trader, an always open price-time matching engine,
 a market data feed publisher, the replay services a client logs into (Glimpse, TotalViewTcp),
 and traders that exercise the exchange end to end. Every link between two components carries
-framed Nasdaq.NsmEquities.MatchingEngine.Ipc.v2026 messages: the gateway owns the client sockets, the engine owns the
+framed Nasdaq.NsmEquities.OpenMatchingEngine.Ipc.v2026 messages: the gateway owns the client sockets, the engine owns the
 book, and each feed owns its market data.
 
 The components are generated once, into `common/`, and deployed three ways - `process/`, one binary with a thread per component, `system/`, a process per component on this host, `distributed/`, a process per component across machines. Each directory has a ReadMe of its own.
@@ -36,7 +36,7 @@ and a `verify.sh` that runs the venue and checks what its components carried.
 | Snapshot of TotalView (Glimpse) | Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026 |
 | Stream of TotalView (TotalViewTcp) | Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 |
 | Always Open | Nasdaq.NsmEquities.Equities.Open.TradingSession |
-| Internal Messaging | Nasdaq.NsmEquities.MatchingEngine.Ipc.v2026 |
+| Internal Messaging | Nasdaq.NsmEquities.OpenMatchingEngine.Ipc.v2026 |
 
 ## Orders and Clients
 

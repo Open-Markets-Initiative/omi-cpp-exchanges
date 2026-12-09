@@ -22,6 +22,7 @@ struct Tag {
     static constexpr std::uint32_t Price = 44;
     static constexpr std::uint32_t Side = 54;
     static constexpr std::uint32_t Symbol = 55;
+    static constexpr std::uint32_t TimeInForce = 59;
     static constexpr std::uint32_t TransactTime = 60;
 };
 
@@ -84,6 +85,7 @@ private:
         out.put(Tag::OrdType, '2');   // a trader entering a price enters a limit order
         out.put_scaled(Tag::Price, static_cast<std::int64_t>(price), 2);
         out.put(Tag::OrderQty, static_cast<std::int64_t>(quantity));
+        out.put(Tag::TimeInForce, '0');   // a trader enters day orders
         out.put_time(Tag::TransactTime, now);
         send("D", body.data(), out, now);
         entered_[reference] = Entered{side, price, quantity};

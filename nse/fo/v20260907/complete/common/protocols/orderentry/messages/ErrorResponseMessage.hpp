@@ -1,0 +1,45 @@
+#pragma once
+
+#include <cstddef>
+#include "../structs/MessageHeader.hpp"
+#include "../types/Key.hpp"
+#include "../types/ErrorMessage.hpp"
+
+namespace nse::nsefo::orderentry::nnf::v9_50 {
+
+namespace nnf_orderentry = ::nse::nsefo::orderentry::nnf::v9_50;
+
+#pragma pack(push, 1)
+
+// Error Response Message
+struct error_response_message {
+
+    struct fields_type {
+        nnf_orderentry::key key;
+        nnf_orderentry::error_message error_message;
+    };
+
+    nnf_orderentry::message_header header = {transaction_code::enum_type::error_response_message, {}, {}, {}, {}, {}, {}, {}, std::uint16_t(sizeof(nnf_orderentry::message_header) + sizeof(fields_type))};
+
+    fields_type fields;
+
+    // parse method
+    static error_response_message* parse(std::byte* buffer) {
+        return reinterpret_cast<error_response_message*>(buffer);
+    }
+
+    // parse method const
+    static const error_response_message* parse(const std::byte* buffer) {
+        return reinterpret_cast<const error_response_message*>(buffer);
+    }
+
+};
+
+// layout verification
+static_assert(offsetof(error_response_message::fields_type, key) == 0, "unexpected offset of error_response_message::fields_type::key");
+static_assert(offsetof(error_response_message::fields_type, error_message) == 14, "unexpected offset of error_response_message::fields_type::error_message");
+static_assert(sizeof(error_response_message::fields_type) == 142, "unexpected sizeof error_response_message::fields_type");
+static_assert(sizeof(error_response_message) == sizeof(nnf_orderentry::message_header) + 142, "unexpected sizeof error_response_message");
+
+#pragma pack(pop)
+}

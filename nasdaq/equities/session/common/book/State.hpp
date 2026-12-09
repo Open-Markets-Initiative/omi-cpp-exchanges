@@ -192,7 +192,9 @@ public:
         const auto found = levels_.find(at);
         return found == levels_.end() ? nullptr : &found->second;
     }
-    void levels_close(Price at) { levels_.erase(at); }
+    auto levels_find(Price at) { return levels_.find(at); }
+    Level* levels_found(typename std::map<Price, Level, Compare>::iterator at) { return at == levels_.end() ? nullptr : &at->second; }
+    void levels_close(typename std::map<Price, Level, Compare>::iterator at) { levels_.erase(at); }
 
 private:
     std::map<Price, Level, Compare> levels_;
@@ -295,11 +297,10 @@ private:
     }
 
     Routing& routing_open(OrderId at) { return routing_[at]; }
-    Routing* routing_locate(OrderId at) {
-        const auto found = routing_.find(at);
-        return found == routing_.end() ? nullptr : &found->second;
-    }
-    void routing_close(OrderId at) { routing_.erase(at); }
+    auto routing_claim(OrderId at) { return routing_.try_emplace(at); }
+    auto routing_find(OrderId at) { return routing_.find(at); }
+    Routing* routing_found(typename std::unordered_map<OrderId, Routing>::iterator at) { return at == routing_.end() ? nullptr : &at->second; }
+    void routing_close(typename std::unordered_map<OrderId, Routing>::iterator at) { routing_.erase(at); }
 
     // The routed paths, written once each rather than inlined into every operation
     // that walks them. Defined in Book.hpp.

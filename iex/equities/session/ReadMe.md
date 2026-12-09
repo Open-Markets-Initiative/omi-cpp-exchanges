@@ -1,10 +1,10 @@
 # Investors Exchange Equities Session Simulator
 
 Generated exchange simulator for Investors Exchange Equities Session: an order-entry gateway for each trader, a price-time matching engine running the trading day,
-market data feed publishers, snapshot (replay) servers,
+market data feed publishers, the replay services a client asks (DeepSnap, TopsSnap, DeepPlusSnap),
 and traders that exercise the exchange end to end. Every link between two components carries
 framed Iex.IexEquities.MatchingEngine.Ipc.v2026 messages: the gateway owns the client sockets, the engine owns the
-book, and each feed owns its market data and the snapshots it serves.
+book, and each feed owns its market data.
 
 The components are generated once, into `common/`, and deployed three ways - `process/`, one binary with a thread per component, `system/`, a process per component on this host, `distributed/`, a process per component across machines. Each directory has a ReadMe of its own.
 
@@ -35,9 +35,9 @@ and a `verify.sh` that runs the venue and checks what its components carried.
 | Market Data (Tops) | Iex.IexEquities.Tops.IexTp.v1.66 |
 | Market Data (Deep) | Iex.IexEquities.Deep.IexTp.v1.08 |
 | Market Data (DeepPlus) | Iex.IexEquities.DeepPlus.IexTp.v1.05 |
-| Snapshot (Deep) | Iex.IexEquities.Deep.Snap.v1.6 |
-| Snapshot (Tops) | Iex.IexEquities.Tops.Snap.v1.6 |
-| Snapshot (DeepPlus) | Iex.IexEquities.DeepPlus.Snap.v1.06 |
+| Snapshot of Deep (DeepSnap) | Iex.IexEquities.Deep.Snap.v1.6 |
+| Snapshot of Tops (TopsSnap) | Iex.IexEquities.Tops.Snap.v1.6 |
+| Snapshot of DeepPlus (DeepPlusSnap) | Iex.IexEquities.DeepPlus.Snap.v1.06 |
 | Trading Day | Iex.IexEquities.Equities.Session.TradingSession |
 | Internal Messaging | Iex.IexEquities.MatchingEngine.Ipc.v2026 |
 
@@ -55,8 +55,8 @@ The venue declares no clients; its own traders log in as:
 
 | Login | Logs in at | Trader |
 | --- | --- | --- |
-| alice | Fix 9111 | MakerBasic |
-| bob | Fix 9112 | TakerBasic |
+| MAKER1 | Fix 9111 | MakerBasic |
+| TAKER1 | Fix 9112 | TakerBasic |
 
 ## Trading Day
 
@@ -145,11 +145,15 @@ the simulator's judgement, not built, or measured on the venue's own feed.
 **MinimumQuantity** - Investors Exchange Rule Book (2026-10-29), Rule 11.190(b)(11), pp. 206-207
 
 - The venue: A Minimum Quantity Order is "A non-displayed, non-routable order which must have at least the minimum indicated share size satisfied in order to execute." (Rule 11.190(b)(11))
-- The venue: "Upon order entry or order amendment by the User the "effective minimum quantity" of an order is equal to the lesser of the submitted minimum quantity or the total share size of the order." (Rule 11.190(b)(11))
 - The venue: "If marked Composite, it executes against all willing resting orders of any size, provided that the aggregate execution size is equal to or greater than its effective minimum quantity." "MQTY are not eligible to participate in the Opening Process pursuant to IEX Rule 11.231." (Rule 11.190(b)(11)(G)(iii)(a), (F))
 - The engine: An order names the fewest shares it trades as its MinQty. As it arrives it executes only where at least that many rest within its price, counting every resting order it is not too small for, against several orders together; otherwise it posts unseen at its price, or a tick short of the best price on the other side where its price would cross it. Once posted it trades only with an order of at least its minimum, and once fewer shares are left of it than its minimum, what is left is its minimum. It is never shown; one entered to be shown is taken as IOC. It takes no part in a cross: it is set aside while the cross is made, and rejoins behind what rests at its price.
 - Judgement: Every Minimum Quantity order is taken as marked Composite, the one of the rule's methods that executes against several resting orders together.
-- Not built: MinExec with Cancel Remaining and MinExec with AON Remaining (MinQtyInstruction, Rule 11.190(b)(11)(G)); the effective minimum quantity on entry, as the lesser of the minimum and the order's own size - the engine holds an order to the minimum it states; and the refusal of a displayed order with a MinQty, which the engine takes as IOC instead.
+- Not built: MinExec with Cancel Remaining and MinExec with AON Remaining (MinQtyInstruction, Rule 11.190(b)(11)(G)); and the refusal of a displayed order with a MinQty, which the engine takes as IOC instead.
+
+**EffectiveMinimumQuantity** - Investors Exchange Rule Book (2026-10-29), Rule 11.190(b)(11), pp. 206-207
+
+- The venue: "Upon order entry or order amendment by the User the "effective minimum quantity" of an order is equal to the lesser of the submitted minimum quantity or the total share size of the order." (Rule 11.190(b)(11))
+- The engine: An order's minimum, as it is entered or replaced, is the lesser of the minimum it states and its own size, so an order stating more than its size trades with as much as its size.
 
 **SelfMatchPrevention** - Investors Exchange Rule Book (2026-10-29), Rule 11.190(e), p. 217; IEX FIX Specification v2.91, Anti-Internalization Qualifiers (7928), pp. 11-12
 
@@ -185,9 +189,9 @@ Runtime endpoints are read from simulator.ini at process start:
 | Tops feed (Udp multicast) | 233.54.12.11:10101 |
 | Deep feed (Udp multicast) | 233.54.12.12:10102 |
 | DeepPlus feed (Udp multicast) | 233.54.12.13:10103 |
-| Deep snapshot (Tcp) | port 11479 |
-| Tops snapshot (Tcp) | port 11480 |
-| DeepPlus snapshot (Tcp) | port 11481 |
+| DeepSnap snapshot (Tcp) | 127.0.0.1:11479 |
+| TopsSnap snapshot (Tcp) | 127.0.0.1:11480 |
+| DeepPlusSnap snapshot (Tcp) | 127.0.0.1:11481 |
 
 Recording output (order-entry log, market data captures) lands under `recordings/`.
 

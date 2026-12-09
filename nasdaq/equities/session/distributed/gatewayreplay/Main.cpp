@@ -37,17 +37,24 @@ int main(int argc, char** argv) {
         sim::RuntimeConfig cfg = sim::load_config(argc, argv);
 
         // The links, attached the way their names say.
-        sim::IpcSocket to_clients_gatewayreplay("engine -> gatewayreplay", sim::IpcSocket::End::Reads, cfg.to_clients_gatewayreplay_link.host, cfg.to_clients_gatewayreplay_link.port);
+        sim::IpcSocket to_clients_gatewayreplay("outbound -> gatewayreplay", sim::IpcSocket::End::Reads, cfg.to_clients_gatewayreplay_link.host, cfg.to_clients_gatewayreplay_link.port);
         sim::MessageSocket from_replay("replay -> gatewayreplay", sim::MessageSocket::End::Reads, cfg.from_replay_link.host, cfg.from_replay_link.port);
-        sim::IpcSocket to_sequencer_gatewayreplay("gatewayreplay -> sequencer", sim::IpcSocket::End::Writes, cfg.to_sequencer_gatewayreplay_link.host, cfg.to_sequencer_gatewayreplay_link.port);
+        sim::IpcSocket to_sequencera_gatewayreplay("gatewayreplay -> sequencera", sim::IpcSocket::End::Writes, cfg.to_sequencera_gatewayreplay_link.host, cfg.to_sequencera_gatewayreplay_link.port);
+        sim::IpcSocket to_sequencerb_gatewayreplay("gatewayreplay -> sequencerb", sim::IpcSocket::End::Writes, cfg.to_sequencerb_gatewayreplay_link.host, cfg.to_sequencerb_gatewayreplay_link.port);
         sim::MessageSocket to_replay("gatewayreplay -> replay", sim::MessageSocket::End::Writes, cfg.to_replay_link.host, cfg.to_replay_link.port);
 
         std::atomic<std::uint64_t> ipc_msgs{0};
 
         // Replay's gateway: each client's session reaches the engine as framed Ipc messages.
+        // Each order goes to the engine that trades its instrument, as the instrument store said it.
+        sim::Routes gatewayreplay_routes;
         auto gatewayreplay_emit = [&](const char* b, std::size_t n) {
             ipc_msgs.fetch_add(1, std::memory_order_relaxed);
-            sim::write_blocking(to_sequencer_gatewayreplay, b, n);
+            switch (gatewayreplay_routes.engine_of(std::string_view(b, n))) {
+                case 1: sim::write_blocking(to_sequencera_gatewayreplay, b, n); break;
+                case 2: sim::write_blocking(to_sequencerb_gatewayreplay, b, n); break;
+                default: std::printf("UNROUTED: an order for an instrument no engine was heard to trade\n"); break;
+            }
         };
         sim::orderentry::Gateway<decltype(gatewayreplay_emit)> gatewayreplay(gatewayreplay_emit, 3, 8);
         gatewayreplay.allow("MAKER1", "maker10000");
@@ -110,13 +117,14 @@ int main(int argc, char** argv) {
         auto finished = [&] {
             return to_clients_gatewayreplay.finished(false)
                 && from_replay.finished(false)
-                && to_sequencer_gatewayreplay.flushed()
+                && to_sequencera_gatewayreplay.flushed()
+                && to_sequencerb_gatewayreplay.flushed()
                 && to_replay.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
-            worked = to_clients_gatewayreplay.read([&](std::string_view message) { gatewayreplay_events.on_message(message); }) || worked;
+            worked = to_clients_gatewayreplay.read([&](std::string_view message) { gatewayreplay_routes.heard(message); gatewayreplay_events.on_message(message); }) || worked;
             worked = from_replay.read([&](std::string_view bytes) { gatewayreplay.on_bytes(replay_client, bytes.data(), bytes.size()); }) || worked;
             worked = order_entry.poll([&](int fd, std::string_view bytes) {
                 gatewayreplay.on_bytes(sessions.at(fd), bytes.data(), bytes.size());
@@ -139,12 +147,13 @@ int main(int argc, char** argv) {
                 session = sessions.erase(session);
                 worked = true;
             }
-            to_sequencer_gatewayreplay.deliver();
+            to_sequencera_gatewayreplay.deliver();
+            to_sequencerb_gatewayreplay.deliver();
             to_replay.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
 
-        if (to_clients_gatewayreplay.gaps() > 0) std::printf("nasdaq-gatewayreplay: %llu gap(s) on engine -> gatewayreplay — messages were lost\n", (unsigned long long)to_clients_gatewayreplay.gaps());
+        if (to_clients_gatewayreplay.gaps() > 0) std::printf("nasdaq-gatewayreplay: %llu gap(s) on outbound -> gatewayreplay — messages were lost\n", (unsigned long long)to_clients_gatewayreplay.gaps());
         if (from_replay.gaps() > 0) std::printf("nasdaq-gatewayreplay: %llu gap(s) on replay -> gatewayreplay — messages were lost\n", (unsigned long long)from_replay.gaps());
         std::printf("nasdaq-gatewayreplay: stopped — %llu to the engine, %zu open order(s)\n",
                     (unsigned long long)ipc_msgs.load(), gatewayreplay.open_orders());

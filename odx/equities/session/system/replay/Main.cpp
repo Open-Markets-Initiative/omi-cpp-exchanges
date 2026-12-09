@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
         sim::MessageRing from_replay("replay -> gatewayreplay", sim::MessageRing::End::Writes);
 
         auto replay_send = [&](const char* b, std::size_t n) { sim::write_blocking(from_replay, b, n); };
-        sim::traders::Trader<decltype(replay_send)> replay("Replay", "CAROL1", "carol00001", replay_send);
+        sim::traders::Trader<decltype(replay_send)> replay("Replay", "REPLAY", "replay0000", replay_send);
         // Replay takes its orders from a capture of Odx.OdxEquities.Pts.Itch.v2.2: what that market showed,
         // posted here as this trader's own orders. A capture it cannot read leaves it quiet.
         sim::traders::Capture replay_capture("captures/Itch.pcap");
@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
 
         // A step a trader does not take is a step it had nothing to do: it reads what the
         // venue said, and acts only once it is admitted.
-        auto paced = std::chrono::steady_clock::now();   // when it next orders
+        auto paced = sim::clock::paced();   // when it next orders, on the venue's time
         sim::Stopping stopping("odx-replay");
         auto finished = [&] {
             return to_replay.finished(false)
@@ -64,12 +64,12 @@ int main(int argc, char** argv) {
             worked = to_replay.read([&](std::string_view bytes) { replay.on_bytes(bytes.data(), bytes.size()); }) || worked;
             from_replay.deliver();
             replay.tick();   // its session's heartbeats, and the venue gone silent
-            if (replay.logged_in() && std::chrono::steady_clock::now() >= paced) {
+            if (replay.logged_in() && sim::clock::paced() >= paced) {
                 replay_strategy.step(replay.orders());
                 ++replay_ticks;
-                paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                paced = sim::clock::paced() + std::chrono::milliseconds(50);
             } else if (!worked) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                std::this_thread::sleep_for(std::chrono::microseconds(5000 / sim::clock::speed()));
             }
         }
 

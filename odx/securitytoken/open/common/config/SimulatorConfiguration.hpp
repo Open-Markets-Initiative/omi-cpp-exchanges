@@ -45,10 +45,11 @@ struct RuntimeConfig {
     std::array<int, 1> day_at{};
     std::array<bool, 1> day_off{};
     std::string recording_directory;
-    // How the venue keeps time: its mode, the time of day its day starts at, and the zone that is in.
+    // How the venue keeps time: its mode, the time of day its day starts at, the zone that is in, and its speed.
     std::string clock_mode;
     std::string clock_start;
     std::string clock_zone;
+    int clock_speed;   // how many times as fast as the wall clock the venue's time runs
 };
 
 // Each change of the trading day's key in the [day] settings, in the order the day declares them.
@@ -186,6 +187,7 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("recording.directory", po::value<std::string>(&c.recording_directory)->default_value("recordings"))
         ("clock.mode", po::value<std::string>(&c.clock_mode)->default_value("SimulatedDay"))
         ("clock.start", po::value<std::string>(&c.clock_start)->default_value("09:30"))
+        ("clock.speed", po::value<int>(&c.clock_speed)->default_value(1))
         ("clock.zone", po::value<std::string>(&c.clock_zone)->default_value("Asia/Tokyo"));
 
     std::string path = "simulator.ini";
@@ -205,7 +207,8 @@ inline RuntimeConfig load_config(int argc, char** argv) {
     // The venue's clock, as the settings say, set before anything is stamped.
     try {
         sim::resolve_day(day_keys, c.day_given, c.day_at, c.day_off);
-        sim::clock::use(c.clock_mode, c.clock_start, c.clock_zone);
+        sim::clock::check_speed(path, c.clock_mode, c.clock_speed);   // refused by name: a whole number, 1 or more
+        sim::clock::use(c.clock_mode, c.clock_start, c.clock_zone, c.clock_speed);
     }
     catch (const std::runtime_error& refused) {
         std::fprintf(stderr, "%s: %s\n", argc > 0 ? argv[0] : "simulator", refused.what());

@@ -13,7 +13,7 @@
 #include "protocols/marketdata/deepplus/messages/SystemEventMessage.hpp"
 #include "protocols/marketdata/deepplus/messages/SecurityDirectoryMessage.hpp"
 #include "protocols/marketdata/deepplus/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/AddOrderMessage.hpp"
+#include "protocols/marketdata/deepplus/messages/RetailLiquidityIndicatorMessage.hpp"
 #include "protocols/ipc/structs/NewOrderMessage.hpp"
 #include "protocols/ipc/structs/CancelOrderMessage.hpp"
 #include "protocols/ipc/structs/OrderRestedMessage.hpp"
@@ -22,7 +22,6 @@
 #include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
 #include "protocols/ipc/structs/OrderRefusedMessage.hpp"
 #include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
-#include "protocols/ipc/structs/PhaseRequestMessage.hpp"
 #include "protocols/ipc/structs/PhaseAnnouncedMessage.hpp"
 #include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
 #include "protocols/ipc/structs/OrderReplacedMessage.hpp"
@@ -199,10 +198,10 @@ BOOST_AUTO_TEST_CASE(deepplus_trading_status_message_encodes_type) {
     BOOST_CHECK(sizeof m >= sizeof(deepplus_ns::message_header));
 }
 
-BOOST_AUTO_TEST_CASE(deepplus_add_order_message_encodes_type) {
-    deepplus_ns::add_order_message m{};
+BOOST_AUTO_TEST_CASE(deepplus_retail_liquidity_indicator_message_encodes_type) {
+    deepplus_ns::retail_liquidity_indicator_message m{};
     const unsigned char* raw = reinterpret_cast<const unsigned char*>(&m);
-    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(deepplus_ns::message_type::enum_type::add_order_message));
+    BOOST_CHECK_EQUAL(raw[2], static_cast<unsigned char>(deepplus_ns::message_type::enum_type::retail_liquidity_indicator_message));
     BOOST_CHECK(sizeof m >= sizeof(deepplus_ns::message_header));
 }
 
@@ -266,13 +265,6 @@ BOOST_AUTO_TEST_CASE(ipc_order_eliminated_message_compiles_and_parses) {
     BOOST_CHECK(sizeof m > 0u);
 }
 
-BOOST_AUTO_TEST_CASE(ipc_phase_request_message_compiles_and_parses) {
-    ipc_ns::phase_request_message m{};
-    auto* buffer = reinterpret_cast<std::byte*>(&m);
-    BOOST_CHECK(ipc_ns::phase_request_message::parse(buffer) == &m);
-    BOOST_CHECK(sizeof m > 0u);
-}
-
 BOOST_AUTO_TEST_CASE(ipc_phase_announced_message_compiles_and_parses) {
     ipc_ns::phase_announced_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
@@ -317,4 +309,31 @@ BOOST_AUTO_TEST_CASE(ipc_bus_round_trip_matches_and_cancels) {
     BOOST_CHECK_EQUAL(frames, 3u);
     BOOST_CHECK_EQUAL(trades, 1);
     BOOST_CHECK_EQUAL(rests, 1);
+}// A sequenced engine applies nothing past a gap in its sequencer's order: the order put in order first rests, the
+// third - the second lost - is not applied, and nothing after it is, the second arriving late included. INTERIM, with
+// the stop it checks: superseded by Omi.IpcStream stage H's gap handling.
+BOOST_AUTO_TEST_CASE(ipc_engine_stops_at_a_sequence_gap) {
+    int trades = 0, rests = 0;
+    matching::MatchingEngine engine(
+        [&](const matching::Trade&) { ++trades; },
+        [&](const matching::Order&) { ++rests; });
+
+    sim::IpcEngineServer server(engine);
+    std::vector<std::vector<char>> frames;
+    auto keep = [&](const char* b, std::size_t n) { frames.emplace_back(b, b + n); };
+    sim::IpcEngineClient client(keep);
+
+    client.on_new_order({1, matching::Side::Sell, 100, 50});
+    client.on_new_order({2, matching::Side::Buy,  100, 50});
+    client.on_new_order({3, matching::Side::Buy,  100, 50});
+    BOOST_REQUIRE_EQUAL(frames.size(), 3u);
+    for (std::size_t at = 0; at < frames.size(); ++at)
+        BOOST_REQUIRE(sim::stamp_sequence(frames[at].data(), frames[at].size(), at + 1, static_cast<std::int64_t>(at + 1)));
+    const auto frame = [&](std::size_t at) { return std::string_view(frames[at].data(), frames[at].size()); };
+
+    BOOST_CHECK(server.on_message(frame(0)));    // first in order: rests
+    BOOST_CHECK(!server.on_message(frame(2)));   // third, the second lost: the engine stops
+    BOOST_CHECK(!server.on_message(frame(1)));   // the second, late: nothing after the gap is applied
+    BOOST_CHECK_EQUAL(rests, 1);
+    BOOST_CHECK_EQUAL(trades, 0);
 }

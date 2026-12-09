@@ -21,10 +21,12 @@ digraph iex {
     engine [label = "engine\nmatching"];
     sequencer [label = "sequencer\nsequencer"];
     store [label = "store\ninstrument store"];
-    day [label = "day\ntrading day"];
     tops [label = "tops\nfeed"];
     deep [label = "deep\nfeed"];
     deepplus [label = "deepplus\nfeed"];
+    topssnap [label = "topssnap\nreplay"];
+    deepsnap [label = "deepsnap\nreplay"];
+    deepplussnap [label = "deepplussnap\nreplay"];
     makerbasic [label = "makerbasic\ntrader"];
     takerbasic [label = "takerbasic\ntrader"];
 
@@ -35,7 +37,6 @@ digraph iex {
     // Between the components: a queue in one process, a ring across several, a socket across machines.
     gatewaymakerbasic -> sequencer [label = "ipc ring"];
     gatewaytakerbasic -> sequencer [label = "ipc ring"];
-    day -> sequencer [label = "ipc ring"];
     store -> sequencer [label = "ipc ring"];
     sequencer -> engine [label = "ipc ring"];
     engine -> gatewaymakerbasic [label = "ipc ring"];
@@ -43,6 +44,9 @@ digraph iex {
     engine -> deep [label = "ipc ring"];
     engine -> tops [label = "ipc ring"];
     engine -> deepplus [label = "ipc ring"];
+    deep -> deepsnap [label = "messages ring"];
+    tops -> topssnap [label = "messages ring"];
+    deepplus -> deepplussnap [label = "messages ring"];
     gatewaymakerbasic -> makerbasic [label = "messages ring"];
     makerbasic -> gatewaymakerbasic [label = "messages ring"];
     gatewaytakerbasic -> takerbasic [label = "messages ring"];

@@ -11,23 +11,23 @@
 #include "../types/Display.hpp"
 #include "../types/EliminationReason.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct order_eliminated_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::side side;
-    ipc_matchingengine::price price;
-    ipc_matchingengine::quantity quantity;
-    ipc_matchingengine::time_in_force time_in_force;
-    ipc_matchingengine::display display;
-    ipc_matchingengine::elimination_reason elimination_reason;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::order_id order_id;
+    ipc_sessionmatchingengine::symbol symbol;
+    ipc_sessionmatchingengine::side side;
+    ipc_sessionmatchingengine::price price;
+    ipc_sessionmatchingengine::quantity quantity;
+    ipc_sessionmatchingengine::time_in_force time_in_force;
+    ipc_sessionmatchingengine::display display;
+    ipc_sessionmatchingengine::elimination_reason elimination_reason;
 
     // parse method
     static order_eliminated_message* parse(std::byte* buffer) {

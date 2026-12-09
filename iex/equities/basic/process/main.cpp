@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
     std::printf("  feed DeepPlus  %s:%u\n", cfg.deepplus_feed.host.c_str(), (unsigned)cfg.deepplus_feed.port);
     std::printf("  recording    dir=%s fix-log=%s market-data=%s\n", cfg.recording_directory.c_str(), "on", "on");
 
-    // Market-data feed servers — segments tee to the recorder, Snap server, and real UDP multicast.
+    // Market-data feed servers — segments tee to the recorder and real UDP multicast.
     sim::MarketDataLog deepplus_rec("recordings/marketdata/DeepPlus.dat");
     net::UdpMulticastPublisher deepplus_mc(cfg.deepplus_feed.host, cfg.deepplus_feed.port);
     sim::deepplus::PacketPublisher deepplus("", [&](const char* s, std::size_t n) { deepplus_rec(s, n); deepplus_mc(s, n); });
@@ -231,7 +231,10 @@ int main(int argc, char** argv) {
     sim::Component engine_thread("engine", [&] { return engine_component.step(sequenced); });
     sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(to_sequencer_gatewaymaker1, to_sequencer_gatewaytaker1, to_sequencer_gatewaytester); });
     sim::Component deepplus_thread("deepplus", [&] {
-        return to_deepplus.read([&](std::string_view message) { deepplus_events.on_message(message); });
+        const bool worked = to_deepplus.read([&](std::string_view message) { deepplus_events.on_message(message); });
+        // A feed that has published nothing for a second says its session is alive, or over.
+        deepplus.idle();
+        return worked;
     });
     sim::Component gatewaymaker1_thread("gatewaymaker1", [&] {
         bool worked = to_clients_gatewaymaker1.read([&](std::string_view message) { gatewaymaker1_events.on_message(message); });
@@ -310,12 +313,13 @@ int main(int argc, char** argv) {
         makerbasic.tick();   // its session's heartbeats, and the venue gone silent
         // A served venue runs free; the startup run takes turns, so it is the same every time.
         // Served, the trader takes in what has arrived on every pass and orders at its own pace,
-        // twenty times a second: sleeping in the step would leave the venue's answers waiting.
+        // twenty times a second of the venue's time: sleeping in the step would leave the venue's
+        // answers waiting.
         if (serve) {
-            if (makerbasic.logged_in() && std::chrono::steady_clock::now() >= makerbasic_paced) {
+            if (makerbasic.logged_in() && sim::clock::paced() >= makerbasic_paced) {
                 makerbasic_strategy.step(makerbasic.orders());
                 ++makerbasic_ticks;
-                makerbasic_paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                makerbasic_paced = sim::clock::paced() + std::chrono::milliseconds(50);
                 worked = true;
             }
             return worked;
@@ -330,12 +334,13 @@ int main(int argc, char** argv) {
         takerbasic.tick();   // its session's heartbeats, and the venue gone silent
         // A served venue runs free; the startup run takes turns, so it is the same every time.
         // Served, the trader takes in what has arrived on every pass and orders at its own pace,
-        // twenty times a second: sleeping in the step would leave the venue's answers waiting.
+        // twenty times a second of the venue's time: sleeping in the step would leave the venue's
+        // answers waiting.
         if (serve) {
-            if (takerbasic.logged_in() && std::chrono::steady_clock::now() >= takerbasic_paced) {
+            if (takerbasic.logged_in() && sim::clock::paced() >= takerbasic_paced) {
                 takerbasic_strategy.step(takerbasic.orders());
                 ++takerbasic_ticks;
-                takerbasic_paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                takerbasic_paced = sim::clock::paced() + std::chrono::milliseconds(50);
                 worked = true;
             }
             return worked;
@@ -357,8 +362,20 @@ int main(int argc, char** argv) {
             deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_security_directory), sizeof deepplus_security_directory);
         }
         for (const auto instrument : sim::listed_instruments) {
+            auto deepplus_short_sale_price_test_spin = sim::to_deepplus_short_sale_price_test_spin(start, instrument);
+            deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_spin), sizeof deepplus_short_sale_price_test_spin);
+        }
+        for (const auto instrument : sim::listed_instruments) {
+            auto deepplus_operational_halt_spin = sim::to_deepplus_operational_halt_spin(start, instrument);
+            deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_operational_halt_spin), sizeof deepplus_operational_halt_spin);
+        }
+        for (const auto instrument : sim::listed_instruments) {
             auto deepplus_trading_status = sim::to_deepplus_trading_status(start, instrument);
             deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_trading_status), sizeof deepplus_trading_status);
+        }
+        for (const auto instrument : sim::listed_instruments) {
+            auto deepplus_retail_liquidity_spin = sim::to_deepplus_retail_liquidity_spin(start, instrument);
+            deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_retail_liquidity_spin), sizeof deepplus_retail_liquidity_spin);
         }
         auto deepplus_start_of_system_hours = sim::to_deepplus_start_of_system_hours(start);
         deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_start_of_system_hours), sizeof deepplus_start_of_system_hours);

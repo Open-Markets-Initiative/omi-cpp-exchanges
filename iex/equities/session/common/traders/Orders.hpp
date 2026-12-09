@@ -39,6 +39,9 @@ class Orders {
 public:
     Orders(Session& session, Clock& clock) : session_(session), clock_(clock) {}
 
+    // The instrument this trader trades, of the several the venue does: its first until told.
+    void trade(std::string_view instrument) { instrument_ = instrument; }
+
     std::uint64_t buy (std::int64_t price, std::uint64_t quantity) { return submit('B', price, quantity); }
     std::uint64_t sell(std::int64_t price, std::uint64_t quantity) { return submit('S', price, quantity); }
 
@@ -46,14 +49,14 @@ public:
     void cancel(std::uint64_t reference) {
         const auto found = entered_.find(reference);
         if (found == entered_.end()) return;
-        const auto [side, price, quantity] = found->second;
-        (void)side; (void)price; (void)quantity;
+        const auto [side, price, quantity, instrument] = found->second;
+        (void)side; (void)price; (void)quantity; (void)instrument;
         const auto now = clock_();
         std::array<char, 512> body{};
         protocol::Writer out{body.data(), body.data() + body.size()};
         out.put(Tag::ClOrdID, static_cast<std::int64_t>(++next_));
         out.put(Tag::OrigClOrdID, static_cast<std::int64_t>(reference));
-        out.put(Tag::Symbol, std::string_view{sim::instrument_symbol});
+        out.put(Tag::Symbol, std::string_view{instrument});
         out.put(Tag::Side, [](char value) { switch (value) { case 'B': return '1'; case 'S': return '2'; default: return value; } }(side));
         out.put(Tag::OrderQty, static_cast<std::int64_t>(quantity));
         out.put_time(Tag::TransactTime, now);
@@ -71,6 +74,7 @@ private:
         char side;
         std::int64_t price;
         std::uint64_t quantity;
+        std::string_view instrument;
     };
 
     // An order the trader enters, numbered by its own reference (fix_new_order).
@@ -80,7 +84,7 @@ private:
         std::array<char, 512> body{};
         protocol::Writer out{body.data(), body.data() + body.size()};
         out.put(Tag::ClOrdID, static_cast<std::int64_t>(reference));
-        out.put(Tag::Symbol, std::string_view{sim::instrument_symbol});
+        out.put(Tag::Symbol, std::string_view{instrument_});
         out.put(Tag::Side, [](char value) { switch (value) { case 'B': return '1'; case 'S': return '2'; default: return value; } }(side));
         out.put_scaled(Tag::Price, static_cast<std::int64_t>(price), 4);
         out.put(Tag::OrderQty, static_cast<std::int64_t>(quantity));
@@ -88,7 +92,7 @@ private:
         out.put(Tag::TimeInForce, '0');   // a trader enters day orders
         out.put_time(Tag::TransactTime, now);
         send("D", body.data(), out, now);
-        entered_[reference] = Entered{side, price, quantity};
+        entered_[reference] = Entered{side, price, quantity, instrument_};
         ++entered_count_;
         return reference;
     }
@@ -104,6 +108,7 @@ private:
     std::uint64_t next_ = 0;
     std::uint64_t entered_count_ = 0;
     std::uint64_t canceled_ = 0;
+    std::string_view instrument_ = sim::instrument_symbol;
 };
 
 // A trader: a FIX client session of this venue, the orders it speaks through, and what came

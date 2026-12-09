@@ -8,8 +8,6 @@ ORDER_ENTRY = ("127.0.0.1", 9011)
 FEEDS = [
     ("DeepPlus", "233.54.12.3", 10003, True),
 ]
-SNAPS = [
-]
 
 failures = []
 
@@ -54,44 +52,6 @@ try:
         c.close()
     except OSError as error:
         check("order-entry connect + NewOrderSingle", False, str(error))
-
-    # 3) Snapshot: connect to each Snap server, request, and read Start/Data/End.
-    for name, port in SNAPS:
-        try:
-            c = socket.create_connection(("127.0.0.1", port), timeout=3)
-            # SnapshotRequest: [len u16][type 'r'][token40][channel4][session4][minseq8]
-            payload = b"r" + b"\x00" * (40 + 4 + 4 + 8)
-            c.sendall(struct.pack("<H", len(payload)) + payload)
-            c.settimeout(3)
-            buf = b""
-            try:
-                while b"x" not in buf[-1:] or True:   # read until we've framed an End ('x')
-                    part = c.recv(65536)
-                    if not part:
-                        break
-                    buf += part
-                    # stop once the last complete frame is SnapshotEnd
-                    j, last = 0, None
-                    while j + 3 <= len(buf):
-                        ml = struct.unpack_from("<H", buf, j)[0]
-                        if j + 2 + ml > len(buf):
-                            break
-                        last = chr(buf[j + 2]); j += 2 + ml
-                    if last == "x":
-                        break
-            except socket.timeout:
-                pass
-            types, i = [], 0
-            while i + 3 <= len(buf):
-                mlen = struct.unpack_from("<H", buf, i)[0]
-                if i + 2 + mlen > len(buf):
-                    break
-                types.append(chr(buf[i + 2])); i += 2 + mlen
-            ok = len(types) >= 2 and types[0] == "s" and types[-1] == "x"
-            check(f"snapshot {name} (port {port})", ok, f"types={''.join(types[:6])}{'...' if len(types)>6 else ''}")
-            c.close()
-        except OSError as error:
-            check(f"snapshot {name} (port {port})", False, str(error))
 
 finally:
     proc.terminate()

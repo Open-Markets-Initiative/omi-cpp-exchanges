@@ -8,6 +8,8 @@
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
 #include "../types/Display.hpp"
+#include "../types/EndsEvent.hpp"
+#include "../types/MarketSession.hpp"
 
 namespace iex::iexequities::matchingengine::ipc::v2026 {
 
@@ -24,6 +26,8 @@ struct order_rested_message {
     ipc_matchingengine::price price;
     ipc_matchingengine::quantity quantity;
     ipc_matchingengine::display display;
+    ipc_matchingengine::ends_event ends_event;
+    ipc_matchingengine::market_session market_session;
 
     // parse method
     static order_rested_message* parse(std::byte* buffer) {
@@ -44,7 +48,9 @@ static_assert(offsetof(order_rested_message, side) == 24, "unexpected offset of 
 static_assert(offsetof(order_rested_message, price) == 25, "unexpected offset of order_rested_message::price");
 static_assert(offsetof(order_rested_message, quantity) == 33, "unexpected offset of order_rested_message::quantity");
 static_assert(offsetof(order_rested_message, display) == 37, "unexpected offset of order_rested_message::display");
-static_assert(sizeof(order_rested_message) == 38, "unexpected sizeof order_rested_message");
+static_assert(offsetof(order_rested_message, ends_event) == 38, "unexpected offset of order_rested_message::ends_event");
+static_assert(offsetof(order_rested_message, market_session) == 39, "unexpected offset of order_rested_message::market_session");
+static_assert(sizeof(order_rested_message) == 40, "unexpected sizeof order_rested_message");
 
 #pragma pack(pop)
 }

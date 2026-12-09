@@ -19,6 +19,8 @@
 #include "types/Auction.hpp"
 #include "types/RefusalReason.hpp"
 #include "types/Announcement.hpp"
+#include "types/UpperPriceLimit.hpp"
+#include "types/LowerPriceLimit.hpp"
 #include "types/PhaseChange.hpp"
 #include "types/Cross.hpp"
 #include "types/PairedQuantity.hpp"

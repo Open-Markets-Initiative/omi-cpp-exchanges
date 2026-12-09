@@ -38,8 +38,8 @@ inline std::string_view listing_isin(std::string_view instrument) {
     return {};
 }
 
-// Each instrument's RoundLot, as its listing states it.
-inline std::int64_t listing_roundlot_number(std::string_view instrument) {
+// Each instrument's Lot, as its listing states it.
+inline std::int64_t listing_lot_number(std::string_view instrument) {
     if (instrument == "9999") return std::int64_t{100};
     return {};
 }
@@ -65,6 +65,12 @@ inline std::int64_t listing_upperlimit_number(std::string_view instrument) {
 // Each instrument's LowerLimit, as its listing states it.
 inline std::int64_t listing_lowerlimit_number(std::string_view instrument) {
     if (instrument == "9999") return std::int64_t{7000};
+    return {};
+}
+
+// Each instrument's reference price, as the venue declares it.
+inline std::int64_t listing_reference_number(std::string_view instrument) {
+    if (instrument == "9999") return std::int64_t{10000};
     return {};
 }
 
@@ -182,11 +188,24 @@ inline odx::odxequities::pts::itch::v2_2::orderbook_directory_message to_itch_or
     odx::odxequities::pts::itch::v2_2::orderbook_directory_message out{};
     out.fields.orderbook_code.set(listing_isin(m.orderbook.get_trimmed().value()));
     out.fields.group.set(group_of(m.orderbook.get_trimmed().value()));
-    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listing_roundlot_number(m.orderbook.get_trimmed().value())));
+    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listing_lot_number(m.orderbook.get_trimmed().value())));
     out.fields.price_tick_size_table_id.set(static_cast<std::remove_cvref_t<decltype(out.fields.price_tick_size_table_id.get().value())>>(listing_ticktable_number(m.orderbook.get_trimmed().value())));
     out.fields.price_decimals.set(static_cast<std::remove_cvref_t<decltype(out.fields.price_decimals.get().value())>>(listing_decimals_number(m.orderbook.get_trimmed().value())));
     out.fields.upper_price_limit.set(static_cast<std::remove_cvref_t<decltype(out.fields.upper_price_limit.get().value())>>(listing_upperlimit_number(m.orderbook.get_trimmed().value())));
     out.fields.lower_price_limit.set(static_cast<std::remove_cvref_t<decltype(out.fields.lower_price_limit.get().value())>>(listing_lowerlimit_number(m.orderbook.get_trimmed().value())));
+    out.fields.nanoseconds.set(static_cast<value_of<decltype(out.fields.nanoseconds)>>(((m.timestamp.get().value()) % 1000000000ULL)));
+    out.fields.orderbook_id.set(m.orderbook.get().value());
+    return out;
+}
+
+// phase_announced_message -> itch:order_added_message  (OdxEquities.Ipc.Transforms.xml: itch_reference_price)
+inline odx::odxequities::pts::itch::v2_2::order_added_message to_itch_reference_price(const ipc_ns::phase_announced_message& m) {
+    odx::odxequities::pts::itch::v2_2::order_added_message out{};
+    out.fields.order_number.set(static_cast<value_of<decltype(out.fields.order_number)>>(0));
+    out.fields.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.buy_sell_indicator)>>('B'));
+    out.fields.quantity.set(static_cast<value_of<decltype(out.fields.quantity)>>(0));
+    out.fields.group.set(group_of(m.orderbook.get_trimmed().value()));
+    out.fields.price.set(static_cast<std::remove_cvref_t<decltype(out.fields.price.get().value())>>(listing_reference_number(m.orderbook.get_trimmed().value())));
     out.fields.nanoseconds.set(static_cast<value_of<decltype(out.fields.nanoseconds)>>(((m.timestamp.get().value()) % 1000000000ULL)));
     out.fields.orderbook_id.set(m.orderbook.get().value());
     return out;

@@ -1,0 +1,62 @@
+#pragma once
+
+#include <cstddef>
+#include "../types/Timestamp.hpp"
+#include "../types/OrderId.hpp"
+#include "../types/ReplacementId.hpp"
+#include "../types/Symbol.hpp"
+#include "../types/Side.hpp"
+#include "../types/Price.hpp"
+#include "../types/Quantity.hpp"
+#include "../types/Display.hpp"
+#include "../types/Arrival.hpp"
+#include "../types/EndsEvent.hpp"
+#include "../types/MarketSession.hpp"
+
+namespace iex::iexequities::matchingengine::ipc::v2026 {
+
+namespace ipc_matchingengine = ::iex::iexequities::matchingengine::ipc::v2026;
+
+#pragma pack(push, 1)
+
+struct order_replaced_message {
+
+    ipc_matchingengine::timestamp timestamp;
+    ipc_matchingengine::order_id order_id;
+    ipc_matchingengine::replacement_id replacement_id;
+    ipc_matchingengine::symbol symbol;
+    ipc_matchingengine::side side;
+    ipc_matchingengine::price price;
+    ipc_matchingengine::quantity quantity;
+    ipc_matchingengine::display display;
+    ipc_matchingengine::arrival arrival;
+    ipc_matchingengine::ends_event ends_event;
+    ipc_matchingengine::market_session market_session;
+
+    // parse method
+    static order_replaced_message* parse(std::byte* buffer) {
+        return reinterpret_cast<order_replaced_message*>(buffer);
+    }
+
+    // parse method const
+    static const order_replaced_message* parse(const std::byte* buffer) {
+        return reinterpret_cast<const order_replaced_message*>(buffer);
+    }
+};
+
+// layout verification
+static_assert(offsetof(order_replaced_message, timestamp) == 0, "unexpected offset of order_replaced_message::timestamp");
+static_assert(offsetof(order_replaced_message, order_id) == 8, "unexpected offset of order_replaced_message::order_id");
+static_assert(offsetof(order_replaced_message, replacement_id) == 16, "unexpected offset of order_replaced_message::replacement_id");
+static_assert(offsetof(order_replaced_message, symbol) == 24, "unexpected offset of order_replaced_message::symbol");
+static_assert(offsetof(order_replaced_message, side) == 32, "unexpected offset of order_replaced_message::side");
+static_assert(offsetof(order_replaced_message, price) == 33, "unexpected offset of order_replaced_message::price");
+static_assert(offsetof(order_replaced_message, quantity) == 41, "unexpected offset of order_replaced_message::quantity");
+static_assert(offsetof(order_replaced_message, display) == 45, "unexpected offset of order_replaced_message::display");
+static_assert(offsetof(order_replaced_message, arrival) == 46, "unexpected offset of order_replaced_message::arrival");
+static_assert(offsetof(order_replaced_message, ends_event) == 47, "unexpected offset of order_replaced_message::ends_event");
+static_assert(offsetof(order_replaced_message, market_session) == 48, "unexpected offset of order_replaced_message::market_session");
+static_assert(sizeof(order_replaced_message) == 49, "unexpected sizeof order_replaced_message");
+
+#pragma pack(pop)
+}

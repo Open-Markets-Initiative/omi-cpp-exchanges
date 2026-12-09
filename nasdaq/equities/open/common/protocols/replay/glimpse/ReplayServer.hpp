@@ -13,6 +13,7 @@
 #include "SoupBinSession.hpp"
 #include "../../marketdata/totalview/messages/AddOrderNoMpidAttributionMessage.hpp"
 #include "../../marketdata/totalview/messages/OrderDeleteMessage.hpp"
+#include "../../marketdata/totalview/messages/AddOrderWithMpidAttributionMessage.hpp"
 #include "../../marketdata/totalview/messages/OrderExecutedMessage.hpp"
 #include "../../marketdata/totalview/messages/OrderCancelMessage.hpp"
 #include "../../marketdata/totalview/messages/OrderReplaceMessage.hpp"
@@ -23,10 +24,10 @@ namespace feed_ns = ::nasdaq::nsmequities::totalview::itch::v5_0_2026;
 
 // The Glimpse service: the book as it stands, served to each client that logs in,
 // framed as Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026 sequenced data. Messages arrive from the TotalView feed in publish order.
-template <typename Send>
+template <typename Send, typename Clock = soupbin::SessionClock>
 class Server {
 public:
-    explicit Server(std::string_view session) : session_(session) {}
+    explicit Server(std::string_view session, Clock clock = {}) : session_(session), clock_(clock) {}
 
     // A login the service accepts; with none registered, any login is accepted.
     void allow(std::string username, std::string password) { credentials_[std::move(username)] = std::move(password); }
@@ -69,6 +70,14 @@ public:
                 // A canceled order leaves it.
                 book_.erase(reference);
                 stamped_.erase(reference);
+                break;
+            }
+            case 'F': {
+                const auto& m = *feed_ns::add_order_with_mpid_attribution_message::parse(const_cast<std::byte*>(bytes));
+                const std::uint64_t reference = static_cast<std::uint64_t>(m.fields.order_reference_number.get().value());
+                // A resting order joins the book.
+                book_[reference].assign(message, length);
+                stamped_[reference] = second_;
                 break;
             }
             case 'E': {
@@ -171,12 +180,12 @@ private:
     struct Client {
         Server& server;
         Send send;
-        soupbin::Session<Send, Client> session;
+        soupbin::Session<Send, Client, Clock> session;
         bool serving = false;   // asked for what the service holds, not yet served
         bool live    = false;   // served, and now following the feed
         std::uint64_t from = 0;
 
-        Client(Server& owner, Send writer) : server(owner), send(std::move(writer)), session(server.session_, send, *this) {}
+        Client(Server& owner, Send writer) : server(owner), send(std::move(writer)), session(server.session_, send, *this, server.clock_) {}
 
         std::optional<soupbin::status> login(std::string_view username, std::string_view password, std::string_view, std::uint64_t requested) {
             const auto refused = server.login(username, password);
@@ -202,6 +211,7 @@ private:
     }
 
     std::string session_;
+    Clock clock_;   // what every client's session waits by
     std::map<std::size_t, std::unique_ptr<Client>> clients_;
     std::size_t next_client_ = 0;   // session numbers, never reused
     std::map<std::string, std::string, std::less<>> credentials_;

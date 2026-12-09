@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include "../cache/Required.hpp"
 
 namespace iex::iexequities::matchingengine::ipc::v2026 {
@@ -11,19 +12,20 @@ struct flags {
 
     static constexpr const char* name = "flags";
     static constexpr std::size_t size = 1;
-    static constexpr bool is_optional = false;
+    static constexpr bool is_optional = true;
+    static constexpr std::uint8_t null_value = 255;
 
-    using result_type = required<std::uint8_t>;
+    using result_type = std::optional<std::uint8_t>;
     using storage_type = result_type;
 
     constexpr flags()
-     : value{ 0 } {}
+     : value{ null_value } {}
 
     constexpr flags(std::uint8_t v)
      : value{ v } {}
 
     [[nodiscard]] constexpr result_type get() const {
-        return result_type{value};
+        return value == null_value ? std::nullopt : result_type{value};
     }
 
     constexpr void set(std::uint8_t v) {
@@ -34,7 +36,11 @@ struct flags {
         if (value.has_value())
             set(value.value());
         else
-            set(0);
+            set(null_value);
+    }
+
+    constexpr void set_null() {
+        value = null_value;
     }
 
   protected:

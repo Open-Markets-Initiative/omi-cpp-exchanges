@@ -13,7 +13,7 @@ namespace matching {
 // The phases the chart states. The day starts in the first of them.
 enum class Phase : std::uint8_t { Closed, Started, PreOpen, Continuous, Suspended, PostClose };
 // Why a phase refuses an order, where the chart says: each word its refusals give.
-enum class Reason : std::uint8_t { Halt };
+enum class Reason : std::uint8_t { Tick, Limit, Lot, PostOnly, Halt };
 
 // What the venue announces as its phases change. The owner publishes each
 // through every feed it serves, as that feed's own markings say it.
@@ -37,8 +37,8 @@ public:
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
             case Phase::Started: on_refused_(order); return;
-            case Phase::PreOpen: on_refused_(order); return;
-            case Phase::Continuous: engine_.on_new_order(order); return;
+            case Phase::PreOpen: if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if (order.qty % 100 != 0) { on_refused_(order, Reason::Lot); return; } if (order.lifetime == matching::Lifetime::Immediate) { on_refused_(order); return; } if (engine_.marketable(order)) { on_refused_(order); return; } engine_.on_new_order(order); return;
+            case Phase::Continuous: if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if (order.qty % 100 != 0) { on_refused_(order, Reason::Lot); return; } if (order.post_only && engine_.marketable(order)) { on_refused_(order, Reason::PostOnly); return; } engine_.on_new_order(order); return;
             case Phase::Suspended: on_refused_(order, Reason::Halt); return;
             case Phase::PostClose: on_refused_(order); return;
         }
@@ -71,8 +71,8 @@ public:
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
             case Phase::Started: on_refused_(order); return;
-            case Phase::PreOpen: on_refused_(order); return;
-            case Phase::Continuous: if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
+            case Phase::PreOpen: if (engine_.off_tick(order)) { engine_.on_cancel(replaced, matching::Elimination::Tick); return; } if (engine_.beyond(order)) { engine_.on_cancel(replaced, matching::Elimination::Limit); return; } if (order.qty % 100 != 0) { engine_.on_cancel(replaced, matching::Elimination::Lot); return; } if (order.lifetime == matching::Lifetime::Immediate) { on_refused_(order); return; } if (engine_.marketable(order)) { on_refused_(order); return; } if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
+            case Phase::Continuous: if (engine_.off_tick(order)) { engine_.on_cancel(replaced, matching::Elimination::Tick); return; } if (engine_.beyond(order)) { engine_.on_cancel(replaced, matching::Elimination::Limit); return; } if (order.qty % 100 != 0) { engine_.on_cancel(replaced, matching::Elimination::Lot); return; } if (order.post_only && engine_.marketable(order)) { engine_.on_cancel(replaced, matching::Elimination::PostOnly); return; } if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
             case Phase::Suspended: on_refused_(order); return;
             case Phase::PostClose: on_refused_(order); return;
         }

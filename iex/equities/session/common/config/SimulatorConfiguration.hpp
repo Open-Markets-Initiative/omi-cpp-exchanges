@@ -25,13 +25,15 @@ struct RuntimeConfig {
     Endpoint tops_feed;
     Endpoint deep_feed;
     Endpoint deepplus_feed;
-    unsigned short deep_snap_port;
-    unsigned short tops_snap_port;
-    unsigned short deepplus_snap_port;
+    std::string deepsnap_replay_host;   // the interface its clients dial
+    unsigned short deepsnap_replay_port;
+    std::string topssnap_replay_host;   // the interface its clients dial
+    unsigned short topssnap_replay_port;
+    std::string deepplussnap_replay_host;   // the interface its clients dial
+    unsigned short deepplussnap_replay_port;
     // One endpoint per link: the reader listens there and the writer dials it.
     Endpoint to_sequencer_gatewaymakerbasic_link;
     Endpoint to_sequencer_gatewaytakerbasic_link;
-    Endpoint from_day_link;
     Endpoint from_store_link;
     Endpoint sequenced_link;
     Endpoint to_clients_gatewaymakerbasic_link;
@@ -39,6 +41,9 @@ struct RuntimeConfig {
     Endpoint to_deep_link;
     Endpoint to_tops_link;
     Endpoint to_deepplus_link;
+    Endpoint to_deepsnap_link;
+    Endpoint to_topssnap_link;
+    Endpoint to_deepplussnap_link;
     Endpoint to_makerbasic_link;
     Endpoint from_makerbasic_link;
     Endpoint to_takerbasic_link;
@@ -63,7 +68,7 @@ struct RuntimeConfig {
     int clock_tick_milliseconds;   // how often the venue's time is sent its engine
 };
 
-// Each change of the trading day's key in the [day] settings, in the order the day declares them.
+// Each change of the trading day's key in the [schedule] settings, in the order the day declares them.
 inline constexpr std::array<std::string_view, 10> day_keys{ { "preopen", "openinglockin", "openinglockout", "open", "halt", "resume", "preclose", "closinglockout", "close", "end" } };
 
 // The trading day's times as the settings give them, one a change: the seconds after a served venue starts that
@@ -77,9 +82,9 @@ inline void resolve_day(const std::array<std::string_view, Count>& keys, const s
     constexpr std::size_t none = Count;          // timed from no other change: seconds after the day starts
     std::array<std::size_t, Count> from{};       // the change each is timed from, or none
     std::array<long long, Count> seconds{};      // and the seconds after it, or before it where less than 0
-    const std::string forms = "a time is the seconds after the day starts, off, or another [day] key and the seconds after or before it, apart from the key: <key> + <seconds>, <key> - <seconds>";
+    const std::string forms = "a time is the seconds after the day starts, off, or another [schedule] key and the seconds after or before it, apart from the key: <key> + <seconds>, <key> - <seconds>";
     const auto refuse = [&](std::size_t change, const std::string& why) {
-        throw std::runtime_error("[day] " + std::string(keys[change]) + " = " + given[change] + ": " + why);
+        throw std::runtime_error("[schedule] " + std::string(keys[change]) + " = " + given[change] + ": " + why);
     };
     const auto trimmed = [](std::string_view text) {
         while (!text.empty() && (text.front() == ' ' || text.front() == '\t')) text.remove_prefix(1);
@@ -108,7 +113,7 @@ inline void resolve_day(const std::array<std::string_view, Count>& keys, const s
         for (std::size_t key = 0; key < Count; ++key) {
             if (keys[key] == name) from[change] = key;
         }
-        if (from[change] == none) refuse(change, (name.empty() ? std::string("it is given nothing") : "no [day] key is named " + std::string(name)) + "; " + forms);
+        if (from[change] == none) refuse(change, (name.empty() ? std::string("it is given nothing") : "no [schedule] key is named " + std::string(name)) + "; " + forms);
         if (from[change] == change) refuse(change, "it is timed from itself");
         seconds[change] = 0;   // the key alone: the same time
         if (apart == std::string_view::npos) continue;
@@ -174,50 +179,57 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("feed-deep.port", po::value<unsigned short>(&c.deep_feed.port)->default_value(10102))
         ("feed-deepplus.group", po::value<std::string>(&c.deepplus_feed.host)->default_value("233.54.12.13"))
         ("feed-deepplus.port", po::value<unsigned short>(&c.deepplus_feed.port)->default_value(10103))
-        ("snap-deep.port", po::value<unsigned short>(&c.deep_snap_port)->default_value(11479))
-        ("snap-tops.port", po::value<unsigned short>(&c.tops_snap_port)->default_value(11480))
-        ("snap-deepplus.port", po::value<unsigned short>(&c.deepplus_snap_port)->default_value(11481))
+        ("replay-deepsnap.host", po::value<std::string>(&c.deepsnap_replay_host)->default_value("127.0.0.1"))
+        ("replay-deepsnap.port", po::value<unsigned short>(&c.deepsnap_replay_port)->default_value(11479))
+        ("replay-topssnap.host", po::value<std::string>(&c.topssnap_replay_host)->default_value("127.0.0.1"))
+        ("replay-topssnap.port", po::value<unsigned short>(&c.topssnap_replay_port)->default_value(11480))
+        ("replay-deepplussnap.host", po::value<std::string>(&c.deepplussnap_replay_host)->default_value("127.0.0.1"))
+        ("replay-deepplussnap.port", po::value<unsigned short>(&c.deepplussnap_replay_port)->default_value(11481))
         ("link-to_sequencer_gatewaymakerbasic.host", po::value<std::string>(&c.to_sequencer_gatewaymakerbasic_link.host)->default_value("sequencer"))
         ("link-to_sequencer_gatewaymakerbasic.port", po::value<unsigned short>(&c.to_sequencer_gatewaymakerbasic_link.port)->default_value(19000))
         ("link-to_sequencer_gatewaytakerbasic.host", po::value<std::string>(&c.to_sequencer_gatewaytakerbasic_link.host)->default_value("sequencer"))
         ("link-to_sequencer_gatewaytakerbasic.port", po::value<unsigned short>(&c.to_sequencer_gatewaytakerbasic_link.port)->default_value(19001))
-        ("link-from_day.host", po::value<std::string>(&c.from_day_link.host)->default_value("sequencer"))
-        ("link-from_day.port", po::value<unsigned short>(&c.from_day_link.port)->default_value(19002))
         ("link-from_store.host", po::value<std::string>(&c.from_store_link.host)->default_value("sequencer"))
-        ("link-from_store.port", po::value<unsigned short>(&c.from_store_link.port)->default_value(19003))
+        ("link-from_store.port", po::value<unsigned short>(&c.from_store_link.port)->default_value(19002))
         ("link-sequenced.host", po::value<std::string>(&c.sequenced_link.host)->default_value("engine"))
-        ("link-sequenced.port", po::value<unsigned short>(&c.sequenced_link.port)->default_value(19004))
+        ("link-sequenced.port", po::value<unsigned short>(&c.sequenced_link.port)->default_value(19003))
         ("link-to_clients_gatewaymakerbasic.host", po::value<std::string>(&c.to_clients_gatewaymakerbasic_link.host)->default_value("gatewaymakerbasic"))
-        ("link-to_clients_gatewaymakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaymakerbasic_link.port)->default_value(19005))
+        ("link-to_clients_gatewaymakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaymakerbasic_link.port)->default_value(19004))
         ("link-to_clients_gatewaytakerbasic.host", po::value<std::string>(&c.to_clients_gatewaytakerbasic_link.host)->default_value("gatewaytakerbasic"))
-        ("link-to_clients_gatewaytakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaytakerbasic_link.port)->default_value(19006))
+        ("link-to_clients_gatewaytakerbasic.port", po::value<unsigned short>(&c.to_clients_gatewaytakerbasic_link.port)->default_value(19005))
         ("link-to_deep.host", po::value<std::string>(&c.to_deep_link.host)->default_value("deep"))
-        ("link-to_deep.port", po::value<unsigned short>(&c.to_deep_link.port)->default_value(19007))
+        ("link-to_deep.port", po::value<unsigned short>(&c.to_deep_link.port)->default_value(19006))
         ("link-to_tops.host", po::value<std::string>(&c.to_tops_link.host)->default_value("tops"))
-        ("link-to_tops.port", po::value<unsigned short>(&c.to_tops_link.port)->default_value(19008))
+        ("link-to_tops.port", po::value<unsigned short>(&c.to_tops_link.port)->default_value(19007))
         ("link-to_deepplus.host", po::value<std::string>(&c.to_deepplus_link.host)->default_value("deepplus"))
-        ("link-to_deepplus.port", po::value<unsigned short>(&c.to_deepplus_link.port)->default_value(19009))
+        ("link-to_deepplus.port", po::value<unsigned short>(&c.to_deepplus_link.port)->default_value(19008))
+        ("link-to_deepsnap.host", po::value<std::string>(&c.to_deepsnap_link.host)->default_value("deepsnap"))
+        ("link-to_deepsnap.port", po::value<unsigned short>(&c.to_deepsnap_link.port)->default_value(19009))
+        ("link-to_topssnap.host", po::value<std::string>(&c.to_topssnap_link.host)->default_value("topssnap"))
+        ("link-to_topssnap.port", po::value<unsigned short>(&c.to_topssnap_link.port)->default_value(19010))
+        ("link-to_deepplussnap.host", po::value<std::string>(&c.to_deepplussnap_link.host)->default_value("deepplussnap"))
+        ("link-to_deepplussnap.port", po::value<unsigned short>(&c.to_deepplussnap_link.port)->default_value(19011))
         ("link-to_makerbasic.host", po::value<std::string>(&c.to_makerbasic_link.host)->default_value("makerbasic"))
-        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19010))
+        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19012))
         ("link-from_makerbasic.host", po::value<std::string>(&c.from_makerbasic_link.host)->default_value("gatewaymakerbasic"))
-        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19011))
+        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19013))
         ("link-to_takerbasic.host", po::value<std::string>(&c.to_takerbasic_link.host)->default_value("takerbasic"))
-        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19012))
+        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19014))
         ("link-from_takerbasic.host", po::value<std::string>(&c.from_takerbasic_link.host)->default_value("gatewaytakerbasic"))
-        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19013))
-        ("day.preopen", po::value<std::string>(&c.day_given[0])->default_value("0"))
-        ("day.openinglockin", po::value<std::string>(&c.day_given[1])->default_value("27"))
-        ("day.openinglockout", po::value<std::string>(&c.day_given[2])->default_value("29"))
-        ("day.open", po::value<std::string>(&c.day_given[3])->default_value("30"))
-        ("day.halt", po::value<std::string>(&c.day_given[4])->default_value("120"))
-        ("day.resume", po::value<std::string>(&c.day_given[5])->default_value("150"))
-        ("day.preclose", po::value<std::string>(&c.day_given[6])->default_value("240"))
-        ("day.closinglockout", po::value<std::string>(&c.day_given[7])->default_value("269"))
-        ("day.close", po::value<std::string>(&c.day_given[8])->default_value("270"))
-        ("day.end", po::value<std::string>(&c.day_given[9])->default_value("300"))
+        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19015))
+        ("schedule.preopen", po::value<std::string>(&c.day_given[0])->default_value("0"))
+        ("schedule.openinglockin", po::value<std::string>(&c.day_given[1])->default_value("27"))
+        ("schedule.openinglockout", po::value<std::string>(&c.day_given[2])->default_value("29"))
+        ("schedule.open", po::value<std::string>(&c.day_given[3])->default_value("30"))
+        ("schedule.halt", po::value<std::string>(&c.day_given[4])->default_value("120"))
+        ("schedule.resume", po::value<std::string>(&c.day_given[5])->default_value("150"))
+        ("schedule.preclose", po::value<std::string>(&c.day_given[6])->default_value("240"))
+        ("schedule.closinglockout", po::value<std::string>(&c.day_given[7])->default_value("269"))
+        ("schedule.close", po::value<std::string>(&c.day_given[8])->default_value("270"))
+        ("schedule.end", po::value<std::string>(&c.day_given[9])->default_value("300"))
         ("clock.tick-milliseconds", po::value<int>(&c.clock_tick_milliseconds)->default_value(1000))
         ("instruments.file", po::value<std::string>(&c.instruments_file)->default_value("../../instruments/Iex.IexEquities.ini"))
-        ("instruments.symbols", po::value<std::string>(&c.instruments_select[0])->default_value("ZIEXT"))
+        ("instruments.symbols", po::value<std::string>(&c.instruments_select[0])->default_value("ZEXIT ZIEXT ZXIET"))
         ("recording.directory", po::value<std::string>(&c.recording_directory)->default_value("recordings"))
         ("book.dump", po::value<std::string>(&c.book_dump)->default_value(""))
         ("book.every", po::value<std::string>(&c.book_every)->default_value("none"))
@@ -235,12 +247,14 @@ inline RuntimeConfig load_config(int argc, char** argv) {
     // A key the file leaves out takes the default declared above, and so does every key when
     // there is no file at all: store is what writes those defaults in, so it is always called.
     std::istringstream nothing;
-    po::store(file ? po::parse_config_file(file, options, /*allow_unregistered*/true)
-                  : po::parse_config_file(nothing, options, /*allow_unregistered*/true), vm);
+    const auto parsed = file ? po::parse_config_file(file, options, /*allow_unregistered*/true)
+                             : po::parse_config_file(nothing, options, /*allow_unregistered*/true);
+    po::store(parsed, vm);
     po::notify(vm);
     // The trading day's times, resolved to seconds or refused by name before anything starts.
     // The venue's clock, as the settings say, set before anything is stamped.
     try {
+        for (const auto& given : parsed.options) { if (given.unregistered && given.string_key.rfind("day.", 0) == 0) { throw std::runtime_error("[day] " + given.string_key.substr(4) + ": the trading day is the venue's [schedule], which each engine's sequencer puts in order; a [day] is no longer read"); } }
         sim::resolve_day(day_keys, c.day_given, c.day_at, c.day_off);
         sim::clock::use(c.clock_mode, c.clock_start, c.clock_zone);
     }

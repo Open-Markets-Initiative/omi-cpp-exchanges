@@ -4,9 +4,9 @@
 #include <string_view>
 
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 inline std::ostream& operator<<(std::ostream& os, const message_header& value) {
     os << "message_length=" << value.message_length.get().value()

@@ -16,6 +16,9 @@
 //                 at any hour.
 //   TimeOfDay     the day starts at `start` in `zone` today, by the wall clock, as a venue's does; started
 //                 later, the changes already due are made at once, in order.
+// Its speed runs an Elapsed or a SimulatedDay day that many times as fast as the wall clock, from when the day
+// began: its stamps, its changes, the times its engine is sent and paced() all keep it. A Wall or TimeOfDay day
+// is the wall clock's, so its speed is 1.
 // One venue's processes agree on when its day began where SIM_CLOCK_ANCHOR gives it, in nanoseconds since
 // the epoch, as its launcher sets it; without it, a process takes the moment it reads its settings.
 namespace sim::clock {
@@ -31,6 +34,8 @@ struct State {
     std::int64_t day_start_ns = 0;   // the wall time the day starts, which Wall, SimulatedDay and TimeOfDay time it from
     std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();   // when an Elapsed day began
     bool kept = false;               // an Elapsed day carried on from when it began, which only the wall clock knows
+    std::int64_t speed = 1;          // how many times as fast as the wall clock the venue's time runs
+    std::chrono::steady_clock::time_point set = std::chrono::steady_clock::now();   // when the clock was set: what paced() runs from
 };
 
 inline State& state() {
@@ -85,24 +90,56 @@ inline Mode mode_of(std::string_view mode) {
 
 }  // namespace detail
 
+// The speed the settings in `settings` give, refused by name where the venue cannot keep it: a whole number, 1 or
+// more, and more than 1 only for a day the venue times itself - an Elapsed or a SimulatedDay one.
+inline void check_speed(std::string_view settings, std::string_view mode, std::int64_t speed) {
+    const auto given = std::string(settings) + ": [clock] speed " + std::to_string(speed);
+    if (speed < 1) {
+        throw std::runtime_error(given + " is no speed: it is a whole number, 1 or more - how many times as fast as the wall clock the venue's time runs");
+    }
+    if (speed != 1 && (mode == "Wall" || mode == "TimeOfDay")) {
+        throw std::runtime_error(given + " is refused for mode " + std::string(mode) + ", whose day is the wall clock's: only an Elapsed or a SimulatedDay day runs faster");
+    }
+}
+
 // How the venue keeps time, as its settings say: set once, before anything is stamped.
-inline void use(std::string_view mode, std::string_view start, std::string_view zone) {
+inline void use(std::string_view mode, std::string_view start, std::string_view zone, std::int64_t speed = 1) {
     auto& held = detail::state();
     held.mode = detail::mode_of(mode);
+    check_speed("the venue's settings", mode, speed);
+    held.speed = speed;
     const auto begins = detail::seconds_of_day(start);
     const char* anchor = std::getenv("SIM_CLOCK_ANCHOR");
     held.anchor_ns = anchor != nullptr && *anchor != '\0' ? std::stoll(anchor) : detail::wall_ns();
     held.day_start_ns = held.anchor_ns;
     held.started = std::chrono::steady_clock::now();
+    held.set = held.started;
     if (held.mode == Mode::SimulatedDay) held.simulated_ns = detail::local_start(held.anchor_ns, begins, zone);
     if (held.mode == Mode::TimeOfDay) held.day_start_ns = detail::local_start(detail::wall_ns(), begins, zone);
 }
+
+// How many times as fast as the wall clock the venue's time runs.
+inline std::int64_t speed() { return detail::state().speed; }
 
 // Now, as every message the venue sends is stamped: nanoseconds since the epoch.
 inline std::int64_t now_nanos() {
     const auto& held = detail::state();
     const auto wall = detail::wall_ns();
-    return held.mode == Mode::SimulatedDay ? held.simulated_ns + (wall - held.anchor_ns) : wall;
+    if (held.mode == Mode::SimulatedDay) {
+        return held.simulated_ns + (wall - held.anchor_ns) * held.speed;
+    }
+    if (held.mode == Mode::Elapsed) {
+        return held.anchor_ns + (wall - held.anchor_ns) * held.speed;   // the wall clock at speed 1
+    }
+    return wall;
+}
+
+// The clock that never steps, at the venue's speed from when it was set: what the venue's own traders pace their
+// orders by, and what a session waiting on a steady clock times its heartbeats by, so a day run faster is traded
+// and kept alive as one at speed 1 is, a minute of the venue's time for a minute.
+inline std::chrono::steady_clock::time_point paced() {
+    const auto& held = detail::state();
+    return held.set + (std::chrono::steady_clock::now() - held.set) * held.speed;
 }
 
 // What the venue's FIX sessions are told the time is: the same clock.
@@ -128,12 +165,13 @@ inline void start_day(std::chrono::system_clock::time_point began) {
     }
 }
 
-// How far into its day the venue is, in milliseconds - negative before a TimeOfDay day starts.
+// How far into its day the venue is, in milliseconds of its time - negative before a TimeOfDay day starts.
 inline std::int64_t day_ms() {
     const auto& held = detail::state();
-    if (held.mode == Mode::Elapsed && !held.kept)
-        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - held.started).count();
-    return (detail::wall_ns() - held.day_start_ns) / 1'000'000;
+    if (held.mode == Mode::Elapsed && !held.kept) {
+        return std::chrono::duration_cast<std::chrono::milliseconds>((std::chrono::steady_clock::now() - held.started) * held.speed).count();
+    }
+    return (detail::wall_ns() - held.day_start_ns) * held.speed / 1'000'000;
 }
 
 }  // namespace sim::clock

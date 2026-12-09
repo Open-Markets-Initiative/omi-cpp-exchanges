@@ -141,6 +141,7 @@ private:
         out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(price));
         out.fields.quantity.set(quantity);
         out.fields.time_in_force.set(static_cast<value_of<decltype(out.fields.time_in_force)>>(99999));
+        out.fields.minimum_quantity.set(0);
         send(out);
         ++entered_;
         return reference;
@@ -187,9 +188,8 @@ public:
 
     // The time: the session fires what is due - its heartbeats, and the end of a venue gone
     // silent. A trader the venue has gone silent on logs in again, asking to resume at the next
-    // number it is owed, once a second until it is let in. What the venue sent in between is not
-    // sent again: the venue's order entry keeps no stream to serve it from, and an order this
-    // trader left resting is reported to whichever connection is logged in on its port when it is told.
+    // number it is owed, once a second until it is let in, and is sent again what the venue told its
+    // port in between, where the venue's order entry keeps that stream (SoupBinTCP 4.1, 1).
     void tick() {
         session_.tick();
         if (!lost_ || logged_in()) return;

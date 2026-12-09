@@ -1,7 +1,7 @@
 # Nasdaq Stock Market Session — the components
 
 One process per component, and every link between them a ring in shared memory carrying framed
-Nasdaq.NsmEquities.MatchingEngine.Ipc.v2026 messages. The components are the same ones the single binary under `../process/`
+Nasdaq.NsmEquities.SessionMatchingEngine.Ipc.v2026 messages. The components are the same ones the single binary under `../process/`
 runs as threads — they come from `../common/` — so the only difference between the two versions is
 what a component writes to.
 
@@ -15,8 +15,11 @@ what a component writes to.
 | `nasdaq_system_gatewaytakersecond` | `gatewaytakersecond/` | TakerSecond's order entry over Tcp, a session per client, the orders it has admitted, numbered in an interleave of its own |
 | `nasdaq_system_gatewayfixmaker` | `gatewayfixmaker/` | FixMaker's order entry over Tcp, a session per client, the orders it has admitted, numbered in an interleave of its own |
 | `nasdaq_system_gatewayfixtaker` | `gatewayfixtaker/` | FixTaker's order entry over Tcp, a session per client, the orders it has admitted, numbered in an interleave of its own |
-| `nasdaq_system_engine` | `engine/` | the book: it matches what it is sent and emits what happened |
-| `nasdaq_system_sequencer` | `sequencer/` | its engine's sequencer: everything bound for the engine, from every gateway and the day, put in one order and stamped with its place and time |
+| `nasdaq_system_enginea` | `enginea/` | the books of ZVZZT: it matches what the gateways route to it and tells the outbound sequencer what happened |
+| `nasdaq_system_engineb` | `engineb/` | the books of ZWZZT, ZXZZT: it matches what the gateways route to it and tells the outbound sequencer what happened |
+| `nasdaq_system_outbound` | `outbound/` | the outbound sequencer: every engine's events in one order, the venue's matches numbered once, to the gateways and the feeds |
+| `nasdaq_system_sequencera` | `sequencera/` | its engine's sequencer: everything bound for the engine, from every gateway and the day, put in one order and stamped with its place and time |
+| `nasdaq_system_sequencerb` | `sequencerb/` | its engine's sequencer: everything bound for the engine, from every gateway and the day, put in one order and stamped with its place and time |
 | `nasdaq_system_day` | `day/` | the trading day: each change of phase asked of the engine on the clock, and the auction collecting asked what it would cross at |
 | `nasdaq_system_store` | `store/` | the instrument store: each instrument the venue lists said once as it starts, to the sequencer of the engine that trades it, which puts every one first; the engine says each on to the gateways and the feeds |
 | `nasdaq_system_totalview` | `totalview/` | the totalview feed: engine events through its transforms, out as multicast and into the recording |
@@ -45,8 +48,11 @@ flowchart LR
     gatewaytakersecond["gatewaytakersecond<br/><small>order entry</small>"]
     gatewayfixmaker["gatewayfixmaker<br/><small>order entry</small>"]
     gatewayfixtaker["gatewayfixtaker<br/><small>order entry</small>"]
-    engine["engine<br/><small>matching</small>"]
-    sequencer["sequencer<br/><small>sequencer</small>"]
+    enginea["enginea<br/><small>matching</small>"]
+    engineb["engineb<br/><small>matching</small>"]
+    outbound["outbound<br/><small>outbound sequencer</small>"]
+    sequencera["sequencera<br/><small>sequencer</small>"]
+    sequencerb["sequencerb<br/><small>sequencer</small>"]
     store["store<br/><small>instrument store</small>"]
     day["day<br/><small>trading day</small>"]
     totalview["totalview<br/><small>feed</small>"]
@@ -69,26 +75,42 @@ flowchart LR
     clients -->|SoupBin Tcp| gatewaytakersecond
     clients -->|SoupBin Tcp| gatewayfixmaker
     clients -->|SoupBin Tcp| gatewayfixtaker
-    gatewaymakerbasic -->|ipc ring| sequencer
-    gatewaytakerbasic -->|ipc ring| sequencer
-    gatewayreplay -->|ipc ring| sequencer
-    gatewayrequests -->|ipc ring| sequencer
-    gatewaymakersecond -->|ipc ring| sequencer
-    gatewaytakersecond -->|ipc ring| sequencer
-    gatewayfixmaker -->|ipc ring| sequencer
-    gatewayfixtaker -->|ipc ring| sequencer
-    day -->|ipc ring| sequencer
-    store -->|ipc ring| sequencer
-    sequencer -->|ipc ring| engine
-    engine -->|ipc ring| gatewaymakerbasic
-    engine -->|ipc ring| gatewaytakerbasic
-    engine -->|ipc ring| gatewayreplay
-    engine -->|ipc ring| gatewayrequests
-    engine -->|ipc ring| gatewaymakersecond
-    engine -->|ipc ring| gatewaytakersecond
-    engine -->|ipc ring| gatewayfixmaker
-    engine -->|ipc ring| gatewayfixtaker
-    engine -->|ipc ring| totalview
+    gatewaymakerbasic -->|ipc ring| sequencera
+    gatewaymakerbasic -->|ipc ring| sequencerb
+    gatewaytakerbasic -->|ipc ring| sequencera
+    gatewaytakerbasic -->|ipc ring| sequencerb
+    gatewayreplay -->|ipc ring| sequencera
+    gatewayreplay -->|ipc ring| sequencerb
+    gatewayrequests -->|ipc ring| sequencera
+    gatewayrequests -->|ipc ring| sequencerb
+    gatewaymakersecond -->|ipc ring| sequencera
+    gatewaymakersecond -->|ipc ring| sequencerb
+    gatewaytakersecond -->|ipc ring| sequencera
+    gatewaytakersecond -->|ipc ring| sequencerb
+    gatewayfixmaker -->|ipc ring| sequencera
+    gatewayfixmaker -->|ipc ring| sequencerb
+    gatewayfixtaker -->|ipc ring| sequencera
+    gatewayfixtaker -->|ipc ring| sequencerb
+    day -->|ipc ring| sequencera
+    day -->|ipc ring| sequencerb
+    day -->|ipc ring| outbound
+    store -->|ipc ring| sequencera
+    store -->|ipc ring| sequencerb
+    sequencera -->|ipc ring| enginea
+    sequencerb -->|ipc ring| engineb
+    enginea -->|ipc ring| outbound
+    engineb -->|ipc ring| outbound
+    outbound -->|ipc ring| sequencera
+    outbound -->|ipc ring| sequencerb
+    outbound -->|ipc ring| gatewaymakerbasic
+    outbound -->|ipc ring| gatewaytakerbasic
+    outbound -->|ipc ring| gatewayreplay
+    outbound -->|ipc ring| gatewayrequests
+    outbound -->|ipc ring| gatewaymakersecond
+    outbound -->|ipc ring| gatewaytakersecond
+    outbound -->|ipc ring| gatewayfixmaker
+    outbound -->|ipc ring| gatewayfixtaker
+    outbound -->|ipc ring| totalview
     totalview -->|messages ring| glimpse
     totalview -->|messages ring| totalviewtcp
     gatewaymakerbasic -->|messages ring| makerbasic

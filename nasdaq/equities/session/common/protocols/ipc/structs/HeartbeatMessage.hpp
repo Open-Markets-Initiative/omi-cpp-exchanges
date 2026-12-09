@@ -3,15 +3,15 @@
 #include <cstddef>
 #include "../types/Timestamp.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct heartbeat_message {
 
-    ipc_matchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::timestamp timestamp;
 
     // parse method
     static heartbeat_message* parse(std::byte* buffer) {

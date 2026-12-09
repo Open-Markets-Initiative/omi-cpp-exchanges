@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
     std::printf("  feed TotalView %s:%u\n", cfg.totalview_feed.host.c_str(), (unsigned)cfg.totalview_feed.port);
     std::printf("  recording    dir=%s order-entry-log=%s market-data=%s\n", cfg.recording_directory.c_str(), "on", "on");
 
-    // Market-data feed servers — segments tee to the recorder, Snap server, and real UDP multicast.
+    // Market-data feed servers — segments tee to the recorder and real UDP multicast.
     sim::MarketDataLog totalview_rec("recordings/marketdata/TotalView.dat");
     net::UdpMulticastPublisher totalview_mc(cfg.totalview_feed.host, cfg.totalview_feed.port);
     sim::totalview::PacketPublisher totalview("NSMTV00001", [&](const char* s, std::size_t n) { totalview_rec(s, n); totalview_mc(s, n); });

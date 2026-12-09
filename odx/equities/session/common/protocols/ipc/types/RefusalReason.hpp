@@ -15,10 +15,16 @@ struct refusal_reason {
     enum class enum_type : char {
         other = 'O',
         not_allowed = 'R',
-        trading_halt = 'H'
+        trading_halt = 'H',
+        invalid_price = 'X',
+        invalid_quantity = 'Z',
+        invalid_display_type = 'D'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 3> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 6> from_string_map = {{
+        {"Invalid Display Type", enum_type::invalid_display_type},
+        {"Invalid Price", enum_type::invalid_price},
+        {"Invalid Quantity", enum_type::invalid_quantity},
         {"Not Allowed", enum_type::not_allowed},
         {"Other", enum_type::other},
         {"Trading Halt", enum_type::trading_halt}
@@ -29,6 +35,9 @@ struct refusal_reason {
             case enum_type::other: return "Other";
             case enum_type::not_allowed: return "Not Allowed";
             case enum_type::trading_halt: return "Trading Halt";
+            case enum_type::invalid_price: return "Invalid Price";
+            case enum_type::invalid_quantity: return "Invalid Quantity";
+            case enum_type::invalid_display_type: return "Invalid Display Type";
             default: return "unknown";
         }
     }
@@ -71,7 +80,7 @@ struct refusal_reason {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::trading_halt);
+            set(enum_type::invalid_display_type);
     }
 
   protected:

@@ -29,6 +29,7 @@ struct Tag {
 // What the venue answered, counted by the message each response transform builds (IexEquities.Ipc.Transforms.xml).
 struct Answers {
     std::uint64_t ExecutionReport = 0;
+    std::uint64_t IEXTradeBust = 0;
     std::uint64_t OrderCancelReject = 0;
 };
 
@@ -139,6 +140,7 @@ public:
     void logout() {}
     void message(std::string_view type, std::string_view) {
         if (type == "8") { ++answers_.ExecutionReport; return; }
+        if (type == "UCC") { ++answers_.IEXTradeBust; return; }
         if (type == "9") { ++answers_.OrderCancelReject; return; }
     }
 

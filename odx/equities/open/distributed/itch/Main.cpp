@@ -127,6 +127,17 @@ int main(int argc, char** argv) {
                     sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&itch_orderbook_directory), sizeof itch_orderbook_directory);
                     sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_orderbook_directory), sizeof itch_orderbook_directory);
                 }
+                if (static_cast<char>(s.announcement.get().value()) == 'O') {
+                    if (odx::odxequities::pts::itch::v2_2::seconds_message itch_second{}; itch_seconds.due(s, itch_second)) {
+                        itch.publish_message(reinterpret_cast<const char*>(&itch_second), sizeof itch_second);
+                        sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&itch_second), sizeof itch_second);
+                        sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_second), sizeof itch_second);
+                    }
+                    auto itch_reference_price = sim::to_itch_reference_price(s);
+                    itch.publish_message(reinterpret_cast<const char*>(&itch_reference_price), sizeof itch_reference_price);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&itch_reference_price), sizeof itch_reference_price);
+                    sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_reference_price), sizeof itch_reference_price);
+                }
                 if ((static_cast<char>(s.announcement.get().value()) == 'V' || static_cast<char>(s.announcement.get().value()) == 'T')) {
                     if (odx::odxequities::pts::itch::v2_2::seconds_message itch_second{}; itch_seconds.due(s, itch_second)) {
                         itch.publish_message(reinterpret_cast<const char*>(&itch_second), sizeof itch_second);

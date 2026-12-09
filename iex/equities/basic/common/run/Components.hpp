@@ -31,7 +31,6 @@ inline constexpr std::size_t ipc_slot_bytes = 3 + std::max({
     sizeof(ipc_ns::order_canceled_message),
     sizeof(ipc_ns::order_refused_message),
     sizeof(ipc_ns::phase_announced_message),
-    sizeof(ipc_ns::phase_request_message),
     sizeof(ipc_ns::replace_order_message),
     sizeof(ipc_ns::order_replaced_message),
 });

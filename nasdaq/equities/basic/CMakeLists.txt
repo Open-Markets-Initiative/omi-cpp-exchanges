@@ -20,7 +20,7 @@ add_executable(nasdaq_simulator process/main.cpp)
 target_include_directories(nasdaq_simulator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 
 # Runtime endpoint configuration (config/SimulatorConfiguration.hpp) parses simulator.ini at process start.
-find_package(Boost REQUIRED COMPONENTS program_options)
+find_package(Boost CONFIG REQUIRED COMPONENTS program_options)
 target_link_libraries(nasdaq_simulator PRIVATE Boost::program_options)
 
 # One thread per component (run/Components.hpp): the gateway, the engine and each feed.
@@ -30,7 +30,8 @@ target_link_libraries(nasdaq_simulator PRIVATE Threads::Threads)
 # Boost.Test suite over the generated components (matching / wire / session replay / feeds).
 # Header-only variant (boost/test/included/unit_test.hpp provides main + framework), so we
 # only need the Boost headers on the include path — no unit_test_framework lib to link.
-find_package(Boost REQUIRED)
+# Boost is found by its own BoostConfig.cmake: CMake's FindBoost module is deprecated (policy CMP0167).
+find_package(Boost CONFIG REQUIRED)
 enable_testing()
 add_executable(simulator_tests common/tests/SimulatorTests.cpp)
 target_include_directories(simulator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})

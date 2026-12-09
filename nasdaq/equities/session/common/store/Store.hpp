@@ -930,6 +930,16 @@ struct Listed {
     ipc_ns::instrument_message message;
 };
 
+// The engine each symbol the venue lists is traded by, as its Instrument Message says it: its place among the engines
+// the venue composes, counted from 1. Every engine hears every instrument, and says on only its own; a gateway routes
+// each order by it.
+inline constexpr std::uint8_t place_of(std::string_view symbol) {
+    if (symbol == "ZVZZT") return 1;
+    if (symbol == "ZWZZT") return 2;
+    if (symbol == "ZXZZT") return 2;
+    return 0;
+}
+
 // What the store lists: each instrument the file at `given` states that `selected` selects - board by board, its
 // symbols in the order given, separated by blanks - in that order, which is the order the store says them in. Each
 // message also says how many it lists for its engine, which is how long each component hearing them waits. A symbol
@@ -953,6 +963,7 @@ inline std::vector<Listed> listed(const std::string& given, const std::array<std
                 refuse(*found, "it is selected, and the engine keeps no book of it: its books are the instruments its declaration lists, and the store lists none other");
             }
             listing.push_back(Listed{ selecting[at].engine, message_of(*found) });
+            listing.back().message.engine.set(static_cast<std::remove_cvref_t<decltype(listing.back().message.engine.get().value())>>(place_of(symbol)));
         }
     }
     if (listing.empty()) throw std::runtime_error("[instruments] selects no instrument of " + path + ", and a venue lists at least one");

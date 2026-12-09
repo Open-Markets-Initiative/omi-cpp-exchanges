@@ -17,6 +17,8 @@
 #include "TradeMessage.hpp"
 #include "TradeBreakMessage.hpp"
 #include "ClearBookMessage.hpp"
+#include "../structs/IextpHeader.hpp"
+#include "../structs/MessageHeader.hpp"
 
 namespace iex::iexequities::deepplus::iextp::v1_05 {
 

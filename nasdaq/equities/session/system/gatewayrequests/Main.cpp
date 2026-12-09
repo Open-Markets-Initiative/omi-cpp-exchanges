@@ -37,17 +37,24 @@ int main(int argc, char** argv) {
         sim::RuntimeConfig cfg = sim::load_config(argc, argv);
 
         // The links, attached the way their names say.
-        sim::IpcRing to_clients_gatewayrequests("engine -> gatewayrequests", sim::IpcRing::End::Reads);
+        sim::IpcRing to_clients_gatewayrequests("outbound -> gatewayrequests", sim::IpcRing::End::Reads);
         sim::MessageRing from_requests("requests -> gatewayrequests", sim::MessageRing::End::Reads);
-        sim::IpcRing to_sequencer_gatewayrequests("gatewayrequests -> sequencer", sim::IpcRing::End::Writes);
+        sim::IpcRing to_sequencera_gatewayrequests("gatewayrequests -> sequencera", sim::IpcRing::End::Writes);
+        sim::IpcRing to_sequencerb_gatewayrequests("gatewayrequests -> sequencerb", sim::IpcRing::End::Writes);
         sim::MessageRing to_requests("gatewayrequests -> requests", sim::MessageRing::End::Writes);
 
         std::atomic<std::uint64_t> ipc_msgs{0};
 
         // Requests's gateway: each client's session reaches the engine as framed Ipc messages.
+        // Each order goes to the engine that trades its instrument, as the instrument store said it.
+        sim::Routes gatewayrequests_routes;
         auto gatewayrequests_emit = [&](const char* b, std::size_t n) {
             ipc_msgs.fetch_add(1, std::memory_order_relaxed);
-            sim::write_blocking(to_sequencer_gatewayrequests, b, n);
+            switch (gatewayrequests_routes.engine_of(std::string_view(b, n))) {
+                case 1: sim::write_blocking(to_sequencera_gatewayrequests, b, n); break;
+                case 2: sim::write_blocking(to_sequencerb_gatewayrequests, b, n); break;
+                default: std::printf("UNROUTED: an order for an instrument no engine was heard to trade\n"); break;
+            }
         };
         sim::orderentry::Gateway<decltype(gatewayrequests_emit)> gatewayrequests(gatewayrequests_emit, 4, 8);
         gatewayrequests.allow("MAKER1", "maker10000");
@@ -110,13 +117,14 @@ int main(int argc, char** argv) {
         auto finished = [&] {
             return to_clients_gatewayrequests.finished(false)
                 && from_requests.finished(false)
-                && to_sequencer_gatewayrequests.flushed()
+                && to_sequencera_gatewayrequests.flushed()
+                && to_sequencerb_gatewayrequests.flushed()
                 && to_requests.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
-            worked = to_clients_gatewayrequests.read([&](std::string_view message) { gatewayrequests_events.on_message(message); }) || worked;
+            worked = to_clients_gatewayrequests.read([&](std::string_view message) { gatewayrequests_routes.heard(message); gatewayrequests_events.on_message(message); }) || worked;
             worked = from_requests.read([&](std::string_view bytes) { gatewayrequests.on_bytes(requests_client, bytes.data(), bytes.size()); }) || worked;
             worked = order_entry.poll([&](int fd, std::string_view bytes) {
                 gatewayrequests.on_bytes(sessions.at(fd), bytes.data(), bytes.size());
@@ -139,7 +147,8 @@ int main(int argc, char** argv) {
                 session = sessions.erase(session);
                 worked = true;
             }
-            to_sequencer_gatewayrequests.deliver();
+            to_sequencera_gatewayrequests.deliver();
+            to_sequencerb_gatewayrequests.deliver();
             to_requests.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }

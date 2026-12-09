@@ -10,6 +10,8 @@
 #include <optional>
 #include <string_view>
 #include <type_traits>
+#include <map>
+#include <string>
 #include "structs/NewOrderMessage.hpp"
 #include "structs/CancelOrderMessage.hpp"
 #include "structs/TradeMessage.hpp"
@@ -25,6 +27,7 @@
 #include "structs/BookOrderMessage.hpp"
 #include "structs/BookEndMessage.hpp"
 #include "structs/BreakTradeMessage.hpp"
+#include "structs/EngineBreakTradeMessage.hpp"
 #include "structs/TradeBrokenMessage.hpp"
 #include "structs/PriceTestMessage.hpp"
 #include "structs/InstrumentMessage.hpp"
@@ -42,7 +45,7 @@
 
 namespace sim {
 
-namespace ipc_ns = nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_ns = nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 // The price the trading day's uncross is drawn towards when two prices would cross as much: the
 // instrument's reference, as the venue declares it.
@@ -299,6 +302,7 @@ struct IpcType {
     static constexpr char TradeBroken        = 'b';
     static constexpr char PriceTest          = 'r';
     static constexpr char Instrument         = 'i';
+    static constexpr char EngineBreakTrade   = 'e';
 };
 
 // The instruments the engine trades, a book for each, in the order the venue declares them:
@@ -307,6 +311,69 @@ inline constexpr std::array<std::string_view, 3> instruments{ "ZVZZT", "ZWZZT", 
 
 // The first, which a caller that names no instrument trades.
 inline constexpr std::string_view instrument_symbol = instruments[0];
+
+// The engines the venue composes over its symbols, each trading its own, and what routes to them: the engine each
+// instrument is traded by, as the instrument store says it in the Instrument Message of each - its place among the
+// engines, counted from 1 - heard as the gateway hears every instrument; and the engine an order, a cancel, a replace
+// or a reduce goes to by the instrument it names. 0 for an instrument none was heard of, or a frame that names none.
+inline constexpr std::size_t engines = 2;
+
+// The instruments each engine trades, in the order the venue declares them: what an engine of the venue's, running as
+// one of them, is built over.
+inline constexpr std::array<std::string_view, 1> enginea_instruments{ "ZVZZT" };
+inline constexpr std::array<std::string_view, 2> engineb_instruments{ "ZWZZT", "ZXZZT" };
+
+// The venue's place of an instrument, as its declaration orders them: what everything handed an engine for each of its
+// books is kept by, whichever of the venue's instruments the engine trades. One past the last for one it does not list.
+inline constexpr std::size_t venue_instruments = 3;
+inline constexpr std::size_t venue_at(std::string_view instrument) {
+    if (instrument == "ZVZZT") return 0;   // ZVZZT
+    if (instrument == "ZWZZT") return 1;   // ZWZZT
+    if (instrument == "ZXZZT") return 2;   // ZXZZT
+    return venue_instruments;
+}
+
+class Routes {
+public:
+    // A message the engines said: an Instrument Message is the engine its instrument is traded by. Any other is
+    // left as it is.
+    void heard(std::string_view bytes) {
+        if (bytes.size() < 3 + sizeof(ipc_ns::instrument_message) || bytes[2] != IpcType::Instrument) return;
+        const auto* m = ipc_ns::instrument_message::parse(const_cast<std::byte*>(reinterpret_cast<const std::byte*>(bytes.data()) + 3));
+        traded_.insert_or_assign(std::string(m->symbol.get_trimmed().value()), static_cast<std::size_t>(m->engine.get().value()));
+    }
+
+    // The engine a framed order, cancel, replace or reduce goes to, by the instrument it names: its place among the
+    // engines, counted from 1; 0 for an instrument none was heard of, or a frame that names none.
+    std::size_t engine_of(std::string_view bytes) const {
+        if (bytes.size() < 3) return 0;
+        const std::byte* data = reinterpret_cast<const std::byte*>(bytes.data()) + 3;
+        switch (bytes[2]) {
+        case IpcType::NewOrder:
+            if (bytes.size() < 3 + sizeof(ipc_ns::new_order_message)) return 0;
+            return traded(ipc_ns::new_order_message::parse(const_cast<std::byte*>(data))->symbol.get_trimmed().value());
+        case IpcType::CancelOrder:
+            if (bytes.size() < 3 + sizeof(ipc_ns::cancel_order_message)) return 0;
+            return traded(ipc_ns::cancel_order_message::parse(const_cast<std::byte*>(data))->symbol.get_trimmed().value());
+        case IpcType::ReplaceOrder:
+            if (bytes.size() < 3 + sizeof(ipc_ns::replace_order_message)) return 0;
+            return traded(ipc_ns::replace_order_message::parse(const_cast<std::byte*>(data))->symbol.get_trimmed().value());
+        case IpcType::ReduceOrder:
+            if (bytes.size() < 3 + sizeof(ipc_ns::reduce_order_message)) return 0;
+            return traded(ipc_ns::reduce_order_message::parse(const_cast<std::byte*>(data))->symbol.get_trimmed().value());
+        default:
+            return 0;
+        }
+    }
+
+private:
+    std::size_t traded(std::string_view instrument) const {
+        const auto found = traded_.find(instrument);
+        return found == traded_.end() ? 0 : found->second;
+    }
+
+    std::map<std::string, std::size_t, std::less<>> traded_;   // each instrument heard, and the engine trading it
+};
 
 // A message bound for an engine, stamped by the engine's sequencer with its place in the one
 // order it puts everything in and the time it put it there - the time the engine's order is
@@ -325,6 +392,7 @@ inline bool stamp_sequence(char* frame, std::size_t length, std::uint64_t sequen
         case IpcType::BookRequest: { if (length < 3 + sizeof(ipc_ns::book_request_message)) return false; auto* m = ipc_ns::book_request_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::BreakTrade: { if (length < 3 + sizeof(ipc_ns::break_trade_message)) return false; auto* m = ipc_ns::break_trade_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::Instrument: { if (length < 3 + sizeof(ipc_ns::instrument_message)) return false; auto* m = ipc_ns::instrument_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
+        case IpcType::EngineBreakTrade: { if (length < 3 + sizeof(ipc_ns::engine_break_trade_message)) return false; auto* m = ipc_ns::engine_break_trade_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         default: return false;
     }
 }
@@ -345,6 +413,7 @@ inline std::uint64_t sequence_of(std::string_view bytes) {
         case IpcType::BookRequest: return bytes.size() < 3 + sizeof(ipc_ns::book_request_message) ? 0 : ipc_ns::book_request_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::BreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::break_trade_message) ? 0 : ipc_ns::break_trade_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::Instrument: return bytes.size() < 3 + sizeof(ipc_ns::instrument_message) ? 0 : ipc_ns::instrument_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
+        case IpcType::EngineBreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::engine_break_trade_message) ? 0 : ipc_ns::engine_break_trade_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         default: return 0;
     }
 }
@@ -365,6 +434,7 @@ inline std::int64_t time_of(std::string_view bytes) {
         case IpcType::BookRequest: return bytes.size() < 3 + sizeof(ipc_ns::book_request_message) ? 0 : static_cast<std::int64_t>(ipc_ns::book_request_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::BreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::break_trade_message) ? 0 : static_cast<std::int64_t>(ipc_ns::break_trade_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::Instrument: return bytes.size() < 3 + sizeof(ipc_ns::instrument_message) ? 0 : static_cast<std::int64_t>(ipc_ns::instrument_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
+        case IpcType::EngineBreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::engine_break_trade_message) ? 0 : static_cast<std::int64_t>(ipc_ns::engine_break_trade_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         default: return 0;
     }
 }
@@ -640,6 +710,12 @@ public:
                 break_asked_ = std::pair<std::uint64_t, char>{ static_cast<std::uint64_t>(m->execution_id.get().value()), static_cast<char>(m->break_reason.get().value()) };
                 return true;
             }
+            case IpcType::EngineBreakTrade: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::engine_break_trade_message)) return false;
+                const auto* m = ipc_ns::engine_break_trade_message::parse(const_cast<std::byte*>(data));
+                break_asked_ = std::pair<std::uint64_t, char>{ static_cast<std::uint64_t>(m->execution_id.get().value()), static_cast<char>(m->break_reason.get().value()) };
+                return true;
+            }
             default:
                 return false;
         }
@@ -799,13 +875,14 @@ private:
 // Event-side encoders: matching-engine events as Ipc messages (consumed by feed
 // publishers / the gateway / recorders in a multi-process deployment).
 template <typename Emit>
-inline void emit_trade(Emit& emit, const matching::Trade& trade, std::string_view instrument = instrument_symbol) {
+inline void emit_trade(Emit& emit, const matching::Trade& trade, std::string_view instrument = instrument_symbol, std::uint64_t aggressor_execution = 0) {
     ipc_ns::trade_message m{};
     m.timestamp.set(send_time_nanos());
     m.symbol.set(instrument);
     m.aggressor_order_id.set(trade.aggressor_id);
     m.resting_order_id.set(trade.resting_id);
     m.execution_id.set(trade.match_id);
+    m.aggressor_execution_id.set(aggressor_execution != 0 ? aggressor_execution : trade.match_id);
     m.price.set(trade.price);
     m.quantity.set(static_cast<std::uint32_t>(trade.qty));
     m.auction.set(static_cast<std::remove_cvref_t<decltype(m.auction.get().value())>>(trade.offset ? offset_auctioned(trade.cross) : auctioned(trade.cross)));
@@ -971,11 +1048,12 @@ inline void emit_break_trade(Emit& emit, std::uint64_t execution, char reason) {
 
 // A match the engine made, broken: its number, its two orders, and why. The book is not changed by it.
 template <typename Emit>
-inline void emit_trade_broken(Emit& emit, std::uint64_t execution, std::uint64_t aggressor, std::uint64_t resting, char reason, std::string_view instrument = instrument_symbol) {
+inline void emit_trade_broken(Emit& emit, std::uint64_t execution, std::uint64_t aggressor, std::uint64_t resting, char reason, std::string_view instrument = instrument_symbol, std::uint64_t aggressor_execution = 0) {
     ipc_ns::trade_broken_message m{};
     m.timestamp.set(send_time_nanos());
     m.symbol.set(instrument);
     m.execution_id.set(execution);
+    m.aggressor_execution_id.set(aggressor_execution != 0 ? aggressor_execution : execution);
     m.aggressor_order_id.set(aggressor);
     m.resting_order_id.set(resting);
     m.break_reason.set(static_cast<std::remove_cvref_t<decltype(m.break_reason.get().value())>>(reason));

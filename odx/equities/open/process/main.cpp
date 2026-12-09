@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
     std::printf("  feed Itch      %s:%u\n", cfg.itch_feed.host.c_str(), (unsigned)cfg.itch_feed.port);
     std::printf("  recording    dir=%s order-entry-log=%s market-data=%s\n", cfg.recording_directory.c_str(), "on", "on");
 
-    // Market-data feed servers — segments tee to the recorder, Snap server, and real UDP multicast.
+    // Market-data feed servers — segments tee to the recorder and real UDP multicast.
     sim::MarketDataLog itch_rec("recordings/marketdata/Itch.dat");
     net::UdpMulticastPublisher itch_mc(cfg.itch_feed.host, cfg.itch_feed.port);
     sim::itch::PacketPublisher itch("ODXITCH001", [&](const char* s, std::size_t n) { itch_rec(s, n); itch_mc(s, n); });
@@ -66,16 +66,16 @@ int main(int argc, char** argv) {
     // Replay services: each is served the feed's messages and hands them to its own clients.
     sim::MessageQueue to_glimpse("itch -> glimpse");
     sim::replay::glimpse::Server<std::function<void(const char*, std::size_t)>> glimpse("ODXGL00001");
-    glimpse.allow("ALICE1", "alice00001");
-    glimpse.allow("BOB001", "bob0000001");
-    glimpse.allow("CAROL1", "carol00001");
-    glimpse.allow("GUEST1", "guest00001");
+    glimpse.allow("MAKER1", "maker10000");
+    glimpse.allow("TAKER1", "taker10000");
+    glimpse.allow("REPLAY", "replay0000");
+    glimpse.allow("TESTER", "tester0000");
     sim::MessageQueue to_itchtcp("itch -> itchtcp");
     sim::replay::itchtcp::Server<std::function<void(const char*, std::size_t)>> itchtcp("ODXITCH001");
-    itchtcp.allow("ALICE1", "alice00001");
-    itchtcp.allow("BOB001", "bob0000001");
-    itchtcp.allow("CAROL1", "carol00001");
-    itchtcp.allow("GUEST1", "guest00001");
+    itchtcp.allow("MAKER1", "maker10000");
+    itchtcp.allow("TAKER1", "taker10000");
+    itchtcp.allow("REPLAY", "replay0000");
+    itchtcp.allow("TESTER", "tester0000");
 
     // The links between the components. One writer and one reader each: the engine fans
     // an event out by writing one queue per consumer, and takes one queue per producer.
@@ -174,6 +174,17 @@ int main(int argc, char** argv) {
                 sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&itch_orderbook_directory), sizeof itch_orderbook_directory);
                 sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_orderbook_directory), sizeof itch_orderbook_directory);
             }
+            if (static_cast<char>(s.announcement.get().value()) == 'O') {
+                if (odx::odxequities::pts::itch::v2_2::seconds_message itch_second{}; itch_seconds.due(s, itch_second)) {
+                    itch.publish_message(reinterpret_cast<const char*>(&itch_second), sizeof itch_second);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&itch_second), sizeof itch_second);
+                    sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_second), sizeof itch_second);
+                }
+                auto itch_reference_price = sim::to_itch_reference_price(s);
+                itch.publish_message(reinterpret_cast<const char*>(&itch_reference_price), sizeof itch_reference_price);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&itch_reference_price), sizeof itch_reference_price);
+                sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_reference_price), sizeof itch_reference_price);
+            }
             if ((static_cast<char>(s.announcement.get().value()) == 'V' || static_cast<char>(s.announcement.get().value()) == 'T')) {
                 if (odx::odxequities::pts::itch::v2_2::seconds_message itch_second{}; itch_seconds.due(s, itch_second)) {
                     itch.publish_message(reinterpret_cast<const char*>(&itch_second), sizeof itch_second);
@@ -207,10 +218,10 @@ int main(int argc, char** argv) {
         sim::write_blocking(to_sequencer_gatewaymakerbasic, b, n);
     };
     sim::orderentry::Gateway<decltype(gatewaymakerbasic_emit)> gatewaymakerbasic(gatewaymakerbasic_emit, 1, 3);
-    gatewaymakerbasic.allow("ALICE1", "alice00001");
-    gatewaymakerbasic.allow("BOB001", "bob0000001");
-    gatewaymakerbasic.allow("CAROL1", "carol00001");
-    gatewaymakerbasic.allow("GUEST1", "guest00001");
+    gatewaymakerbasic.allow("MAKER1", "maker10000");
+    gatewaymakerbasic.allow("TAKER1", "taker10000");
+    gatewaymakerbasic.allow("REPLAY", "replay0000");
+    gatewaymakerbasic.allow("TESTER", "tester0000");
 
     // The engine events the gateway answers, on the gateway's own thread.
     sim::IpcEventServer gatewaymakerbasic_events(
@@ -229,10 +240,10 @@ int main(int argc, char** argv) {
         sim::write_blocking(to_sequencer_gatewaytakerbasic, b, n);
     };
     sim::orderentry::Gateway<decltype(gatewaytakerbasic_emit)> gatewaytakerbasic(gatewaytakerbasic_emit, 2, 3);
-    gatewaytakerbasic.allow("ALICE1", "alice00001");
-    gatewaytakerbasic.allow("BOB001", "bob0000001");
-    gatewaytakerbasic.allow("CAROL1", "carol00001");
-    gatewaytakerbasic.allow("GUEST1", "guest00001");
+    gatewaytakerbasic.allow("MAKER1", "maker10000");
+    gatewaytakerbasic.allow("TAKER1", "taker10000");
+    gatewaytakerbasic.allow("REPLAY", "replay0000");
+    gatewaytakerbasic.allow("TESTER", "tester0000");
 
     // The engine events the gateway answers, on the gateway's own thread.
     sim::IpcEventServer gatewaytakerbasic_events(
@@ -251,10 +262,10 @@ int main(int argc, char** argv) {
         sim::write_blocking(to_sequencer_gatewayreplay, b, n);
     };
     sim::orderentry::Gateway<decltype(gatewayreplay_emit)> gatewayreplay(gatewayreplay_emit, 3, 3);
-    gatewayreplay.allow("ALICE1", "alice00001");
-    gatewayreplay.allow("BOB001", "bob0000001");
-    gatewayreplay.allow("CAROL1", "carol00001");
-    gatewayreplay.allow("GUEST1", "guest00001");
+    gatewayreplay.allow("MAKER1", "maker10000");
+    gatewayreplay.allow("TAKER1", "taker10000");
+    gatewayreplay.allow("REPLAY", "replay0000");
+    gatewayreplay.allow("TESTER", "tester0000");
 
     // The engine events the gateway answers, on the gateway's own thread.
     sim::IpcEventServer gatewayreplay_events(
@@ -295,7 +306,7 @@ int main(int argc, char** argv) {
     sim::MessageQueue to_makerbasic("gatewaymakerbasic -> makerbasic");
     sim::MessageQueue from_makerbasic("makerbasic -> gatewaymakerbasic");
     auto makerbasic_send = [&](const char* b, std::size_t n) { sim::write_blocking(from_makerbasic, b, n); };
-    sim::traders::Trader<decltype(makerbasic_send)> makerbasic("MakerBasic", "ALICE1", "alice00001", makerbasic_send);
+    sim::traders::Trader<decltype(makerbasic_send)> makerbasic("MakerBasic", "MAKER1", "maker10000", makerbasic_send);
     auto makerbasic_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_makerbasic, b, n); };
     std::size_t makerbasic_client = gatewaymakerbasic.connect(makerbasic_reply);
     sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/10000, /*spread*/20, /*size*/100, /*levels*/3, /*tick*/10);
@@ -306,10 +317,10 @@ int main(int argc, char** argv) {
     sim::MessageQueue to_takerbasic("gatewaytakerbasic -> takerbasic");
     sim::MessageQueue from_takerbasic("takerbasic -> gatewaytakerbasic");
     auto takerbasic_send = [&](const char* b, std::size_t n) { sim::write_blocking(from_takerbasic, b, n); };
-    sim::traders::Trader<decltype(takerbasic_send)> takerbasic("TakerBasic", "BOB001", "bob0000001", takerbasic_send);
+    sim::traders::Trader<decltype(takerbasic_send)> takerbasic("TakerBasic", "TAKER1", "taker10000", takerbasic_send);
     auto takerbasic_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_takerbasic, b, n); };
     std::size_t takerbasic_client = gatewaytakerbasic.connect(takerbasic_reply);
-    sim::traders::TakerBasic<std::remove_reference_t<decltype(takerbasic.orders())>> takerbasic_strategy(/*mid*/10000, /*cross*/40, /*size*/50, /*period*/3);
+    sim::traders::TakerBasic<std::remove_reference_t<decltype(takerbasic.orders())>> takerbasic_strategy(/*mid*/10000, /*cross*/40, /*size*/100, /*period*/3);
     int takerbasic_ticks = 0;
     std::chrono::steady_clock::time_point takerbasic_paced{};   // when a served trader next orders
     sim::Turn takerbasic_turn;
@@ -317,7 +328,7 @@ int main(int argc, char** argv) {
     sim::MessageQueue to_replay("gatewayreplay -> replay");
     sim::MessageQueue from_replay("replay -> gatewayreplay");
     auto replay_send = [&](const char* b, std::size_t n) { sim::write_blocking(from_replay, b, n); };
-    sim::traders::Trader<decltype(replay_send)> replay("Replay", "CAROL1", "carol00001", replay_send);
+    sim::traders::Trader<decltype(replay_send)> replay("Replay", "REPLAY", "replay0000", replay_send);
     auto replay_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_replay, b, n); };
     std::size_t replay_client = gatewayreplay.connect(replay_reply);
     // Replay takes its orders from a capture of Odx.OdxEquities.Pts.Itch.v2.2: what that market showed,
@@ -487,12 +498,13 @@ int main(int argc, char** argv) {
         makerbasic.tick();   // its session's heartbeats, and the venue gone silent
         // A served venue runs free; the startup run takes turns, so it is the same every time.
         // Served, the trader takes in what has arrived on every pass and orders at its own pace,
-        // twenty times a second: sleeping in the step would leave the venue's answers waiting.
+        // twenty times a second of the venue's time: sleeping in the step would leave the venue's
+        // answers waiting.
         if (serve) {
-            if (makerbasic.logged_in() && std::chrono::steady_clock::now() >= makerbasic_paced) {
+            if (makerbasic.logged_in() && sim::clock::paced() >= makerbasic_paced) {
                 makerbasic_strategy.step(makerbasic.orders());
                 ++makerbasic_ticks;
-                makerbasic_paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                makerbasic_paced = sim::clock::paced() + std::chrono::milliseconds(50);
                 worked = true;
             }
             return worked;
@@ -507,12 +519,13 @@ int main(int argc, char** argv) {
         takerbasic.tick();   // its session's heartbeats, and the venue gone silent
         // A served venue runs free; the startup run takes turns, so it is the same every time.
         // Served, the trader takes in what has arrived on every pass and orders at its own pace,
-        // twenty times a second: sleeping in the step would leave the venue's answers waiting.
+        // twenty times a second of the venue's time: sleeping in the step would leave the venue's
+        // answers waiting.
         if (serve) {
-            if (takerbasic.logged_in() && std::chrono::steady_clock::now() >= takerbasic_paced) {
+            if (takerbasic.logged_in() && sim::clock::paced() >= takerbasic_paced) {
                 takerbasic_strategy.step(takerbasic.orders());
                 ++takerbasic_ticks;
-                takerbasic_paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                takerbasic_paced = sim::clock::paced() + std::chrono::milliseconds(50);
                 worked = true;
             }
             return worked;
@@ -527,12 +540,13 @@ int main(int argc, char** argv) {
         replay.tick();   // its session's heartbeats, and the venue gone silent
         // A served venue runs free; the startup run takes turns, so it is the same every time.
         // Served, the trader takes in what has arrived on every pass and orders at its own pace,
-        // twenty times a second: sleeping in the step would leave the venue's answers waiting.
+        // twenty times a second of the venue's time: sleeping in the step would leave the venue's
+        // answers waiting.
         if (serve) {
-            if (replay.logged_in() && std::chrono::steady_clock::now() >= replay_paced) {
+            if (replay.logged_in() && sim::clock::paced() >= replay_paced) {
                 replay_strategy.step(replay.orders());
                 ++replay_ticks;
-                replay_paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                replay_paced = sim::clock::paced() + std::chrono::milliseconds(50);
                 worked = true;
             }
             return worked;
@@ -644,7 +658,7 @@ int main(int argc, char** argv) {
         auto to_service = [&](const char* b, std::size_t n) { glimpse.on_bytes(session, b, n); };
         sim::replay::glimpse::soupbin::Client<decltype(to_service), watcher> reader(to_service, watched);
         session = glimpse.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
-        reader.login("ALICE1", "alice00001");
+        reader.login("MAKER1", "maker10000");
         glimpse.pump();
         std::printf("odx-simulator: Glimpse served %llu messages%s, resume from %llu\n",
                     (unsigned long long)watched.messages, watched.over ? " then ended the session" : "", (unsigned long long)watched.resume);
@@ -666,7 +680,7 @@ int main(int argc, char** argv) {
         auto to_service = [&](const char* b, std::size_t n) { itchtcp.on_bytes(session, b, n); };
         sim::replay::itchtcp::soupbin::Client<decltype(to_service), watcher> reader(to_service, watched);
         session = itchtcp.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
-        reader.login("ALICE1", "alice00001", {}, 1);   // from the first message of the session
+        reader.login("MAKER1", "maker10000", {}, 1);   // from the first message of the session
         itchtcp.pump();
         std::printf("odx-simulator: ItchTcp served %llu messages%s, resume from %llu\n",
                     (unsigned long long)watched.messages, watched.over ? " then ended the session" : "", (unsigned long long)watched.resume);

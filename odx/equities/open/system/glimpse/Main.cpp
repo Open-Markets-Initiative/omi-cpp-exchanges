@@ -40,10 +40,10 @@ int main(int argc, char** argv) {
         sim::MessageRing to_glimpse("itch -> glimpse", sim::MessageRing::End::Reads);
 
         sim::replay::glimpse::Server<std::function<void(const char*, std::size_t)>> glimpse("ODXGL00001");
-        glimpse.allow("ALICE1", "alice00001");
-        glimpse.allow("BOB001", "bob0000001");
-        glimpse.allow("CAROL1", "carol00001");
-        glimpse.allow("GUEST1", "guest00001");
+        glimpse.allow("MAKER1", "maker10000");
+        glimpse.allow("TAKER1", "taker10000");
+        glimpse.allow("REPLAY", "replay0000");
+        glimpse.allow("TESTER", "tester0000");
 
         // Its own socket: the clients that ask it for a replay dial this, not the gateway.
         net::TcpServer glimpse_server(cfg.glimpse_replay_host, cfg.glimpse_replay_port);   // where its settings say: every interface in a container

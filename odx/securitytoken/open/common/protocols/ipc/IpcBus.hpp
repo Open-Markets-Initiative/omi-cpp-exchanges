@@ -16,6 +16,7 @@
 #include "structs/OrderCanceledMessage.hpp"
 #include "structs/OrderAcceptedMessage.hpp"
 #include "structs/OrderEliminatedMessage.hpp"
+#include "structs/CancelRefusedMessage.hpp"
 #include "structs/OrderRefusedMessage.hpp"
 #include "structs/PhaseAnnouncedMessage.hpp"
 #include "structs/PhaseRequestMessage.hpp"
@@ -28,6 +29,10 @@
 namespace sim {
 
 namespace ipc_ns = odx::odxsecuritytoken::matchingengine::ipc::v2026;
+
+// The price the book's daily limits are taken from: the instrument's reference, as the venue
+// declares it.
+inline constexpr std::int64_t instrument_reference = 100000;
 
 // The changes of phase the trading day answers, as its chart names them.
 enum class PhaseChange : std::uint8_t { Start };
@@ -94,13 +99,15 @@ template <typename Code>
 constexpr std::optional<matching::Lifetime> lifetime_of(Code code) {
     switch (static_cast<long long>(code)) {
         case '0': return matching::Lifetime::Session;
+        case '2': return matching::Lifetime::Opening;
+        case '7': return matching::Lifetime::Closing;
         default: return std::nullopt;
     }
 }
 
 
 // Why the engine refused an order: its type, or how long it lives, is none the engine has.
-enum class Refusal { Type, Lifetime, Phase };
+enum class Refusal { Type, Lifetime, Phase, Limit };
 
 // What a server built straight over a book - a test's - does with an order it refuses, with
 // nobody to tell: says so, as the engine does of an order for an instrument it does not trade.
@@ -109,6 +116,10 @@ struct UnheardRefusal {
     void operator()(const matching::Order& order, Refusal, Instrument...) const {
         std::printf("REFUSED order %llu: nobody listens for refusals here\n", (unsigned long long)order.id);
     }
+                 template <typename... Instrument>
+                 void cancel(std::uint64_t id, Instrument...) const {
+                     std::printf("REFUSED cancel of %llu: nobody listens for refusals here\n", (unsigned long long)id);
+                 }
 };
 // Ipc message type codes (ascii) — mirror the Ipc specification.
 struct IpcType {
@@ -126,6 +137,7 @@ struct IpcType {
     static constexpr char ImbalanceIndicated = 'I';
     static constexpr char OrderEliminated    = 'E';
     static constexpr char OrderAccepted      = 'A';
+    static constexpr char CancelRefused      = 'K';
 };
 
 // The instrument the engine trades — stamped on the symbol field of every Ipc message.
@@ -199,7 +211,7 @@ public:
         m.price.set(order.price == matching::market(order.side) ? std::nullopt : std::make_optional(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(order.price)));
         m.quantity.set(static_cast<std::uint32_t>(order.qty));
         m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>(order.price == matching::market(order.side) ? '1' : '2'));
-        m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));
+        m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>(order.lifetime == matching::Lifetime::Session ? '0' : order.lifetime == matching::Lifetime::Opening ? '2' : '7'));
         detail_ipc::emit_framed(emit_, IpcType::NewOrder, m);
     }
 
@@ -226,9 +238,14 @@ public:
         const std::byte* data = reinterpret_cast<const std::byte*>(bytes.data()) + 3;
         // Its place in the order the engine's sequencer put everything in: the next, or a message was
         // lost between them. One no sequencer numbered - a test's, put straight here - is read as it is.
+        // INTERIM (Replay.md case 2, until Omi.IpcStream stage H): past a gap nothing is applied.
+        if (gapped_) return false;
         if (const std::uint64_t sequence = sequence_of(bytes); sequence != 0) {
-            if (sequence != sequenced_ + 1)
-                std::printf("SEQUENCE GAP: expected %llu, read %llu\n", (unsigned long long)(sequenced_ + 1), (unsigned long long)sequence);
+            if (sequence != sequenced_ + 1) {
+                std::printf("SEQUENCE GAP: expected %llu, read %llu; the engine stops, applying nothing after %llu\n", (unsigned long long)(sequenced_ + 1), (unsigned long long)sequence, (unsigned long long)sequenced_);
+                gapped_ = true;
+                return false;
+            }
             sequenced_ = sequence;
         }
 
@@ -260,7 +277,8 @@ public:
             case IpcType::CancelOrder: {
                 if (bytes.size() < 3 + sizeof(ipc_ns::cancel_order_message)) return false;
                 const auto* m = ipc_ns::cancel_order_message::parse(const_cast<std::byte*>(data));
-                engine_.on_cancel(m->order_id.get().value());
+                // One its phase refuses, or no longer in the book, is told as refused, so its client is answered.
+                if (!engine_.on_cancel(m->order_id.get().value())) on_refused_.cancel(m->order_id.get().value());
                 return true;
             }
             case IpcType::PhaseRequest: {
@@ -293,6 +311,7 @@ private:
     Engine& engine_;
     OnRefused on_refused_;
     std::uint64_t sequenced_ = 0;   // the last place in its sequencer's order it read
+    bool          gapped_ = false;  // INTERIM (Replay.md case 2): a place came that was not the next, so it applies nothing more
 };
 
 // The event callback of a consumer that does not listen for that event.
@@ -303,7 +322,7 @@ struct IgnoreEvent {
 
 // Event-side endpoint: decodes engine events off the bus and hands them to the
 // consumers (feed publishers / gateway exec reports) as matching types.
-template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent>
+template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent, typename OnCancelRefused = IgnoreEvent>
 class IpcEventServer {
 public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest)
@@ -312,8 +331,8 @@ public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled)
         : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled) {}
 
-    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced) {}
+    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced, OnCancelRefused on_cancel_refused)
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced), on_cancel_refused_(on_cancel_refused) {}
     bool on_message(std::string_view bytes) {
         if (bytes.size() < 3) return false;
         const std::byte* data = reinterpret_cast<const std::byte*>(bytes.data()) + 3;
@@ -354,6 +373,11 @@ public:
                 on_announced_(*ipc_ns::phase_announced_message::parse(const_cast<std::byte*>(data)));
                 return true;
             }
+            case IpcType::CancelRefused: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::cancel_refused_message)) return false;
+                on_cancel_refused_(*ipc_ns::cancel_refused_message::parse(const_cast<std::byte*>(data)));
+                return true;
+            }
             default:
                 return false;
         }
@@ -367,6 +391,7 @@ private:
     OnEliminated on_eliminated_;
     OnRefused   on_refused_;
     OnAnnounced on_announced_;
+    OnCancelRefused on_cancel_refused_;
 };
 
 // Event-side encoders: matching-engine events as Ipc messages (consumed by feed
@@ -422,7 +447,7 @@ inline void emit_eliminated(Emit& emit, const matching::Order& order) {
     m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>(order.side == matching::Side::Buy ? 'B' : 'S'));
     m.price.set(order.price == matching::market(order.side) ? std::nullopt : std::make_optional(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(order.price)));
     m.quantity.set(static_cast<std::uint32_t>(order.qty));
-    m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));
+    m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>(order.lifetime == matching::Lifetime::Session ? '0' : order.lifetime == matching::Lifetime::Opening ? '2' : '7'));
     detail_ipc::emit_framed(emit, IpcType::OrderEliminated, m);
 }
 
@@ -434,7 +459,7 @@ inline void emit_refused(Emit& emit, const matching::Order& order, Refusal reaso
     ipc_ns::order_refused_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
-    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Lifetime ? 'O' : reason == Refusal::Phase ? 'R' : 'T'));
+    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Lifetime ? 'O' : reason == Refusal::Limit ? 'L' : reason == Refusal::Phase ? 'R' : 'T'));
     detail_ipc::emit_framed(emit, IpcType::OrderRefused, m);
 }
 
@@ -447,10 +472,12 @@ inline char announced(matching::Announcement announcement) {
 }
 
 template <typename Emit>
-inline void emit_announced(Emit& emit, matching::Announcement announcement) {
+inline void emit_announced(Emit& emit, matching::Announcement announcement, std::int64_t daily_upper, std::int64_t daily_lower) {
     ipc_ns::phase_announced_message m{};
     m.timestamp.set(send_time_nanos());
     m.orderbook.set(instrument_symbol);
+    m.upper_price_limit.set(static_cast<std::remove_cvref_t<decltype(m.upper_price_limit.get().value())>>(daily_upper));
+    m.lower_price_limit.set(static_cast<std::remove_cvref_t<decltype(m.lower_price_limit.get().value())>>(daily_lower));
     m.announcement.set(static_cast<std::remove_cvref_t<decltype(m.announcement.get().value())>>(announced(announcement)));
     detail_ipc::emit_framed(emit, IpcType::PhaseAnnounced, m);
 }
@@ -462,4 +489,13 @@ inline void emit_phase_request(Emit& emit, PhaseChange change) {
     m.timestamp.set(send_time_nanos());
     m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>(requested(change)));
     detail_ipc::emit_framed(emit, IpcType::PhaseRequest, m);
+}
+
+// A cancel the engine did not take - its phase refuses it, or the order is no longer in the book.
+template <typename Emit>
+inline void emit_cancel_refused(Emit& emit, std::uint64_t order) {
+    ipc_ns::cancel_refused_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.order_id.set(order);
+    detail_ipc::emit_framed(emit, IpcType::CancelRefused, m);
 }}

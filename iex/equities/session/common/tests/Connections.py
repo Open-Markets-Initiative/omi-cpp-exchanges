@@ -11,9 +11,6 @@ FEEDS = [
     ("DeepPlus", "233.54.12.13", 10103, True),
 ]
 SNAPS = [
-    ("Deep", 11479),
-    ("Tops", 11480),
-    ("DeepPlus", 11481),
 ]
 
 failures = []

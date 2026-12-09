@@ -7,19 +7,19 @@
 #include "../types/Cross.hpp"
 #include "../types/Early.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct imbalance_request_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::sequence sequence;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::cross cross;
-    ipc_matchingengine::early early;
+    ipc_openmatchingengine::timestamp timestamp;
+    ipc_openmatchingengine::sequence sequence;
+    ipc_openmatchingengine::symbol symbol;
+    ipc_openmatchingengine::cross cross;
+    ipc_openmatchingengine::early early;
 
     // parse method
     static imbalance_request_message* parse(std::byte* buffer) {

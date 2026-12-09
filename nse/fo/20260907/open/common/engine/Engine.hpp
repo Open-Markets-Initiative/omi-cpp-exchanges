@@ -61,6 +61,23 @@ class Engine {
         Engine* self;
         void operator()(const matching::Order& order) const { sim::emit_refused(self->emit_, order, sim::Refusal::Phase); }
         void operator()(const matching::Order& order, sim::Refusal reason) const { sim::emit_refused(self->emit_, order, reason); }
+                  void cancel(std::uint64_t id) const { sim::emit_cancel_refused(self->emit_, id); }
+        // why the phase refused it, as its chart says
+        void operator()(const matching::Order& order, matching::Reason reason) const {
+            switch (reason) {
+                case matching::Reason::Tick: sim::emit_refused(self->emit_, order, sim::Refusal::Tick); return;
+                case matching::Reason::Limit: sim::emit_refused(self->emit_, order, sim::Refusal::Limit); return;
+                case matching::Reason::UnderLot: sim::emit_refused(self->emit_, order, sim::Refusal::UnderLot); return;
+                case matching::Reason::Lot: sim::emit_refused(self->emit_, order, sim::Refusal::Lot); return;
+                case matching::Reason::Disclosure: sim::emit_refused(self->emit_, order, sim::Refusal::Disclosure); return;
+                case matching::Reason::DisclosedUnderLot: sim::emit_refused(self->emit_, order, sim::Refusal::DisclosedUnderLot); return;
+                case matching::Reason::DisclosedLot: sim::emit_refused(self->emit_, order, sim::Refusal::DisclosedLot); return;
+                case matching::Reason::DisclosedImmediate: sim::emit_refused(self->emit_, order, sim::Refusal::DisclosedImmediate); return;
+                case matching::Reason::TriggerTick: sim::emit_refused(self->emit_, order, sim::Refusal::TriggerTick); return;
+                case matching::Reason::Trigger: sim::emit_refused(self->emit_, order, sim::Refusal::Trigger); return;
+                case matching::Reason::Reached: sim::emit_refused(self->emit_, order, sim::Refusal::Reached); return;
+            }
+        }
     };
 
     using Day = matching::TradingPhases<Book, OnRefused>;
@@ -71,7 +88,7 @@ public:
           trades_(trades),
           book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnEliminated{this}, OnAccepted{this}, OnReplaced{this}),
           day_(book_, OnRefused{this}),
-          server_(day_, OnRefused{ this }) {}
+          server_(day_, OnRefused{ this }) { book_.ticked(matching::Ticks{ { { 0, 5 } } });  book_.referenced(sim::instrument_reference);  book_.daily(10);  book_.triggered([this](const matching::Order& order) { sim::emit_triggered(emit_, order); }); }
 
     // The callbacks hold the component itself, so it stays where it was built.
     Engine(const Engine&)            = delete;

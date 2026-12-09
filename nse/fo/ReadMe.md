@@ -7,4 +7,4 @@ Exchange version 2026-09-07: every simulator here is the venue as of that day.
 
 | Directory | What it holds |
 | --- | --- |
-| [20260907](20260907) | 3 simulators, exchange version 2026-09-07: Nse Futures and Options Basic, Nse Futures and Options, Nse Futures and Options Session |
+| [v20260907](v20260907) | 3 simulators, exchange version 2026-09-07: Nse Futures and Options Basic, Nse Futures and Options Complete, Nse Futures and Options |

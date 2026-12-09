@@ -1,0 +1,27 @@
+#pragma once
+
+#include "../structs/PacketHeader.hpp"
+#include "../structs/MessageHeader.hpp"
+
+#include "SignOnRequestInMessage.hpp"
+#include "OrderEntryRequestMessage.hpp"
+#include "OrderModificationRequestMessage.hpp"
+#include "OrderCancellationRequestMessage.hpp"
+#include "ExchangePortfolioRequestMessage.hpp"
+#include "SignOnRequestOutMessage.hpp"
+#include "SignOffRequestOutMessage.hpp"
+#include "OrderConfirmationMessage.hpp"
+#include "OrderModificationConfirmationMessage.hpp"
+#include "SpreadOrderResponseMessage.hpp"
+#include "TradeConfirmationMessage.hpp"
+#include "OrderCancellationConfirmationMessage.hpp"
+#include "OrderCancellationConfirmationOrderEntryBody.hpp"
+#include "OrderCancellationConfirmationSpreadOrderBody.hpp"
+#include "ExchangePortfolioResponseMessage.hpp"
+#include "ErrorResponseMessage.hpp"
+#include "BranchOrderValueLimitUpdateResponseMessage.hpp"
+#include "ResetUserPasswordResponseMessage.hpp"
+#include "InvalidMessageLengthResponseMessage.hpp"
+
+#include "../messages/SignOffRequestInMessage.hpp"
+#include "../messages/HeartbeatMessage.hpp"

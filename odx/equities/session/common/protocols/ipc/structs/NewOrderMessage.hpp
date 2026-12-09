@@ -9,6 +9,8 @@
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
 #include "../types/TimeInForce.hpp"
+#include "../types/MinimumQuantity.hpp"
+#include "../types/Posting.hpp"
 
 namespace odx::odxequities::matchingengine::ipc::v2026 {
 
@@ -26,6 +28,8 @@ struct new_order_message {
     ipc_matchingengine::price price;
     ipc_matchingengine::quantity quantity;
     ipc_matchingengine::time_in_force time_in_force;
+    ipc_matchingengine::minimum_quantity minimum_quantity;
+    ipc_matchingengine::posting posting;
 
     // parse method
     static new_order_message* parse(std::byte* buffer) {
@@ -47,7 +51,9 @@ static_assert(offsetof(new_order_message, side) == 28, "unexpected offset of new
 static_assert(offsetof(new_order_message, price) == 29, "unexpected offset of new_order_message::price");
 static_assert(offsetof(new_order_message, quantity) == 33, "unexpected offset of new_order_message::quantity");
 static_assert(offsetof(new_order_message, time_in_force) == 37, "unexpected offset of new_order_message::time_in_force");
-static_assert(sizeof(new_order_message) == 41, "unexpected sizeof new_order_message");
+static_assert(offsetof(new_order_message, minimum_quantity) == 41, "unexpected offset of new_order_message::minimum_quantity");
+static_assert(offsetof(new_order_message, posting) == 45, "unexpected offset of new_order_message::posting");
+static_assert(sizeof(new_order_message) == 46, "unexpected sizeof new_order_message");
 
 #pragma pack(pop)
 }

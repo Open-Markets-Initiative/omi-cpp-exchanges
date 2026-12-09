@@ -8,20 +8,20 @@
 #include "../types/Reason.hpp"
 #include "../types/Release.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct phase_request_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::sequence sequence;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::phase_change phase_change;
-    ipc_matchingengine::reason reason;
-    ipc_matchingengine::release release;
+    ipc_openmatchingengine::timestamp timestamp;
+    ipc_openmatchingengine::sequence sequence;
+    ipc_openmatchingengine::symbol symbol;
+    ipc_openmatchingengine::phase_change phase_change;
+    ipc_openmatchingengine::reason reason;
+    ipc_openmatchingengine::release release;
 
     // parse method
     static phase_request_message* parse(std::byte* buffer) {

@@ -14,7 +14,7 @@ namespace matching {
 // The phases the chart states. The day starts in the first of them.
 enum class Phase : std::uint8_t { Closed, PreOpen, LimitOnly, EntryClosed, Matched, Open };
 // Why a phase refuses an order, where the chart says: each word its refusals give.
-enum class Reason : std::uint8_t { Type };
+enum class Reason : std::uint8_t { Lifetime, Disclosing, Stop, Tick, Limit, UnderLot, Lot, Type, Disclosure, DisclosedUnderLot, DisclosedLot, DisclosedImmediate, TriggerTick, Trigger, Reached };
 
 // What the venue announces as its phases change. The owner publishes each
 // through every feed it serves, as that feed's own markings say it.
@@ -36,7 +36,7 @@ public:
 
     // The price an uncross is drawn towards when two prices would cross as much: the
     // orderbook's reference, which the owner sets from what the venue publishes.
-    void reference(std::int64_t price) { reference_ = price; }
+    void reference(std::int64_t price) { reference_ = price; engine_.referenced(price); }
 
     // The prices an uncross may cross at, the owner's to set: the venue's own limits
     // where it states them, else what its rules put around the reference.
@@ -58,11 +58,11 @@ public:
     void on_new_order(Order order) {
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
-            case Phase::PreOpen: engine_.hold(order); return;
-            case Phase::LimitOnly: if (order.price == market(order.side)) { on_refused_(order, Reason::Type); return; } engine_.hold(order); return;
+            case Phase::PreOpen: if (order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.floor > 0) { on_refused_(order, Reason::Disclosing); return; } if (order.trigger != 0) { on_refused_(order, Reason::Stop); return; } if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if ((order.qty > 0 && order.qty < 10)) { on_refused_(order, Reason::UnderLot); return; } if (order.qty % 10 != 0) { on_refused_(order, Reason::Lot); return; } engine_.hold(order); return;
+            case Phase::LimitOnly: if (order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.floor > 0) { on_refused_(order, Reason::Disclosing); return; } if (order.trigger != 0) { on_refused_(order, Reason::Stop); return; } if (order.price == market(order.side)) { on_refused_(order, Reason::Type); return; } if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if ((order.qty > 0 && order.qty < 10)) { on_refused_(order, Reason::UnderLot); return; } if (order.qty % 10 != 0) { on_refused_(order, Reason::Lot); return; } engine_.hold(order); return;
             case Phase::EntryClosed: on_refused_(order); return;
             case Phase::Matched: on_refused_(order); return;
-            case Phase::Open: engine_.on_new_order(order); return;
+            case Phase::Open: if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if ((order.qty > 0 && order.qty < 10)) { on_refused_(order, Reason::UnderLot); return; } if (order.qty % 10 != 0) { on_refused_(order, Reason::Lot); return; } if (order.floor > order.qty) { on_refused_(order, Reason::Disclosure); return; } if ((order.floor > 0 && order.floor < 10)) { on_refused_(order, Reason::DisclosedUnderLot); return; } if (order.floor % 10 != 0) { on_refused_(order, Reason::DisclosedLot); return; } if (order.lifetime == matching::Lifetime::Immediate && order.floor > 0) { on_refused_(order, Reason::DisclosedImmediate); return; } if (engine_.trigger_off_tick(order)) { on_refused_(order, Reason::TriggerTick); return; } if (engine_.trigger_worse(order)) { on_refused_(order, Reason::Trigger); return; } if ((order.trigger != 0 && engine_.reached(order))) { on_refused_(order, Reason::Reached); return; } engine_.on_new_order(order); return;
         }
     }
 
@@ -94,11 +94,11 @@ public:
     void on_replace(Order order, [[maybe_unused]] std::uint64_t replaced) {
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
-            case Phase::PreOpen: if (engine_.lower(replaced, replaced, order.price, order.qty)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.hold(order); engine_.replaced(order); return;
-            case Phase::LimitOnly: if (order.price == market(order.side)) { on_refused_(order, Reason::Type); return; } if (engine_.at_market(replaced)) { on_refused_(order); return; } if (engine_.lower(replaced, replaced, order.price, order.qty)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.hold(order); engine_.replaced(order); return;
+            case Phase::PreOpen: if (order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.floor > 0) { on_refused_(order, Reason::Disclosing); return; } if (order.trigger != 0) { on_refused_(order, Reason::Stop); return; } if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if ((order.qty > 0 && order.qty < 10)) { on_refused_(order, Reason::UnderLot); return; } if (order.qty % 10 != 0) { on_refused_(order, Reason::Lot); return; } if (order.trigger == 0 && engine_.lower(replaced, replaced, order.price, order.qty, order.floor)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.hold(order); engine_.replaced(order); return;
+            case Phase::LimitOnly: if (order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.floor > 0) { on_refused_(order, Reason::Disclosing); return; } if (order.trigger != 0) { on_refused_(order, Reason::Stop); return; } if (order.price == market(order.side)) { on_refused_(order, Reason::Type); return; } if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if ((order.qty > 0 && order.qty < 10)) { on_refused_(order, Reason::UnderLot); return; } if (order.qty % 10 != 0) { on_refused_(order, Reason::Lot); return; } if (engine_.at_market(replaced)) { on_refused_(order); return; } if (order.trigger == 0 && engine_.lower(replaced, replaced, order.price, order.qty, order.floor)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.hold(order); engine_.replaced(order); return;
             case Phase::EntryClosed: on_refused_(order); return;
             case Phase::Matched: on_refused_(order); return;
-            case Phase::Open: if (engine_.lower(replaced, replaced, order.price, order.qty)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
+            case Phase::Open: if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if ((order.qty > 0 && order.qty < 10)) { on_refused_(order, Reason::UnderLot); return; } if (order.qty % 10 != 0) { on_refused_(order, Reason::Lot); return; } if (order.floor > order.qty) { on_refused_(order, Reason::Disclosure); return; } if ((order.floor > 0 && order.floor < 10)) { on_refused_(order, Reason::DisclosedUnderLot); return; } if (order.floor % 10 != 0) { on_refused_(order, Reason::DisclosedLot); return; } if (order.lifetime == matching::Lifetime::Immediate && order.floor > 0) { on_refused_(order, Reason::DisclosedImmediate); return; } if (engine_.trigger_off_tick(order)) { on_refused_(order, Reason::TriggerTick); return; } if (engine_.trigger_worse(order)) { on_refused_(order, Reason::Trigger); return; } if ((order.trigger != 0 && engine_.reached(order))) { on_refused_(order, Reason::Reached); return; } if (order.trigger == 0 && engine_.lower(replaced, replaced, order.price, order.qty, order.floor)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
         }
     }
 
@@ -150,6 +150,7 @@ public:
     bool close() {
         if (moved(Phase::Open, Phase::Closed)) {
             on_announced_(Announcement::EndOfMarketHours);
+            engine_.expire(matching::Lifetime::Session);
             return true;
         }
         return false;

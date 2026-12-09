@@ -24,6 +24,9 @@ digraph iex {
     tops [label = "tops\nfeed"];
     deep [label = "deep\nfeed"];
     deepplus [label = "deepplus\nfeed"];
+    topssnap [label = "topssnap\nreplay"];
+    deepsnap [label = "deepsnap\nreplay"];
+    deepplussnap [label = "deepplussnap\nreplay"];
     makerbasic [label = "makerbasic\ntrader"];
     takerbasic [label = "takerbasic\ntrader"];
 
@@ -41,6 +44,9 @@ digraph iex {
     engine -> deep [label = "ipc ring"];
     engine -> tops [label = "ipc ring"];
     engine -> deepplus [label = "ipc ring"];
+    deep -> deepsnap [label = "messages ring"];
+    tops -> topssnap [label = "messages ring"];
+    deepplus -> deepplussnap [label = "messages ring"];
     gatewaymakerbasic -> makerbasic [label = "messages ring"];
     makerbasic -> gatewaymakerbasic [label = "messages ring"];
     gatewaytakerbasic -> takerbasic [label = "messages ring"];

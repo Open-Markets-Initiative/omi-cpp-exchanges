@@ -31,10 +31,12 @@ COPY --from=build /build/iex_distributed_gatewaytakerbasic ./
 COPY --from=build /build/iex_distributed_engine ./
 COPY --from=build /build/iex_distributed_sequencer ./
 COPY --from=build /build/iex_distributed_store ./
-COPY --from=build /build/iex_distributed_day ./
 COPY --from=build /build/iex_distributed_tops ./
 COPY --from=build /build/iex_distributed_deep ./
 COPY --from=build /build/iex_distributed_deepplus ./
+COPY --from=build /build/iex_distributed_topssnap ./
+COPY --from=build /build/iex_distributed_deepsnap ./
+COPY --from=build /build/iex_distributed_deepplussnap ./
 COPY --from=build /build/iex_distributed_makerbasic ./
 COPY --from=build /build/iex_distributed_takerbasic ./
 
@@ -44,14 +46,14 @@ COPY docker/simulator.ini ./simulator.ini
 
 RUN mkdir -p recordings
 
-# Order entry, and the replay services a client logs in to.
+# Order entry, and the replay services a client asks.
 EXPOSE 9111
 EXPOSE 9112
-# Deep snapshot
+# DeepSnap
 EXPOSE 11479
-# Tops snapshot
+# TopsSnap
 EXPOSE 11480
-# DeepPlus snapshot
+# DeepPlusSnap
 EXPOSE 11481
 
 # Its feeds are multicast, which a bridged network does not carry: a client on another

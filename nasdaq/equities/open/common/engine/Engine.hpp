@@ -90,7 +90,7 @@ public:
           trades_(trades),
           book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnEliminated{this}, OnAccepted{this}, OnReplaced{this}, OnReduced{this}),
           day_(book_, OnRefused{this}),
-          server_(day_, OnRefused{ this }) { book_.ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } }); }
+          server_(day_, OnRefused{ this }) { book_.ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } });  book_.restricted(true); }
 
     // The callbacks hold the component itself, so it stays where it was built.
     Engine(const Engine&)            = delete;

@@ -29,8 +29,11 @@ digraph nasdaq {
     subgraph cluster_matching {
         label = "matching";
         style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        engine [label = "engine\nmatching"];
-        sequencer [label = "sequencer\nsequencer"];
+        enginea [label = "enginea\nmatching"];
+        engineb [label = "engineb\nmatching"];
+        outbound [label = "outbound\noutbound sequencer"];
+        sequencera [label = "sequencera\nsequencer"];
+        sequencerb [label = "sequencerb\nsequencer"];
         store [label = "store\ninstrument store"];
     }
     subgraph cluster_day {
@@ -73,26 +76,42 @@ digraph nasdaq {
     clients -> gatewayfixtaker [label = "SoupBin Tcp"];
 
     // Between the components: a queue in one process, a ring across several, a socket across machines.
-    gatewaymakerbasic -> sequencer [label = "ipc Tcp"];
-    gatewaytakerbasic -> sequencer [label = "ipc Tcp"];
-    gatewayreplay -> sequencer [label = "ipc Tcp"];
-    gatewayrequests -> sequencer [label = "ipc Tcp"];
-    gatewaymakersecond -> sequencer [label = "ipc Tcp"];
-    gatewaytakersecond -> sequencer [label = "ipc Tcp"];
-    gatewayfixmaker -> sequencer [label = "ipc Tcp"];
-    gatewayfixtaker -> sequencer [label = "ipc Tcp"];
-    day -> sequencer [label = "ipc Tcp"];
-    store -> sequencer [label = "ipc Tcp"];
-    sequencer -> engine [label = "ipc Tcp"];
-    engine -> gatewaymakerbasic [label = "ipc Tcp"];
-    engine -> gatewaytakerbasic [label = "ipc Tcp"];
-    engine -> gatewayreplay [label = "ipc Tcp"];
-    engine -> gatewayrequests [label = "ipc Tcp"];
-    engine -> gatewaymakersecond [label = "ipc Tcp"];
-    engine -> gatewaytakersecond [label = "ipc Tcp"];
-    engine -> gatewayfixmaker [label = "ipc Tcp"];
-    engine -> gatewayfixtaker [label = "ipc Tcp"];
-    engine -> totalview [label = "ipc Tcp"];
+    gatewaymakerbasic -> sequencera [label = "ipc Tcp"];
+    gatewaymakerbasic -> sequencerb [label = "ipc Tcp"];
+    gatewaytakerbasic -> sequencera [label = "ipc Tcp"];
+    gatewaytakerbasic -> sequencerb [label = "ipc Tcp"];
+    gatewayreplay -> sequencera [label = "ipc Tcp"];
+    gatewayreplay -> sequencerb [label = "ipc Tcp"];
+    gatewayrequests -> sequencera [label = "ipc Tcp"];
+    gatewayrequests -> sequencerb [label = "ipc Tcp"];
+    gatewaymakersecond -> sequencera [label = "ipc Tcp"];
+    gatewaymakersecond -> sequencerb [label = "ipc Tcp"];
+    gatewaytakersecond -> sequencera [label = "ipc Tcp"];
+    gatewaytakersecond -> sequencerb [label = "ipc Tcp"];
+    gatewayfixmaker -> sequencera [label = "ipc Tcp"];
+    gatewayfixmaker -> sequencerb [label = "ipc Tcp"];
+    gatewayfixtaker -> sequencera [label = "ipc Tcp"];
+    gatewayfixtaker -> sequencerb [label = "ipc Tcp"];
+    day -> sequencera [label = "ipc Tcp"];
+    day -> sequencerb [label = "ipc Tcp"];
+    day -> outbound [label = "ipc Tcp"];
+    store -> sequencera [label = "ipc Tcp"];
+    store -> sequencerb [label = "ipc Tcp"];
+    sequencera -> enginea [label = "ipc Tcp"];
+    sequencerb -> engineb [label = "ipc Tcp"];
+    enginea -> outbound [label = "ipc Tcp"];
+    engineb -> outbound [label = "ipc Tcp"];
+    outbound -> sequencera [label = "ipc Tcp"];
+    outbound -> sequencerb [label = "ipc Tcp"];
+    outbound -> gatewaymakerbasic [label = "ipc Tcp"];
+    outbound -> gatewaytakerbasic [label = "ipc Tcp"];
+    outbound -> gatewayreplay [label = "ipc Tcp"];
+    outbound -> gatewayrequests [label = "ipc Tcp"];
+    outbound -> gatewaymakersecond [label = "ipc Tcp"];
+    outbound -> gatewaytakersecond [label = "ipc Tcp"];
+    outbound -> gatewayfixmaker [label = "ipc Tcp"];
+    outbound -> gatewayfixtaker [label = "ipc Tcp"];
+    outbound -> totalview [label = "ipc Tcp"];
     totalview -> glimpse [label = "messages Tcp"];
     totalview -> totalviewtcp [label = "messages Tcp"];
     gatewaymakerbasic -> makerbasic [label = "messages Tcp"];

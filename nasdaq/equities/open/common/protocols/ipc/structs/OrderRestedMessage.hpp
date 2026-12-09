@@ -12,24 +12,24 @@
 #include "../types/Display.hpp"
 #include "../types/Attribution.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct order_rested_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::side side;
-    ipc_matchingengine::price price;
-    ipc_matchingengine::quantity quantity;
-    ipc_matchingengine::refreshed_from refreshed_from;
-    ipc_matchingengine::repriced repriced;
-    ipc_matchingengine::display display;
-    ipc_matchingengine::attribution attribution;
+    ipc_openmatchingengine::timestamp timestamp;
+    ipc_openmatchingengine::order_id order_id;
+    ipc_openmatchingengine::symbol symbol;
+    ipc_openmatchingengine::side side;
+    ipc_openmatchingengine::price price;
+    ipc_openmatchingengine::quantity quantity;
+    ipc_openmatchingengine::refreshed_from refreshed_from;
+    ipc_openmatchingengine::repriced repriced;
+    ipc_openmatchingengine::display display;
+    ipc_openmatchingengine::attribution attribution;
 
     // parse method
     static order_rested_message* parse(std::byte* buffer) {

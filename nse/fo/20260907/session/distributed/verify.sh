@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated check of the Nse Futures and Options Session venue as 8 separate processes, joined by sockets.
+# Generated check of the Nse Futures and Options Session venue as 10 separate processes, joined by sockets.
 #
 # Usage: bash verify.sh [build-directory] [seconds]
 #
@@ -42,7 +42,7 @@ running() {
     echo "$left"
 }
 
-echo "verify: Nse Futures and Options Session — distributed, 8 components, ${seconds}s"
+echo "verify: Nse Futures and Options Session — distributed, 10 components, ${seconds}s"
 
 # The venue runs on a copy of its simulator.ini made for the check.
 # Its trading day is the startup run's, a second a turn, so a check of seconds sees it open: the
@@ -68,7 +68,7 @@ if ! grep -q 'components up' "$out" 2>/dev/null || ! kill -0 $launcher 2>/dev/nu
     echo "verify: the venue did not come up within 120 s" >&2
     cat "$out" >&2
     kill -TERM $launcher 2>/dev/null
-    for _ in $(seq 1 1080); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 1320); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
     exit 1
 fi
 
@@ -82,7 +82,7 @@ kill -0 $launcher 2>/dev/null && ran=yes || ran=no
 # cannot trap a signal that was ignored when it started. The launcher waits for each component to
 # exit, a minute at most each, so it is waited on for as long as that could take.
 kill -TERM $launcher 2>/dev/null
-for _ in $(seq 1 1080); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+for _ in $(seq 1 1320); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
 trades=$(number "nse-engine: stopped" 1)
@@ -93,12 +93,14 @@ recovery_held=$(number "nse-recovery: stopped" 1)
 snapshot_held=$(number "nse-snapshot: stopped" 1)
 makerbasic_entered=$(number "nse-makerbasic: stopped" 1)
 takerbasic_entered=$(number "nse-takerbasic: stopped" 1)
+directmaker_entered=$(number "nse-directmaker: stopped" 1)
 echo "verify: what the venue did"
 same "the venue stayed up until it was asked to stop" "$ran" yes
 quiet "stopped on its own" "no component stopped on its own"
 quiet "launch: killed" "every component stopped when asked, without being killed"
 said "launch: down" "the launcher brought it down in order"
 said "nse-gateway: stopped" "gateway ran and stopped cleanly"
+said "nse-gatewaynnfdirect: stopped" "gatewaynnfdirect ran and stopped cleanly"
 said "nse-engine: stopped" "engine ran and stopped cleanly"
 said "nse-day: stopped" "day ran and stopped cleanly"
 said "nse-mtbt: stopped" "mtbt ran and stopped cleanly"
@@ -106,6 +108,7 @@ said "nse-recovery: stopped" "recovery ran and stopped cleanly"
 said "nse-snapshot: stopped" "snapshot ran and stopped cleanly"
 said "nse-makerbasic: stopped" "makerbasic ran and stopped cleanly"
 said "nse-takerbasic: stopped" "takerbasic ran and stopped cleanly"
+said "nse-directmaker: stopped" "directmaker ran and stopped cleanly"
 echo "verify: what it carried"
 atleast "the engine matched trades" "$trades" 1
 atleast "the engine emitted events" "$events" 1
@@ -114,6 +117,7 @@ same "recovery holds what mtbt published" "$recovery_held" "$mtbt_published"
 same "snapshot holds what mtbt published" "$snapshot_held" "$mtbt_published"
 atleast "makerbasic entered orders" "$makerbasic_entered" 1
 atleast "takerbasic entered orders" "$takerbasic_entered" 1
+atleast "directmaker entered orders" "$directmaker_entered" 1
 
 echo "verify: what it did not lose"
 quiet "gap(s) on" "no link reported a gap"

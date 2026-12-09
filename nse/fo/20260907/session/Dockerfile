@@ -7,7 +7,7 @@ FROM ubuntu:24.04 AS build
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-        g++ cmake make libboost-program-options-dev ca-certificates \
+        g++ cmake make libboost-program-options-dev libssl-dev ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
@@ -19,7 +19,7 @@ RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release \
 FROM ubuntu:24.04
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libboost-program-options1.83.0 \
+ && apt-get install -y --no-install-recommends libboost-program-options1.83.0 libssl3t64 \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /venue
@@ -27,6 +27,7 @@ COPY --from=build /build/nse_simulator ./
 
 # One binary per component of the distributed venue; distributed/compose.yaml runs one each.
 COPY --from=build /build/nse_distributed_gateway ./
+COPY --from=build /build/nse_distributed_gatewaynnfdirect ./
 COPY --from=build /build/nse_distributed_engine ./
 COPY --from=build /build/nse_distributed_day ./
 COPY --from=build /build/nse_distributed_mtbt ./
@@ -34,6 +35,7 @@ COPY --from=build /build/nse_distributed_recovery ./
 COPY --from=build /build/nse_distributed_snapshot ./
 COPY --from=build /build/nse_distributed_makerbasic ./
 COPY --from=build /build/nse_distributed_takerbasic ./
+COPY --from=build /build/nse_distributed_directmaker ./
 
 # The endpoints it serves on in a container, which is the one thing that differs from
 # serving on a desktop: it listens on every interface rather than on loopback.
@@ -43,6 +45,10 @@ RUN mkdir -p recordings
 
 # Order entry, and the replay services a client asks.
 EXPOSE 10910
+# The NnfDirect order entry
+EXPOSE 10930
+# The NnfDirect order entry's gateway router (Tls)
+EXPOSE 10931
 # Recovery
 EXPOSE 10970
 # Snapshot

@@ -10,7 +10,6 @@
 #include "MatchingEngine.hpp"
 #include "protocols/orderentry/FixWire.hpp"
 #include "protocols/orderentry/FixAcceptor.hpp"
-#include "SnapServer.hpp"
 #include "protocols/marketdata/tops/messages/SystemEventMessage.hpp"
 #include "protocols/marketdata/tops/messages/SecurityDirectoryMessage.hpp"
 #include "protocols/marketdata/tops/messages/TradingStatusMessage.hpp"
@@ -193,60 +192,7 @@ BOOST_AUTO_TEST_CASE(fix_acceptor_refuses_a_logon_for_another_target) {
     BOOST_CHECK(session.ended());
     BOOST_CHECK_EQUAL(asked, 0);
 }
-// --- Snap snapshot (replay) service ---
 
-static std::vector<char> snap_request(std::uint64_t minimum = 0) {
-    std::vector<char> req(3 + 40 + 4 + 4 + 8, '\0');
-    std::uint16_t len = static_cast<std::uint16_t>(req.size() - 2);
-    std::memcpy(req.data(), &len, 2);
-    req[2] = snap::MessageType::SnapshotRequest;
-    std::memcpy(req.data() + 3 + 40 + 4 + 4, &minimum, 8);
-    return req;
-}
-
-BOOST_AUTO_TEST_CASE(snap_serves_start_data_end) {
-    snap::SnapServer server;
-    const char seg1[] = "SEGMENT-ONE";
-    const char seg2[] = "SEGMENT-TWO!";
-    server.on_segment(seg1, sizeof seg1 - 1);
-    server.on_segment(seg2, sizeof seg2 - 1);
-
-    std::vector<char> types;
-    std::size_t data_bytes = 0;
-    auto req = snap_request();
-    bool ok = server.on_message(std::string_view(req.data(), req.size()),
-        [&](const char* b, std::size_t n) {
-            types.push_back(b[2]);
-            if (b[2] == snap::MessageType::SnapshotData) data_bytes += n - 3;
-        });
-
-    BOOST_REQUIRE(ok);
-    BOOST_REQUIRE_EQUAL(types.size(), 4u);   // s, d, d, x
-    BOOST_CHECK_EQUAL(types.front(), snap::MessageType::SnapshotStart);
-    BOOST_CHECK_EQUAL(types[1], snap::MessageType::SnapshotData);
-    BOOST_CHECK_EQUAL(types[2], snap::MessageType::SnapshotData);
-    BOOST_CHECK_EQUAL(types.back(), snap::MessageType::SnapshotEnd);
-    BOOST_CHECK_EQUAL(data_bytes, (sizeof seg1 - 1) + (sizeof seg2 - 1));   // segments verbatim
-}
-
-BOOST_AUTO_TEST_CASE(snap_rejects_unknown_and_unavailable) {
-    snap::SnapServer server;
-
-    // Unknown message type -> ErrorResponse 'U'.
-    char bad[4] = { 2, 0, 'z', 0 };
-    char reason = 0; char rtype = 0;
-    server.on_message(std::string_view(bad, 4),
-        [&](const char* b, std::size_t) { rtype = b[2]; reason = b[3]; });
-    BOOST_CHECK_EQUAL(rtype, snap::MessageType::ErrorResponse);
-    BOOST_CHECK_EQUAL(reason, snap::RejectReason::UnknownMessage);
-
-    // Minimum sequence beyond what the server has -> 'R' Snapshot Not Yet Available.
-    auto req = snap_request(/*minimum*/99);
-    server.on_message(std::string_view(req.data(), req.size()),
-        [&](const char* b, std::size_t) { rtype = b[2]; reason = b[3]; });
-    BOOST_CHECK_EQUAL(rtype, snap::MessageType::ErrorResponse);
-    BOOST_CHECK_EQUAL(reason, snap::RejectReason::NotYetAvailable);
-}
 // --- Tops feed messages ---
 namespace tops_ns = iex::iexequities::tops::iextp::v1_66;
 

@@ -78,8 +78,6 @@ services:
         entrypoint: ["./iex_distributed_tops"]
         labels:
             iex.tier: "data"
-        ports:
-            - "11380:11380"   # Tops snapshot
 
     # The Deep feed: engine events through its transforms and out as multicast on
     # 233.54.12.2:10002, which a bridged network does not carry between hosts — a client
@@ -89,8 +87,6 @@ services:
         entrypoint: ["./iex_distributed_deep"]
         labels:
             iex.tier: "data"
-        ports:
-            - "11379:11379"   # Deep snapshot
 
     # The DeepPlus feed: engine events through its transforms and out as multicast on
     # 233.54.12.3:10003, which a bridged network does not carry between hosts — a client
@@ -100,8 +96,36 @@ services:
         entrypoint: ["./iex_distributed_deepplus"]
         labels:
             iex.tier: "data"
+
+    # Recovery: the snapshot of Tops. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    topssnap:
+        <<: *component
+        entrypoint: ["./iex_distributed_topssnap"]
+        labels:
+            iex.tier: "recovery"
         ports:
-            - "11381:11381"   # DeepPlus snapshot
+            - "11380:11380"   # TopsSnap, over Tcp
+
+    # Recovery: the snapshot of Deep. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    deepsnap:
+        <<: *component
+        entrypoint: ["./iex_distributed_deepsnap"]
+        labels:
+            iex.tier: "recovery"
+        ports:
+            - "11379:11379"   # DeepSnap, over Tcp
+
+    # Recovery: the snapshot of DeepPlus. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    deepplussnap:
+        <<: *component
+        entrypoint: ["./iex_distributed_deepplussnap"]
+        labels:
+            iex.tier: "recovery"
+        ports:
+            - "11381:11381"   # DeepPlusSnap, over Tcp
 
     # A trader of the venue's own: MakerBasic, a makerbasic. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.

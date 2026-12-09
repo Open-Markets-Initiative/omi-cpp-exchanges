@@ -13,7 +13,7 @@ namespace nse::nsefo::snapshot::tbt::v7_1 {
 namespace tbt_snapshot = ::nse::nsefo::snapshot::tbt::v7_1;
 
 inline std::ostream& operator<<(std::ostream& os, const snapshot_header& value) {
-    os << "trans_code=\"" << tbt_snapshot::trans_code::to_string(value.trans_code.get().value()) << '"'
+    os << "trans_code=" << value.trans_code.get().value()
        << ",size=" << value.size.get().value()
        << ",number_of_records=" << value.number_of_records.get().value()
        << ",last_sequence_number=" << value.last_sequence_number.get().value()

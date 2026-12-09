@@ -7,6 +7,8 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <utility>
+#include <vector>
 
 namespace matching {
 
@@ -19,12 +21,19 @@ enum class Side : std::uint8_t { Buy, Sell };
 //   Date      — until the session of a date it names ends
 enum class Lifetime : std::uint8_t { Session, Canceled, Immediate, Date };
 
+// Why the engine eliminated an order, where the day says: Unstated is as its time in force or
+// its cross says, and each other is the reason a change of phase gave.
+enum class Elimination : std::uint8_t { Unstated, Tick, Limit, Lot, PostOnly };
+
 struct Order {
     std::uint64_t id;
     Side          side;
     std::int64_t  price;   // in ticks
     std::uint64_t qty;
     Lifetime      lifetime = Lifetime::Session;   // how long it lives, as its time in force means
+    std::uint64_t min_qty = 0;   // the fewest shares it trades at a time, where it names any: a Minimum Quantity order
+    bool          post_only = false;   // does it only post: its day refuses it where it would trade as it arrives
+    Elimination   eliminated = Elimination::Unstated;   // why the engine eliminated it, where the day gave a reason
 };
 
 // The price a market order stands at: it trades at any price, so it is ahead of every limit on
@@ -55,6 +64,69 @@ struct Indicative {
     std::uint64_t qty     = 0;
     std::uint64_t surplus = 0;
     bool          buyers  = false;
+};
+
+// The prices a book steps by: each range goes by its size from its start on, the range a price is
+// in being the one starting nearest below it, or at it. A book given none steps by one.
+struct Ticks {
+    std::vector<std::pair<std::int64_t, std::int64_t>> ranges;   // (start, size)
+
+    // The start and size of the range a price is in.
+    std::pair<std::int64_t, std::int64_t> at(std::int64_t price) const {
+        std::pair<std::int64_t, std::int64_t> in{ 0, 1 };
+        bool found = false;
+        for (const auto& range : ranges) {
+            if (range.second > 0 && range.first <= price && (!found || range.first >= in.first)) {
+                in = range;
+                found = true;
+            }
+        }
+        return in;
+    }
+
+    // The price midway between two, given their sum, rounded twice: to a price, then to the tick, an
+    // even split down: 154.90 and 155.00 cross at 154.90 where the tick is 0.10. Half a price goes up
+    // where the two leave nothing over, and down where buyers are over at one and sellers at the
+    // other (`both`). Saudi Exchange's Procedures round 1.055 to 1.06 in their Table 4, which is the
+    // second case; its feed says otherwise. Of the 32 auctions an average decided on its 2026-06-22,
+    // 10-29, 11-03 and 11-05 ITCH days whose whole book the feed showed, four fell on half a price:
+    // 15.715 said 15.72 and 22.445 said 22.45 with nothing over, 9.075 said 9.07 and 9.825 said 9.82
+    // with both. Two each way: measured, and to be measured again on every day captured.
+    std::int64_t midway(std::int64_t sum, bool both) const {
+        const std::int64_t middle = sum >= 0 ? (sum + (both ? 0 : 1)) / 2 : sum / 2;
+        const auto [start, size] = at(middle);
+        const std::int64_t below = middle - ((middle - start) % size + size) % size;
+        const std::int64_t above = below + size;
+        if (middle - below <= above - middle) {
+            return below;
+        }
+        return above;
+    }
+
+    // The price a number of ticks above a price (ticks above zero) or below it (below zero), each
+    // tick the size of the range it is taken in: Saudi Exchange's 85.00 five ticks down, where the
+    // tick is 0.05, is 84.75.
+    std::int64_t step(std::int64_t price, int ticks) const {
+        for (; ticks > 0; --ticks) {
+            price += at(price).second;
+        }
+        for (; ticks < 0; ++ticks) {
+            price -= at(price - 1).second;
+        }
+        return price;
+    }
+
+    // The lowest tick at or above a price, and the highest at or below it: Saudi Exchange's static
+    // limits are rounded inward so, 31.10 less 10% being 27.99 and its lower limit 28.00.
+    std::int64_t above(std::int64_t price) const {
+        const std::int64_t below_it = below(price);
+        return below_it == price ? price : below_it + at(below_it).second;
+    }
+
+    std::int64_t below(std::int64_t price) const {
+        const auto [start, size] = at(price);
+        return price - ((price - start) % size + size) % size;
+    }
 };
 
 // The cancel callback of an engine whose owner does not listen for cancels.
@@ -97,6 +169,16 @@ public:
 
     void on_new_order(Order order) {
         if (replacing_ == 0) on_accepted_(order);   // taken, before anything it makes of it - a replacement is said as the replace
+        if (order.min_qty > 0) {
+            const bool met = order.side == Side::Buy
+                ? available(order, asks_, [&](std::int64_t level) { return level <= order.price; }) >= order.min_qty
+                : available(order, bids_, [&](std::int64_t level) { return level >= order.price; }) >= order.min_qty;
+            if (!met) {
+                if (order.lifetime == Lifetime::Immediate) { on_eliminated_(order); return; }
+                rest(order);   // JUDGEMENT: it rests at its limit, trading nothing as it arrives
+                return;
+            }
+        }
         if (order.side == Side::Buy)
             cross(order, asks_, [&](std::int64_t level) { return level <= order.price; });
         else
@@ -116,9 +198,87 @@ public:
         for (const auto& [level, orders] : asks_) for (const Order& o : orders) visit(o, 'B');
     }
 
-    bool on_cancel(std::uint64_t id) {
+
+    // How much would trade with an arriving order at its price or better: every order there it is
+    // not too small for.
+    template <typename Book, typename Crosses>
+    std::uint64_t available(const Order& in, const Book& opposite, Crosses crosses) const {
+        std::uint64_t there = 0;
+        for (const auto& [level, orders] : opposite) {
+            if (!crosses(level)) break;
+            for (const auto& o : orders) if (o.min_qty <= in.qty) there += o.qty;
+        }
+        return there;
+    }
+
+    // A Minimum Quantity order takes no part in a cross, nor in its price (Rule 4703(e)): set aside
+    // while the cross is made.
+    std::deque<Order> set_aside() {
+        std::deque<Order> aside;
+        const auto take = [&](auto& book) {
+            for (auto level = book.begin(); level != book.end(); ) {
+                auto& queue = level->second;
+                for (auto at = queue.begin(); at != queue.end(); ) {
+                    if (at->min_qty == 0) { ++at; continue; }
+                    aside.push_back(*at);
+                    at = queue.erase(at);
+                }
+                if (queue.empty()) level = book.erase(level);
+                else ++level;
+            }
+        };
+        take(bids_);
+        take(asks_);
+        return aside;
+    }
+
+    // And rejoins the book once it is done, behind what rests at its price: it loses its place in
+    // time there, which Nasdaq's book would not.
+    void rejoin(const std::deque<Order>& aside) {
+        for (const Order& o : aside) {
+            if (o.side == Side::Buy) bids_[o.price].push_back(o);
+            else                     asks_[o.price].push_back(o);
+        }
+    }
+    // The daily limits: the given percentage either side of the reference price, rounded inward to a
+    // tick as the static limits are; none where the percentage is none.
+    void daily(int percent) {
+        daily_ = percent;
+        referenced(daily_reference_);
+    }
+
+    // The reference price the daily limits are taken from: the owner's, before the day trades.
+    void referenced(std::int64_t price) {
+        daily_reference_ = price;
+        if (daily_ <= 0 || price <= 0) {
+            daily_lower_ = std::numeric_limits<std::int64_t>::min();
+            daily_upper_ = std::numeric_limits<std::int64_t>::max();
+            return;
+        }
+        daily_lower_ = ticks_.above((price * (100 - daily_) + 99) / 100);
+        daily_upper_ = ticks_.below(price * (100 + daily_) / 100);
+    }
+
+    // Is an order's price no multiple of its tick? A market order states no price to hold to one.
+    bool off_tick(const Order& o) const {
+        if (o.price == market(o.side)) return false;
+        const auto [start, size] = ticks_.at(o.price);
+        return size > 0 && (o.price - start) % size != 0;
+    }
+
+    // Is an order's price outside the daily limits? A market order states none.
+    bool beyond(const Order& o) const {
+        return o.price != market(o.side) && (o.price < daily_lower_ || o.price > daily_upper_);
+    }
+
+
+    bool marketable(const Order& o) const {
+        return o.side == Side::Buy ? !asks_.empty() && asks_.begin()->first <= o.price
+                                   : !bids_.empty() && bids_.begin()->first >= o.price;
+    }    bool on_cancel(std::uint64_t id, Elimination reason = Elimination::Unstated) {
         Order removed{};
         if (!erase(bids_, id, removed) && !erase(asks_, id, removed)) return false;
+        removed.eliminated = reason;   // why, where the day cancels it for a reason of its own
         on_canceled_(removed);
         return true;
     }
@@ -143,6 +303,10 @@ public:
         replacing_ = 0;
         on_replaced_(id, order);
     }
+
+    // The ticks this book's prices step by - its instrument's tick table - which an auction's
+    // average is rounded to and a market order sweeps through. A book handed none steps by one.
+    void ticked(Ticks ticks) { ticks_ = std::move(ticks); }
 
     // An order held without crossing: an auction collects, and nothing trades until it uncrosses.
     // The book may stand crossed while it does.
@@ -172,8 +336,8 @@ public:
         Indicative best{};
         auto take = [&](std::int64_t price) {
             std::uint64_t bought = 0, sold = 0;
-            for (const auto& [level, orders] : bids_) { if (level < price) break; for (const auto& o : orders) bought += o.qty; }
-            for (const auto& [level, orders] : asks_) { if (level > price) break; for (const auto& o : orders) sold += o.qty; }
+            for (const auto& [level, orders] : bids_) { if (level < price) break; for (const auto& o : orders) bought += (o.min_qty > 0 ? 0 : o.qty); }
+            for (const auto& [level, orders] : asks_) { if (level > price) break; for (const auto& o : orders) sold += (o.min_qty > 0 ? 0 : o.qty); }
             const std::uint64_t qty = std::min(bought, sold);
             if (qty == 0) return;
             const std::uint64_t surplus = bought > sold ? bought - sold : sold - bought;
@@ -205,6 +369,7 @@ public:
     Indicative uncross(Cross cross, std::int64_t reference,
                        std::int64_t floor   = std::numeric_limits<std::int64_t>::min(),
                        std::int64_t ceiling = std::numeric_limits<std::int64_t>::max()) {
+        std::deque<Order> aside = set_aside();   // a Minimum Quantity order takes no part in a cross
         const auto at = indicative(reference, floor, ceiling);
         std::uint64_t left = at.qty;
 
@@ -227,6 +392,7 @@ public:
             if (bid->second.empty()) bids_.erase(bid);
             if (ask->second.empty()) asks_.erase(ask);
         }
+        rejoin(aside);   // and rejoins the book once it is done
         return at;
     }
 
@@ -246,24 +412,30 @@ public:
     }
 
 private:
-    // Best opposite level first (map ordering); FIFO within a level. Generates a Trade
-    // per fill until the incoming order is exhausted or the book no longer crosses.
+    // Best opposite level first (map ordering); FIFO within a level. Generates a Trade per fill
+    // until the incoming order is exhausted or the book no longer crosses. A resting Minimum
+    // Quantity order trades only with an order of at least its minimum (Nasdaq Equity 4, Rule
+    // 4703(e)): the arriving one passes over it, and over a level that holds only such orders.
     template <typename Book, typename Crosses>
     void cross(Order& in, Book& opposite, Crosses crosses) {
-        while (in.qty > 0 && !opposite.empty()) {
-            auto best = opposite.begin();
+        const std::uint64_t size = in.qty;
+        for (auto best = opposite.begin(); in.qty > 0 && best != opposite.end(); ) {
             if (!crosses(best->first)) break;
 
             auto& queue = best->second;
-            while (in.qty > 0 && !queue.empty()) {
-                Order& resting = queue.front();
+            for (auto at = queue.begin(); in.qty > 0 && at != queue.end(); ) {
+                Order& resting = *at;
+                if (resting.min_qty > size) { ++at; continue; }   // too small for its minimum
                 std::uint64_t fill = std::min(in.qty, resting.qty);
                 on_trade_(Trade{ in.id, resting.id, best->first, fill, ++matches_ });
                 in.qty -= fill;
                 resting.qty -= fill;
-                if (resting.qty == 0) queue.pop_front();
+                resting.min_qty = std::min(resting.min_qty, resting.qty);   // fewer left than its minimum: what is left is its minimum
+                if (resting.qty == 0) at = queue.erase(at);
+                else ++at;
             }
-            if (queue.empty()) opposite.erase(best);
+            if (queue.empty()) best = opposite.erase(best);
+            else ++best;
         }
     }
 
@@ -302,4 +474,9 @@ private:
     std::uint64_t matches_ = 0;
     std::map<std::int64_t, std::deque<Order>, std::greater<std::int64_t>> bids_;  // best = highest
     std::map<std::int64_t, std::deque<Order>>                            asks_;  // best = lowest
+    Ticks ticks_;                                                        // the prices it steps by, an average rounded to them
+    int           daily_ = 0;   // the daily limits, in percent either side of the reference; 0 for none
+    std::int64_t  daily_reference_ = 0;
+    std::int64_t  daily_lower_ = std::numeric_limits<std::int64_t>::min();
+    std::int64_t  daily_upper_ = std::numeric_limits<std::int64_t>::max();
 };}

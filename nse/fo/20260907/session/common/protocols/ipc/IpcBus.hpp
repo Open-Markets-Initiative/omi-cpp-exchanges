@@ -18,6 +18,7 @@
 #include "structs/OrderEliminatedMessage.hpp"
 #include "structs/ReplaceOrderMessage.hpp"
 #include "structs/OrderReplacedMessage.hpp"
+#include "structs/OrderTriggeredMessage.hpp"
 #include "structs/CancelRefusedMessage.hpp"
 #include "structs/OrderRefusedMessage.hpp"
 #include "structs/PhaseAnnouncedMessage.hpp"
@@ -109,7 +110,7 @@ constexpr std::optional<matching::Lifetime> lifetime_of(Code code) {
 
 
 // Why the engine refused an order: its type, or how long it lives, is none the engine has.
-enum class Refusal { Lifetime, Phase, Type };
+enum class Refusal { Lifetime, Phase, Disclosing, Stop, Tick, Limit, UnderLot, Lot, Type, Disclosure, DisclosedUnderLot, DisclosedLot, DisclosedImmediate, TriggerTick, Trigger, Reached };
 
 // What a server built straight over a book - a test's - does with an order it refuses, with
 // nobody to tell: says so, as the engine does of an order for an instrument it does not trade.
@@ -142,6 +143,7 @@ struct IpcType {
     static constexpr char ReplaceOrder       = 'M';
     static constexpr char OrderReplaced      = 'W';
     static constexpr char CancelRefused      = 'K';
+    static constexpr char OrderTriggered     = 'g';
 };
 
 // The instrument the engine trades, by the number the venue's protocols identify it by —
@@ -228,13 +230,14 @@ public:
                     on_refused_(refused, Refusal::Lifetime);
                     return true;
                 }
-                engine_.on_new_order(matching::Order{
+                engine_.on_new_order([&] { matching::Order made = matching::Order{
                     m->order_id.get().value(),
                     side,
                     market ? matching::market(side) : m->price.get().value(),
                     m->quantity.get().value(),
                     *lifetime,
-                });
+                    static_cast<std::uint64_t>(m->disclosed_quantity.get().value()),
+                }; made.trigger = static_cast<std::int64_t>(m->trigger_price.get().value()); return made; }());
                 return true;
             }
             case IpcType::CancelOrder: {
@@ -259,13 +262,14 @@ public:
                     on_refused_(refused, Refusal::Lifetime);
                     return true;
                 }
-                const matching::Order order = matching::Order{
+                const matching::Order order = [&] { matching::Order made = matching::Order{
                     m->replacement_id.get().value(),
                     side,
                     market ? matching::market(side) : m->price.get().value(),
                     m->quantity.get().value(),
                     *lifetime,
-                };
+                    static_cast<std::uint64_t>(m->disclosed_quantity.get().value()),
+                }; made.trigger = static_cast<std::int64_t>(m->trigger_price.get().value()); return made; }();
                 // To the day, which replaces; an engine without one - a test's bare book - replaces nothing.
                 if constexpr (requires { engine_.on_replace(order, m->order_id.get().value()); })
                     engine_.on_replace(order, m->order_id.get().value());
@@ -310,7 +314,7 @@ struct IgnoreEvent {
 
 // Event-side endpoint: decodes engine events off the bus and hands them to the
 // consumers (feed publishers / gateway exec reports) as matching types.
-template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent, typename OnCrossed = IgnoreEvent, typename OnIndicated = IgnoreEvent, typename OnReplaced = IgnoreEvent, typename OnCancelRefused = IgnoreEvent>
+template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent, typename OnCrossed = IgnoreEvent, typename OnIndicated = IgnoreEvent, typename OnReplaced = IgnoreEvent, typename OnCancelRefused = IgnoreEvent, typename OnTriggered = IgnoreEvent>
 class IpcEventServer {
 public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest)
@@ -319,8 +323,8 @@ public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled)
         : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled) {}
 
-    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced, OnCrossed on_crossed, OnIndicated on_indicated, OnReplaced on_replaced, OnCancelRefused on_cancel_refused)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced), on_crossed_(on_crossed), on_indicated_(on_indicated), on_replaced_(on_replaced), on_cancel_refused_(on_cancel_refused) {}
+    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced, OnCrossed on_crossed, OnIndicated on_indicated, OnReplaced on_replaced, OnCancelRefused on_cancel_refused, OnTriggered on_triggered)
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced), on_crossed_(on_crossed), on_indicated_(on_indicated), on_replaced_(on_replaced), on_cancel_refused_(on_cancel_refused), on_triggered_(on_triggered) {}
     bool on_message(std::string_view bytes) {
         if (bytes.size() < 3) return false;
         const std::byte* data = reinterpret_cast<const std::byte*>(bytes.data()) + 3;
@@ -381,6 +385,11 @@ public:
                 on_cancel_refused_(*ipc_ns::cancel_refused_message::parse(const_cast<std::byte*>(data)));
                 return true;
             }
+            case IpcType::OrderTriggered: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::order_triggered_message)) return false;
+                on_triggered_(*ipc_ns::order_triggered_message::parse(const_cast<std::byte*>(data)));
+                return true;
+            }
             default:
                 return false;
         }
@@ -398,6 +407,7 @@ private:
     OnIndicated on_indicated_;
     OnReplaced  on_replaced_;
     OnCancelRefused on_cancel_refused_;
+    OnTriggered on_triggered_;
 };
 
 // Event-side encoders: matching-engine events as Ipc messages (consumed by feed
@@ -424,7 +434,7 @@ inline void emit_rested(Emit& emit, const matching::Order& order) {
     m.order_id.set(order.id);
     m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>(order.side == matching::Side::Buy ? 'B' : 'S'));
     m.price.set(order.price == matching::market(order.side) ? std::nullopt : std::make_optional(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(order.price)));
-    m.quantity.set(static_cast<std::uint32_t>(order.qty));
+    m.quantity.set(static_cast<std::uint32_t>(matching::showing(order)));
     detail_ipc::emit_framed(emit, IpcType::OrderRested, m);
 }
 
@@ -435,8 +445,11 @@ inline void emit_canceled(Emit& emit, const matching::Order& order) {
     m.order_id.set(order.id);
     m.token.set(instrument_id);
     m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>(order.side == matching::Side::Buy ? 'B' : 'S'));
+    m.trigger_price.set(static_cast<std::remove_cvref_t<decltype(m.trigger_price.get().value())>>(order.trigger));
     m.price.set(order.price == matching::market(order.side) ? std::nullopt : std::make_optional(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(order.price)));
-    m.quantity.set(static_cast<std::uint32_t>(order.qty));
+    m.quantity.set(static_cast<std::uint32_t>(matching::showing(order)));
+    m.open_quantity.set(static_cast<std::uint32_t>(order.qty));
+    m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.trigger != 0 ? 'N' : 'Y'));
     detail_ipc::emit_framed(emit, IpcType::OrderCanceled, m);
 }
 
@@ -460,8 +473,11 @@ inline void emit_eliminated(Emit& emit, const matching::Order& order) {
     m.order_id.set(order.id);
     m.token.set(instrument_id);
     m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>(order.side == matching::Side::Buy ? 'B' : 'S'));
+    m.trigger_price.set(static_cast<std::remove_cvref_t<decltype(m.trigger_price.get().value())>>(order.trigger));
     m.price.set(order.price == matching::market(order.side) ? std::nullopt : std::make_optional(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(order.price)));
-    m.quantity.set(static_cast<std::uint32_t>(order.qty));
+    m.quantity.set(static_cast<std::uint32_t>(matching::showing(order)));
+    m.open_quantity.set(static_cast<std::uint32_t>(order.qty));
+    m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.trigger != 0 ? 'N' : 'Y'));
     m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>(order.lifetime == matching::Lifetime::Session ? 0 : 1));
     detail_ipc::emit_framed(emit, IpcType::OrderEliminated, m);
 }
@@ -475,12 +491,29 @@ inline void emit_replaced(Emit& emit, std::uint64_t replaced, const matching::Or
     m.replacement_id.set(order.id);
     m.token.set(instrument_id);
     m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>(order.side == matching::Side::Buy ? 'B' : 'S'));
+    m.trigger_price.set(static_cast<std::remove_cvref_t<decltype(m.trigger_price.get().value())>>(order.trigger));
     m.price.set(order.price == matching::market(order.side) ? std::nullopt : std::make_optional(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(order.price)));
-    m.quantity.set(static_cast<std::uint32_t>(order.qty));
+    m.quantity.set(static_cast<std::uint32_t>(matching::showing(order)));
+    m.open_quantity.set(static_cast<std::uint32_t>(order.qty));
+    m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.trigger != 0 ? 'N' : 'Y'));
     m.arrival.set(static_cast<std::remove_cvref_t<decltype(m.arrival.get().value())>>(order.traded_arriving ? 'Y' : 'N'));
     detail_ipc::emit_framed(emit, IpcType::OrderReplaced, m);
 }
 
+
+// A stop released into the book, its trigger reached by the book's last trade: the order as it is released,
+// said before anything the release makes of it.
+template <typename Emit>
+inline void emit_triggered(Emit& emit, const matching::Order& order) {
+    ipc_ns::order_triggered_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.order_id.set(order.id);
+    m.token.set(instrument_id);
+    m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>(order.side == matching::Side::Buy ? 'B' : 'S'));
+    m.trigger_price.set(static_cast<std::remove_cvref_t<decltype(m.trigger_price.get().value())>>(order.trigger));
+    m.price.set(order.price == matching::market(order.side) ? std::nullopt : std::make_optional(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(order.price)));
+    detail_ipc::emit_framed(emit, IpcType::OrderTriggered, m);
+}
 // The trading day's events: an order the engine did not take - the phase it arrived in does not,
 // or its type or time in force is none the engine has - and why, and what the venue announces as
 // its phases change, each as the internal messaging model codes it.
@@ -489,7 +522,7 @@ inline void emit_refused(Emit& emit, const matching::Order& order, Refusal reaso
     ipc_ns::order_refused_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
-    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Lifetime ? 'O' : reason == Refusal::Phase ? 'R' : 'T'));
+    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Lifetime ? 'O' : reason == Refusal::Phase ? 'R' : reason == Refusal::Type ? 'T' : reason == Refusal::Tick ? 'K' : reason == Refusal::Limit ? 'L' : reason == Refusal::Disclosing ? 'D' : reason == Refusal::Disclosure ? 'Q' : reason == Refusal::Stop ? 'S' : reason == Refusal::Trigger ? 'W' : reason == Refusal::TriggerTick ? 'I' : reason == Refusal::Reached ? 'P' : reason == Refusal::Lot ? 'M' : reason == Refusal::UnderLot ? 'U' : reason == Refusal::DisclosedLot ? 'E' : reason == Refusal::DisclosedUnderLot ? 'F' : 'C'));
     detail_ipc::emit_framed(emit, IpcType::OrderRefused, m);
 }
 

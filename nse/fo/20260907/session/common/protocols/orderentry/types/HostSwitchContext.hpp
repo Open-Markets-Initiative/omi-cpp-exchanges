@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include "../cache/Required.hpp"
 
 namespace nse::nsefo::orderentry::nnf::v9_50 {
@@ -10,9 +11,9 @@ struct host_switch_context {
 
     static constexpr const char* name = "host_switch_context";
     static constexpr std::size_t size = 1;
-    static constexpr bool is_optional = false;
+    static constexpr bool is_optional = true;
 
-    using result_type = required<char>;
+    using result_type = std::optional<char>;
     using storage_type = result_type;
 
     constexpr host_switch_context()

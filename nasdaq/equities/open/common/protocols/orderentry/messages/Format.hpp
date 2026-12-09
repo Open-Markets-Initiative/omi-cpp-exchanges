@@ -106,7 +106,7 @@ inline std::ostream& operator<<(std::ostream& os, const enter_order_message& msg
     os << "user_ref_num=" << msg.fields.user_ref_num.get().value()
        << ",side=\"" << ouch_orders::side::to_string(msg.fields.side.get().value()) << '"'
        << ",quantity=" << msg.fields.quantity.get().value()
-       << ",symbol=\"" << msg.fields.symbol.get_trimmed().value() << '"'
+       << ",symbol=\"" << (msg.fields.symbol.get_trimmed().has_value() ? msg.fields.symbol.get_trimmed().value() : std::string_view("null")) << '"'
        << ",price=" << msg.fields.price.get().value()
        << ",time_in_force=\"" << ouch_orders::time_in_force::to_string(msg.fields.time_in_force.get().value()) << '"'
        << ",display=\"" << ouch_orders::display::to_string(msg.fields.display.get().value()) << '"'
@@ -163,8 +163,8 @@ inline std::ostream& operator<<(std::ostream& os, const account_query_message& m
 
 inline std::ostream& operator<<(std::ostream& os, const mass_cancel_request_message& msg) {
     os << "user_ref_num=" << msg.fields.user_ref_num.get().value()
-       << ",firm=\"" << msg.fields.firm.get_trimmed().value() << '"'
-       << ",symbol=\"" << msg.fields.symbol.get_trimmed().value() << '"'
+       << ",firm=\"" << (msg.fields.firm.get_trimmed().has_value() ? msg.fields.firm.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",symbol=\"" << (msg.fields.symbol.get_trimmed().has_value() ? msg.fields.symbol.get_trimmed().value() : std::string_view("null")) << '"'
        << ",appendage_length=" << msg.fields.appendage_length.get().value()
        << ",tail=" << json::tail_to_json_string(msg)
        ;
@@ -173,7 +173,7 @@ inline std::ostream& operator<<(std::ostream& os, const mass_cancel_request_mess
 
 inline std::ostream& operator<<(std::ostream& os, const disable_order_entry_request_message& msg) {
     os << "user_ref_num=" << msg.fields.user_ref_num.get().value()
-       << ",firm=\"" << msg.fields.firm.get_trimmed().value() << '"'
+       << ",firm=\"" << (msg.fields.firm.get_trimmed().has_value() ? msg.fields.firm.get_trimmed().value() : std::string_view("null")) << '"'
        << ",appendage_length=" << msg.fields.appendage_length.get().value()
        << ",tail=" << json::tail_to_json_string(msg)
        ;
@@ -182,7 +182,7 @@ inline std::ostream& operator<<(std::ostream& os, const disable_order_entry_requ
 
 inline std::ostream& operator<<(std::ostream& os, const enable_order_entry_request_message& msg) {
     os << "user_ref_num=" << msg.fields.user_ref_num.get().value()
-       << ",firm=\"" << msg.fields.firm.get_trimmed().value() << '"'
+       << ",firm=\"" << (msg.fields.firm.get_trimmed().has_value() ? msg.fields.firm.get_trimmed().value() : std::string_view("null")) << '"'
        << ",appendage_length=" << msg.fields.appendage_length.get().value()
        << ",tail=" << json::tail_to_json_string(msg)
        ;
@@ -221,7 +221,7 @@ inline std::ostream& operator<<(std::ostream& os, const order_accepted_message& 
        << ",user_ref_num=" << msg.fields.user_ref_num.get().value()
        << ",side=\"" << ouch_orders::side::to_string(msg.fields.side.get().value()) << '"'
        << ",quantity=" << msg.fields.quantity.get().value()
-       << ",symbol=\"" << msg.fields.symbol.get_trimmed().value() << '"'
+       << ",symbol=\"" << (msg.fields.symbol.get_trimmed().has_value() ? msg.fields.symbol.get_trimmed().value() : std::string_view("null")) << '"'
        << ",price=" << msg.fields.price.get().value()
        << ",time_in_force=\"" << ouch_orders::time_in_force::to_string(msg.fields.time_in_force.get().value()) << '"'
        << ",display=\"" << ouch_orders::display::to_string(msg.fields.display.get().value()) << '"'
@@ -243,7 +243,7 @@ inline std::ostream& operator<<(std::ostream& os, const replaced_message& msg) {
        << ",user_ref_num=" << msg.fields.user_ref_num.get().value()
        << ",side=\"" << ouch_orders::side::to_string(msg.fields.side.get().value()) << '"'
        << ",quantity=" << msg.fields.quantity.get().value()
-       << ",symbol=\"" << msg.fields.symbol.get_trimmed().value() << '"'
+       << ",symbol=\"" << (msg.fields.symbol.get_trimmed().has_value() ? msg.fields.symbol.get_trimmed().value() : std::string_view("null")) << '"'
        << ",price=" << msg.fields.price.get().value()
        << ",time_in_force=\"" << ouch_orders::time_in_force::to_string(msg.fields.time_in_force.get().value()) << '"'
        << ",display=\"" << ouch_orders::display::to_string(msg.fields.display.get().value()) << '"'
@@ -384,8 +384,8 @@ inline std::ostream& operator<<(std::ostream& os, const account_query_response_m
 inline std::ostream& operator<<(std::ostream& os, const mass_cancel_response_message& msg) {
     os << "timestamp=" << msg.fields.timestamp.get().value()
        << ",user_ref_num=" << msg.fields.user_ref_num.get().value()
-       << ",firm=\"" << msg.fields.firm.get_trimmed().value() << '"'
-       << ",symbol=\"" << msg.fields.symbol.get_trimmed().value() << '"'
+       << ",firm=\"" << (msg.fields.firm.get_trimmed().has_value() ? msg.fields.firm.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",symbol=\"" << (msg.fields.symbol.get_trimmed().has_value() ? msg.fields.symbol.get_trimmed().value() : std::string_view("null")) << '"'
        << ",appendage_length=" << msg.fields.appendage_length.get().value()
        << ",tail=" << json::tail_to_json_string(msg)
        ;
@@ -395,7 +395,7 @@ inline std::ostream& operator<<(std::ostream& os, const mass_cancel_response_mes
 inline std::ostream& operator<<(std::ostream& os, const disable_order_entry_response_message& msg) {
     os << "timestamp=" << msg.fields.timestamp.get().value()
        << ",user_ref_num=" << msg.fields.user_ref_num.get().value()
-       << ",firm=\"" << msg.fields.firm.get_trimmed().value() << '"'
+       << ",firm=\"" << (msg.fields.firm.get_trimmed().has_value() ? msg.fields.firm.get_trimmed().value() : std::string_view("null")) << '"'
        << ",appendage_length=" << msg.fields.appendage_length.get().value()
        << ",tail=" << json::tail_to_json_string(msg)
        ;
@@ -405,7 +405,7 @@ inline std::ostream& operator<<(std::ostream& os, const disable_order_entry_resp
 inline std::ostream& operator<<(std::ostream& os, const enable_order_entry_response_message& msg) {
     os << "timestamp=" << msg.fields.timestamp.get().value()
        << ",user_ref_num=" << msg.fields.user_ref_num.get().value()
-       << ",firm=\"" << msg.fields.firm.get_trimmed().value() << '"'
+       << ",firm=\"" << (msg.fields.firm.get_trimmed().has_value() ? msg.fields.firm.get_trimmed().value() : std::string_view("null")) << '"'
        << ",appendage_length=" << msg.fields.appendage_length.get().value()
        << ",tail=" << json::tail_to_json_string(msg)
        ;

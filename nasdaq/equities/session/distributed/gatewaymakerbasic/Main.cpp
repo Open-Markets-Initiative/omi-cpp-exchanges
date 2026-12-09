@@ -37,17 +37,24 @@ int main(int argc, char** argv) {
         sim::RuntimeConfig cfg = sim::load_config(argc, argv);
 
         // The links, attached the way their names say.
-        sim::IpcSocket to_clients_gatewaymakerbasic("engine -> gatewaymakerbasic", sim::IpcSocket::End::Reads, cfg.to_clients_gatewaymakerbasic_link.host, cfg.to_clients_gatewaymakerbasic_link.port);
+        sim::IpcSocket to_clients_gatewaymakerbasic("outbound -> gatewaymakerbasic", sim::IpcSocket::End::Reads, cfg.to_clients_gatewaymakerbasic_link.host, cfg.to_clients_gatewaymakerbasic_link.port);
         sim::MessageSocket from_makerbasic("makerbasic -> gatewaymakerbasic", sim::MessageSocket::End::Reads, cfg.from_makerbasic_link.host, cfg.from_makerbasic_link.port);
-        sim::IpcSocket to_sequencer_gatewaymakerbasic("gatewaymakerbasic -> sequencer", sim::IpcSocket::End::Writes, cfg.to_sequencer_gatewaymakerbasic_link.host, cfg.to_sequencer_gatewaymakerbasic_link.port);
+        sim::IpcSocket to_sequencera_gatewaymakerbasic("gatewaymakerbasic -> sequencera", sim::IpcSocket::End::Writes, cfg.to_sequencera_gatewaymakerbasic_link.host, cfg.to_sequencera_gatewaymakerbasic_link.port);
+        sim::IpcSocket to_sequencerb_gatewaymakerbasic("gatewaymakerbasic -> sequencerb", sim::IpcSocket::End::Writes, cfg.to_sequencerb_gatewaymakerbasic_link.host, cfg.to_sequencerb_gatewaymakerbasic_link.port);
         sim::MessageSocket to_makerbasic("gatewaymakerbasic -> makerbasic", sim::MessageSocket::End::Writes, cfg.to_makerbasic_link.host, cfg.to_makerbasic_link.port);
 
         std::atomic<std::uint64_t> ipc_msgs{0};
 
         // MakerBasic's gateway: each client's session reaches the engine as framed Ipc messages.
+        // Each order goes to the engine that trades its instrument, as the instrument store said it.
+        sim::Routes gatewaymakerbasic_routes;
         auto gatewaymakerbasic_emit = [&](const char* b, std::size_t n) {
             ipc_msgs.fetch_add(1, std::memory_order_relaxed);
-            sim::write_blocking(to_sequencer_gatewaymakerbasic, b, n);
+            switch (gatewaymakerbasic_routes.engine_of(std::string_view(b, n))) {
+                case 1: sim::write_blocking(to_sequencera_gatewaymakerbasic, b, n); break;
+                case 2: sim::write_blocking(to_sequencerb_gatewaymakerbasic, b, n); break;
+                default: std::printf("UNROUTED: an order for an instrument no engine was heard to trade\n"); break;
+            }
         };
         sim::orderentry::Gateway<decltype(gatewaymakerbasic_emit)> gatewaymakerbasic(gatewaymakerbasic_emit, 1, 8);
         gatewaymakerbasic.allow("MAKER1", "maker10000");
@@ -110,13 +117,14 @@ int main(int argc, char** argv) {
         auto finished = [&] {
             return to_clients_gatewaymakerbasic.finished(false)
                 && from_makerbasic.finished(false)
-                && to_sequencer_gatewaymakerbasic.flushed()
+                && to_sequencera_gatewaymakerbasic.flushed()
+                && to_sequencerb_gatewaymakerbasic.flushed()
                 && to_makerbasic.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
-            worked = to_clients_gatewaymakerbasic.read([&](std::string_view message) { gatewaymakerbasic_events.on_message(message); }) || worked;
+            worked = to_clients_gatewaymakerbasic.read([&](std::string_view message) { gatewaymakerbasic_routes.heard(message); gatewaymakerbasic_events.on_message(message); }) || worked;
             worked = from_makerbasic.read([&](std::string_view bytes) { gatewaymakerbasic.on_bytes(makerbasic_client, bytes.data(), bytes.size()); }) || worked;
             worked = order_entry.poll([&](int fd, std::string_view bytes) {
                 gatewaymakerbasic.on_bytes(sessions.at(fd), bytes.data(), bytes.size());
@@ -139,12 +147,13 @@ int main(int argc, char** argv) {
                 session = sessions.erase(session);
                 worked = true;
             }
-            to_sequencer_gatewaymakerbasic.deliver();
+            to_sequencera_gatewaymakerbasic.deliver();
+            to_sequencerb_gatewaymakerbasic.deliver();
             to_makerbasic.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
 
-        if (to_clients_gatewaymakerbasic.gaps() > 0) std::printf("nasdaq-gatewaymakerbasic: %llu gap(s) on engine -> gatewaymakerbasic — messages were lost\n", (unsigned long long)to_clients_gatewaymakerbasic.gaps());
+        if (to_clients_gatewaymakerbasic.gaps() > 0) std::printf("nasdaq-gatewaymakerbasic: %llu gap(s) on outbound -> gatewaymakerbasic — messages were lost\n", (unsigned long long)to_clients_gatewaymakerbasic.gaps());
         if (from_makerbasic.gaps() > 0) std::printf("nasdaq-gatewaymakerbasic: %llu gap(s) on makerbasic -> gatewaymakerbasic — messages were lost\n", (unsigned long long)from_makerbasic.gaps());
         std::printf("nasdaq-gatewaymakerbasic: stopped — %llu to the engine, %zu open order(s)\n",
                     (unsigned long long)ipc_msgs.load(), gatewaymakerbasic.open_orders());

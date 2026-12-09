@@ -1,0 +1,204 @@
+#pragma once
+
+#include <cerrno>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <unistd.h>
+
+namespace sim::restart {
+
+// Where a file is written before it takes its place: beside it, under a name of this process's own,
+// so two processes writing the same file at once each write their own and neither renames the other's
+// away.
+inline std::string written_by_this_process(const std::string& path) {
+    return path + ".new." + std::to_string(::getpid());
+}
+
+// Written whole, beside where it goes.
+inline void write_whole(const std::string& written, const std::string& text, const char* what) {
+    std::ofstream out(written, std::ios::trunc);
+    out << text << '\n';
+    out.flush();
+    if (!out) {
+        throw std::runtime_error(std::string("cannot keep ") + what + " in " + written);
+    }
+}
+
+// A file replaced whole: written beside it and renamed over it, so one read at any moment holds
+// either what was there or what replaces it, never part of either.
+inline void replace(const std::string& path, const std::string& text, const char* what) {
+    const std::string written = written_by_this_process(path);
+    write_whole(written, text, what);
+    std::filesystem::rename(written, path);
+}
+
+// A file kept by whichever process writes it first, and read by every other: written beside it and
+// linked into place, which fails where it is there already - another process came first - and that
+// one's is then the file. What the file holds, either way.
+inline std::string first(const std::string& path, const std::string& text, const char* what) {
+    const std::string written = written_by_this_process(path);
+    write_whole(written, text, what);
+    const bool placed = ::link(written.c_str(), path.c_str()) == 0;
+    const int failed = errno;
+    ::unlink(written.c_str());
+    if (placed) {
+        return text;
+    }
+    if (failed != EEXIST) {
+        throw std::runtime_error(std::string("cannot keep ") + what + " in " + path + ": " + std::strerror(failed));
+    }
+
+    std::string kept;
+    if (std::ifstream in(path); in >> kept) {
+        return kept;
+    }
+    throw std::runtime_error(std::string("cannot read ") + what + " from " + path);
+}
+
+// A served venue's journal: every message its sequencer put in order, one after another, framed as
+// the Ipc frames it ([length u16][type u8][struct]). Opened on one already there it holds the day
+// so far - every whole frame in it, a frame cut short at its end let go - and what is written
+// after carries that day on. Opened where there is none, the day is new.
+class Journal {
+public:
+    explicit Journal(std::string path) : path_(std::move(path)) {
+        recovered();
+        out_ = std::fopen(path_.c_str(), "ab");
+        if (out_ == nullptr) throw std::runtime_error("cannot write the journal " + path_);
+    }
+
+    ~Journal() {
+        if (out_ != nullptr) std::fclose(out_);
+    }
+
+    Journal(const Journal&)            = delete;
+    Journal& operator=(const Journal&) = delete;
+
+    const std::string& path() const { return path_; }
+
+    // How many messages the day it was opened on holds.
+    std::size_t held() const { return starts_.size(); }
+
+    // The day it was opened on, each message as it was put in order, then let go: it is handed on once.
+    template <typename Each>
+    void hand(Each each) {
+        for (std::size_t at = 0; at < starts_.size(); ++at) {
+            const std::size_t end = at + 1 < starts_.size() ? starts_[at + 1] : day_.size();
+            each(day_.data() + starts_[at], end - starts_[at]);
+        }
+        day_.clear();
+        day_.shrink_to_fit();
+        starts_.clear();
+        starts_.shrink_to_fit();
+    }
+
+    // A message put in order, after the day so far.
+    void write(const char* frame, std::size_t length) {
+        if (std::fwrite(frame, 1, length, out_) != length) throw std::runtime_error("cannot write the journal " + path_);
+        unflushed_ = true;
+    }
+
+    // What was written handed to the system, once a pass is done: a process killed then loses none of it.
+    void flush() {
+        if (!unflushed_) return;
+        std::fflush(out_);
+        unflushed_ = false;
+    }
+
+private:
+    // The day so far, from a journal already there: every whole frame in it. A frame cut short at
+    // its end - the sequencer stopped part way through writing it - is let go, so the day carries on
+    // from a whole one.
+    void recovered() {
+        std::ifstream in(path_, std::ios::binary);
+        if (!in) return;
+        day_.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        in.close();
+
+        std::size_t at = 0;
+        while (day_.size() - at >= 3) {
+            std::uint16_t counted = 0;
+            std::memcpy(&counted, day_.data() + at + 0, 2);
+            const std::size_t size = 2 + std::size_t{counted};
+            if (counted < 1 || day_.size() - at < size) break;
+            starts_.push_back(at);
+            at += size;
+        }
+        if (at < day_.size()) {
+            std::printf("JOURNAL %zu bytes of a message cut short let go from %s\n", day_.size() - at, path_.c_str());
+            day_.resize(at);
+            std::filesystem::resize_file(path_, at);
+        }
+    }
+
+    std::string              path_;
+    std::FILE*               out_ = nullptr;
+    std::vector<char>        day_;                 // the day it was opened on, until it is handed on
+    std::vector<std::size_t> starts_;              // where each of its messages starts
+    bool                     unflushed_ = false;   // written since the system was last handed it
+};
+
+// When a served venue's day started: kept the first time the day is served, read back each time
+// after, so a day started again carries on at the time it had reached rather than starting over.
+// Nanoseconds since the Unix epoch.
+//
+// The first time, several components serve the day at once, and they must agree on when it began:
+// so it is the one moment the launcher gave them all (SIM_CLOCK_ANCHOR), where it gave one, and
+// only otherwise this process's now; and the first of them to keep it decides it for every other
+// (first). A component started on its own, by hand, keeps its own now.
+inline std::chrono::system_clock::time_point day_started(const std::string& path) {
+    long long kept = 0;
+    if (std::ifstream in(path); in >> kept)
+        return std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds(kept)));
+
+    const char* anchor = std::getenv("SIM_CLOCK_ANCHOR");
+    const long long began = anchor != nullptr && *anchor != '\0'
+        ? std::stoll(anchor)
+        : std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+
+    kept = std::stoll(first(path, std::to_string(began), "the day's start"));
+    return std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds(kept)));
+}
+
+// The numbers a served venue's gateway gives the orders it admits, kept across its being started
+// again: it takes a block of them at a time and keeps where the next block starts before giving any
+// of this one, so a gateway stopped at any moment - killed, even - never gives a number twice.
+// Started again, it skips what was left of the block it had.
+class Numbers {
+public:
+    static constexpr std::uint64_t block = 4096;
+
+    explicit Numbers(std::string path) : path_(std::move(path)) {
+        unsigned long long kept = 0;
+        if (std::ifstream in(path_); in >> kept) next_ = kept;
+        reserved_ = next_;
+    }
+
+    // The next number, from the block it holds or the next one, kept first.
+    std::uint64_t next() {
+        if (next_ == reserved_) {
+            reserved_ = next_ + block;
+            replace(path_, std::to_string(reserved_), "the gateway's numbers");
+        }
+        return next_++;
+    }
+
+private:
+    std::string   path_;
+    std::uint64_t next_     = 1;   // the number the next order is given
+    std::uint64_t reserved_ = 1;   // the first number past the block it holds
+};
+
+}

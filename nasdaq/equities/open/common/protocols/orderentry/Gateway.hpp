@@ -62,7 +62,7 @@
 namespace sim::orderentry {
 
 namespace protocol = ::nasdaq::nsmequities::orders::ouch::v5_0;
-namespace ipc_ns = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_ns = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 // The value a field is set with, for a mapped value that must be cast to it.
 template <typename Field>
@@ -616,7 +616,7 @@ inline protocol::order_executed_message to_ouch_executed_aggressor(const ipc_ns:
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'N': return 'R'; case 'A': return 'i'; case 'E': return 'n'; case 'M': return 'O'; case 'L': return 'C'; default: return value; } }(static_cast<char>(m.auction.get().value()))));
-    out.fields.match_number.set(m.execution_id.get().value());
+    out.fields.match_number.set(m.aggressor_execution_id.get().value());
     return out;
 }
 
@@ -630,7 +630,7 @@ inline protocol::order_executed_message to_ouch_executed_aggressor_midpoint(cons
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'N': return 'm'; case 'A': return 'i'; case 'E': return 'n'; default: return value; } }(static_cast<char>(m.auction.get().value()))));
-    out.fields.match_number.set(m.execution_id.get().value());
+    out.fields.match_number.set(m.aggressor_execution_id.get().value());
     return out;
 }
 
@@ -655,7 +655,7 @@ inline protocol::broken_trade_message to_ouch_broken_aggressor(const ipc_ns::tra
     out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
     out.fields.clordid.set((order.replaced_id != 0 ? order.replace.fields.clordid.get().value() : order.entered.clordid.get().value()));
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
-    out.fields.match_number.set(m.execution_id.get().value());
+    out.fields.match_number.set(m.aggressor_execution_id.get().value());
     out.fields.broken_trade_reason.set(static_cast<value_of<decltype(out.fields.broken_trade_reason)>>(static_cast<char>(m.break_reason.get().value())));
     return out;
 }

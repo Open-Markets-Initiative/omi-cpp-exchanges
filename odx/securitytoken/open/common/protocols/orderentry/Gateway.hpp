@@ -17,6 +17,7 @@
 #include "../ipc/structs/TradeMessage.hpp"
 #include "../ipc/structs/OrderCanceledMessage.hpp"
 #include "../ipc/structs/OrderEliminatedMessage.hpp"
+#include "../ipc/structs/CancelRefusedMessage.hpp"
 
 namespace sim::orderentry {
 
@@ -80,12 +81,13 @@ inline ipc_ns::new_order_message to_fix_new_order(std::string_view m, const Orde
     (void)order;
     ipc_ns::new_order_message out{};
     out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.id));
-    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>('0'));
     out.orderbook.set(protocol::field(m, Tag::Symbol));
     out.side.set(static_cast<value_of<decltype(out.side)>>([](char value) { switch (value) { case '1': return 'B'; case '2': return 'S'; default: return value; } }(protocol::field_char(m, Tag::Side))));
-    out.order_type.set(static_cast<value_of<decltype(out.order_type)>>(protocol::field_char(m, Tag::OrdType)));
+    out.order_type.set(static_cast<value_of<decltype(out.order_type)>>([](char value) { switch (value) { case '5': return '1'; case 'B': return '2'; default: return value; } }(protocol::field_char(m, Tag::OrdType))));
     out.price.set(static_cast<value_of<decltype(out.price)>>(protocol::field_scaled(m, Tag::Price, 2)));
     out.quantity.set(static_cast<value_of<decltype(out.quantity)>>(protocol::field_scaled(m, Tag::OrderQty, 0)));
+    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>([](char value) { switch (value) { case '\0': return '0'; default: return value; } }(protocol::field_char(m, Tag::TimeInForce))));
+    if (const std::string_view listed = protocol::field(m, Tag::OrdType); listed == "5" || listed == "B") out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>([](char value) { switch (value) { case '5': return '7'; case 'B': return '7'; default: return value; } }(protocol::field_char(m, Tag::OrdType))));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -144,6 +146,30 @@ inline void to_fix_order_rejected(protocol::Writer& out, std::string_view m, con
     out.put(Tag::Symbol, protocol::field(m, Tag::Symbol));
     out.put(Tag::TimeInForce, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"99"});
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+}
+
+// NewOrderSingle -> ExecutionReport  (OdxSecurityToken.Ipc.Transforms.xml: fix_order_rejected_limit)
+inline void to_fix_order_rejected_limit(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::AvgPx, std::string_view{"0"});
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, std::string_view{"0"});
+    out.put(Tag::ExecID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, protocol::field(m, Tag::OrderQty));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, protocol::field(m, Tag::OrdType));
+    if (!protocol::field(m, Tag::Price).empty()) { out.put(Tag::Price, protocol::field(m, Tag::Price)); }
+    out.put(Tag::Rule80A, std::string_view{"P"});
+    out.put(Tag::Side, protocol::field(m, Tag::Side));
+    out.put(Tag::Symbol, protocol::field(m, Tag::Symbol));
+    out.put(Tag::TimeInForce, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"16"});
     out.put(Tag::ExecType, std::string_view{"8"});
     out.put(Tag::LeavesQty, std::string_view{"0"});
 }
@@ -319,6 +345,19 @@ inline void to_fix_cancel_refused(protocol::Writer& out, std::string_view m, con
     out.put(Tag::CxlRejResponseTo, std::string_view{"1"});
 }
 
+// cancel_refused_message -> OrderCancelReject  (OdxSecurityToken.Ipc.Transforms.xml: fix_cancel_refused_phase)
+inline void to_fix_cancel_refused_phase(protocol::Writer& out, const ipc_ns::cancel_refused_message& m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::ClOrdID, std::string_view{order.requested});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrdStatus, std::string_view{"0"});
+    out.put(Tag::OrigClOrdID, std::string_view{order.reference});
+    out.put(Tag::CxlRejReason, std::string_view{"0"});
+    out.put(Tag::CxlRejResponseTo, std::string_view{"1"});
+}
+
 // The order-entry gateway: Fix clients in, the Ipc to the engine out, and the engine's
 // events back to the client each order belongs to. `Emit` is a callable(const char*, std::size_t)
 // taking framed Ipc messages to the engine; `Clock` tells the time.
@@ -420,6 +459,16 @@ public:
         fill(m.order_id.get().value(), m.quantity.get().value());
     }
 
+    // The engine's cancel_refused_message: answered to the port's Account about each order it names, as the event leaves it.
+    void on_event(const ipc_ns::cancel_refused_message& m) {
+        const auto now = clock_();
+
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) {
+            Order answered = found->second;
+            respond("9", [&](protocol::Writer& out) { to_fix_cancel_refused_phase(out, m, answered, now); }, now);
+        }
+    }
+
     // The engine's order_accepted_message: the request that admitted the order answered, now the engine has it.
     void on_event(const ipc_ns::order_accepted_message& m) {
         const auto now = clock_();
@@ -436,7 +485,8 @@ public:
         const auto found = orders_.find(m.order_id.get().value());
         if (found == orders_.end()) return;
         Order& answered = found->second;
-        respond("8", [&](protocol::Writer& out) { to_fix_order_rejected(out, answered.request, answered, now); }, now);
+        if (static_cast<char>(m.refusal_reason.get().value()) != 'L') respond("8", [&](protocol::Writer& out) { to_fix_order_rejected(out, answered.request, answered, now); }, now);
+        if (static_cast<char>(m.refusal_reason.get().value()) == 'L') respond("8", [&](protocol::Writer& out) { to_fix_order_rejected_limit(out, answered.request, answered, now); }, now);
         close(m.order_id.get().value());   // refused: it never stood in the book
     }
 

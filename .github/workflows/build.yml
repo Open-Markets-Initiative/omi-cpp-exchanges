@@ -36,6 +36,36 @@ jobs:
           IEX_SIMULATOR: ../../../build/iex/equities/basic/iex_simulator
         run: python3 common/tests/Connections.py
 
+      - name: Configure Investors Exchange Equities Complete Simulator
+        run: cmake -S iex/equities/complete -B build/iex/equities/complete -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Investors Exchange Equities Complete Simulator
+        run: cmake --build build/iex/equities/complete --parallel $(nproc)
+
+      - name: Test Investors Exchange Equities Complete Simulator
+        run: ./build/iex/equities/complete/simulator_tests
+
+      - name: Test Investors Exchange Equities Complete Exchange
+        run: ./build/iex/equities/complete/exchange_tests
+
+      - name: Run Investors Exchange Equities Complete Simulator
+        working-directory: iex/equities/complete
+        run: ../../../build/iex/equities/complete/iex_simulator
+
+      - name: Verify Investors Exchange Equities Complete Components (system)
+        working-directory: iex/equities/complete/system
+        run: bash verify.sh ../../../../build/iex/equities/complete 8
+
+      - name: Verify Investors Exchange Equities Complete Components (distributed)
+        working-directory: iex/equities/complete/distributed
+        run: bash verify.sh ../../../../build/iex/equities/complete 8
+
+      - name: Test Investors Exchange Equities Complete Connections
+        working-directory: iex/equities/complete
+        env:
+          IEX_SIMULATOR: ../../../build/iex/equities/complete/iex_simulator
+        run: python3 common/tests/Connections.py
+
       - name: Configure Investors Exchange Equities Open Simulator
         run: cmake -S iex/equities/open -B build/iex/equities/open -DCMAKE_BUILD_TYPE=Release
 
@@ -63,93 +93,32 @@ jobs:
           IEX_SIMULATOR: ../../../build/iex/equities/open/iex_simulator
         run: python3 common/tests/Connections.py
 
-      - name: Configure Investors Exchange Equities Session Simulator
-        run: cmake -S iex/equities/session -B build/iex/equities/session -DCMAKE_BUILD_TYPE=Release
+      - name: Configure Investors Exchange Equities Production Simulator
+        run: cmake -S iex/equities/production -B build/iex/equities/production -DCMAKE_BUILD_TYPE=Release
 
-      - name: Build Investors Exchange Equities Session Simulator
-        run: cmake --build build/iex/equities/session --parallel $(nproc)
+      - name: Build Investors Exchange Equities Production Simulator
+        run: cmake --build build/iex/equities/production --parallel $(nproc)
 
-      - name: Test Investors Exchange Equities Session Simulator
-        run: ./build/iex/equities/session/simulator_tests
+      - name: Test Investors Exchange Equities Production Simulator
+        run: ./build/iex/equities/production/simulator_tests
 
-      - name: Test Investors Exchange Equities Session Exchange
-        run: ./build/iex/equities/session/exchange_tests
+      - name: Run Investors Exchange Equities Production Simulator
+        working-directory: iex/equities/production
+        run: ../../../build/iex/equities/production/iex_simulator
 
-      - name: Run Investors Exchange Equities Session Simulator
-        working-directory: iex/equities/session
-        run: ../../../build/iex/equities/session/iex_simulator
+      - name: Verify Investors Exchange Equities Production Components (system)
+        working-directory: iex/equities/production/system
+        run: bash verify.sh ../../../../build/iex/equities/production 8
 
-      - name: Verify Investors Exchange Equities Session Components (system)
-        working-directory: iex/equities/session/system
-        run: bash verify.sh ../../../../build/iex/equities/session 8
+      - name: Verify Investors Exchange Equities Production Components (distributed)
+        working-directory: iex/equities/production/distributed
+        run: bash verify.sh ../../../../build/iex/equities/production 8
 
-      - name: Verify Investors Exchange Equities Session Components (distributed)
-        working-directory: iex/equities/session/distributed
-        run: bash verify.sh ../../../../build/iex/equities/session 8
-
-      - name: Test Investors Exchange Equities Session Connections
-        working-directory: iex/equities/session
+      - name: Test Investors Exchange Equities Production Connections
+        working-directory: iex/equities/production
         env:
-          IEX_SIMULATOR: ../../../build/iex/equities/session/iex_simulator
+          IEX_SIMULATOR: ../../../build/iex/equities/production/iex_simulator
         run: python3 common/tests/Connections.py
-
-      - name: Configure Nse Futures and Options Basic Simulator
-        run: cmake -S nse/fo/20260907/basic -B build/nse/fo/20260907/basic -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build Nse Futures and Options Basic Simulator
-        run: cmake --build build/nse/fo/20260907/basic --parallel $(nproc)
-
-      - name: Test Nse Futures and Options Basic Simulator
-        run: ./build/nse/fo/20260907/basic/simulator_tests
-
-      - name: Run Nse Futures and Options Basic Simulator
-        working-directory: nse/fo/20260907/basic
-        run: ../../../../build/nse/fo/20260907/basic/nse_simulator
-
-      - name: Configure Nse Futures and Options Simulator
-        run: cmake -S nse/fo/20260907/open -B build/nse/fo/20260907/open -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build Nse Futures and Options Simulator
-        run: cmake --build build/nse/fo/20260907/open --parallel $(nproc)
-
-      - name: Test Nse Futures and Options Simulator
-        run: ./build/nse/fo/20260907/open/simulator_tests
-
-      - name: Run Nse Futures and Options Simulator
-        working-directory: nse/fo/20260907/open
-        run: ../../../../build/nse/fo/20260907/open/nse_simulator
-
-      - name: Verify Nse Futures and Options Components (system)
-        working-directory: nse/fo/20260907/open/system
-        run: bash verify.sh ../../../../../build/nse/fo/20260907/open 8
-
-      - name: Verify Nse Futures and Options Components (distributed)
-        working-directory: nse/fo/20260907/open/distributed
-        run: bash verify.sh ../../../../../build/nse/fo/20260907/open 8
-
-      - name: Configure Nse Futures and Options Session Simulator
-        run: cmake -S nse/fo/20260907/session -B build/nse/fo/20260907/session -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build Nse Futures and Options Session Simulator
-        run: cmake --build build/nse/fo/20260907/session --parallel $(nproc)
-
-      - name: Test Nse Futures and Options Session Simulator
-        run: ./build/nse/fo/20260907/session/simulator_tests
-
-      - name: Test Nse Futures and Options Session Exchange
-        run: ./build/nse/fo/20260907/session/exchange_tests
-
-      - name: Run Nse Futures and Options Session Simulator
-        working-directory: nse/fo/20260907/session
-        run: ../../../../build/nse/fo/20260907/session/nse_simulator
-
-      - name: Verify Nse Futures and Options Session Components (system)
-        working-directory: nse/fo/20260907/session/system
-        run: bash verify.sh ../../../../../build/nse/fo/20260907/session 8
-
-      - name: Verify Nse Futures and Options Session Components (distributed)
-        working-directory: nse/fo/20260907/session/distributed
-        run: bash verify.sh ../../../../../build/nse/fo/20260907/session 8
 
       - name: Configure Nasdaq Stock Market Basic Simulator
         run: cmake -S nasdaq/equities/basic -B build/nasdaq/equities/basic -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
@@ -164,53 +133,63 @@ jobs:
         working-directory: nasdaq/equities/basic
         run: ../../../build/nasdaq/equities/basic/nasdaq_simulator
 
-      - name: Configure Nasdaq Stock Market Open Simulator
-        run: cmake -S nasdaq/equities/open -B build/nasdaq/equities/open -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
+      - name: Configure Nse Futures and Options Basic Simulator
+        run: cmake -S nse/fo/v20260907/basic -B build/nse/fo/v20260907/basic -DCMAKE_BUILD_TYPE=Release
 
-      - name: Build Nasdaq Stock Market Open Simulator
-        run: cmake --build build/nasdaq/equities/open --parallel $(nproc)
+      - name: Build Nse Futures and Options Basic Simulator
+        run: cmake --build build/nse/fo/v20260907/basic --parallel $(nproc)
 
-      - name: Test Nasdaq Stock Market Open Simulator
-        run: ./build/nasdaq/equities/open/simulator_tests
+      - name: Test Nse Futures and Options Basic Simulator
+        run: ./build/nse/fo/v20260907/basic/simulator_tests
 
-      - name: Run Nasdaq Stock Market Open Simulator
-        working-directory: nasdaq/equities/open
-        run: ../../../build/nasdaq/equities/open/nasdaq_simulator
+      - name: Run Nse Futures and Options Basic Simulator
+        working-directory: nse/fo/v20260907/basic
+        run: ../../../../build/nse/fo/v20260907/basic/nse_simulator
 
-      - name: Verify Nasdaq Stock Market Open Components (system)
-        working-directory: nasdaq/equities/open/system
-        run: bash verify.sh ../../../../build/nasdaq/equities/open 8
+      - name: Configure Nse Futures and Options Complete Simulator
+        run: cmake -S nse/fo/v20260907/complete -B build/nse/fo/v20260907/complete -DCMAKE_BUILD_TYPE=Release
 
-      - name: Verify Nasdaq Stock Market Open Components (distributed)
-        working-directory: nasdaq/equities/open/distributed
-        run: bash verify.sh ../../../../build/nasdaq/equities/open 8
+      - name: Build Nse Futures and Options Complete Simulator
+        run: cmake --build build/nse/fo/v20260907/complete --parallel $(nproc)
 
-      - name: Configure Nasdaq Stock Market Session Simulator
-        run: cmake -S nasdaq/equities/session -B build/nasdaq/equities/session -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
+      - name: Test Nse Futures and Options Complete Simulator
+        run: ./build/nse/fo/v20260907/complete/simulator_tests
 
-      - name: Build Nasdaq Stock Market Session Simulator
-        run: cmake --build build/nasdaq/equities/session --parallel $(nproc)
+      - name: Test Nse Futures and Options Complete Exchange
+        run: ./build/nse/fo/v20260907/complete/exchange_tests
 
-      - name: Test Nasdaq Stock Market Session Simulator
-        run: ./build/nasdaq/equities/session/simulator_tests
+      - name: Run Nse Futures and Options Complete Simulator
+        working-directory: nse/fo/v20260907/complete
+        run: ../../../../build/nse/fo/v20260907/complete/nse_simulator
 
-      - name: Test Nasdaq Stock Market Session Exchange
-        run: ./build/nasdaq/equities/session/exchange_tests
+      - name: Verify Nse Futures and Options Complete Components (system)
+        working-directory: nse/fo/v20260907/complete/system
+        run: bash verify.sh ../../../../../build/nse/fo/v20260907/complete 8
 
-      - name: Test Nasdaq Stock Market Session Fix Order Entry
-        run: ./build/nasdaq/equities/session/simulator_tests_fix
+      - name: Verify Nse Futures and Options Complete Components (distributed)
+        working-directory: nse/fo/v20260907/complete/distributed
+        run: bash verify.sh ../../../../../build/nse/fo/v20260907/complete 8
 
-      - name: Run Nasdaq Stock Market Session Simulator
-        working-directory: nasdaq/equities/session
-        run: ../../../build/nasdaq/equities/session/nasdaq_simulator
+      - name: Configure Nse Futures and Options Simulator
+        run: cmake -S nse/fo/v20260907/open -B build/nse/fo/v20260907/open -DCMAKE_BUILD_TYPE=Release
 
-      - name: Verify Nasdaq Stock Market Session Components (system)
-        working-directory: nasdaq/equities/session/system
-        run: bash verify.sh ../../../../build/nasdaq/equities/session 8
+      - name: Build Nse Futures and Options Simulator
+        run: cmake --build build/nse/fo/v20260907/open --parallel $(nproc)
 
-      - name: Verify Nasdaq Stock Market Session Components (distributed)
-        working-directory: nasdaq/equities/session/distributed
-        run: bash verify.sh ../../../../build/nasdaq/equities/session 8
+      - name: Test Nse Futures and Options Simulator
+        run: ./build/nse/fo/v20260907/open/simulator_tests
+
+      - name: Run Nse Futures and Options Simulator
+        working-directory: nse/fo/v20260907/open
+        run: ../../../../build/nse/fo/v20260907/open/nse_simulator
+
+      - name: Verify Nse Futures and Options Components (system)
+        working-directory: nse/fo/v20260907/open/system
+        run: bash verify.sh ../../../../../build/nse/fo/v20260907/open 8
+
+      - name: Verify Nse Futures and Options Components (distributed)
+        working-directory: nse/fo/v20260907/open/distributed
+        run: bash verify.sh ../../../../../build/nse/fo/v20260907/open 8
 
       - name: Configure Odx Equities Open Simulator
         run: cmake -S odx/equities/open -B build/odx/equities/open -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
@@ -220,6 +199,9 @@ jobs:
 
       - name: Test Odx Equities Open Simulator
         run: ./build/odx/equities/open/simulator_tests
+
+      - name: Test Odx Equities Open Exchange
+        run: ./build/odx/equities/open/exchange_tests
 
       - name: Run Odx Equities Open Simulator
         working-directory: odx/equities/open
@@ -242,6 +224,9 @@ jobs:
       - name: Test Odx Equities Session Simulator
         run: ./build/odx/equities/session/simulator_tests
 
+      - name: Test Odx Equities Session Exchange
+        run: ./build/odx/equities/session/exchange_tests
+
       - name: Run Odx Equities Session Simulator
         working-directory: odx/equities/session
         run: ../../../build/odx/equities/session/odx_simulator
@@ -262,6 +247,9 @@ jobs:
 
       - name: Test Odx Security Token Open Simulator
         run: ./build/odx/securitytoken/open/simulator_tests
+
+      - name: Test Odx Security Token Open Exchange
+        run: ./build/odx/securitytoken/open/exchange_tests
 
       - name: Run Odx Security Token Open Simulator
         working-directory: odx/securitytoken/open
@@ -289,6 +277,9 @@ jobs:
 
       - name: Test Odx Security Token Session Simulator
         run: ./build/odx/securitytoken/session/simulator_tests
+
+      - name: Test Odx Security Token Session Exchange
+        run: ./build/odx/securitytoken/session/exchange_tests
 
       - name: Run Odx Security Token Session Simulator
         working-directory: odx/securitytoken/session

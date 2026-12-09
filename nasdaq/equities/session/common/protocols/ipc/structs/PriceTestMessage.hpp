@@ -4,16 +4,16 @@
 #include "../types/Timestamp.hpp"
 #include "../types/Symbol.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct price_test_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::symbol symbol;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::symbol symbol;
 
     // parse method
     static price_test_message* parse(std::byte* buffer) {

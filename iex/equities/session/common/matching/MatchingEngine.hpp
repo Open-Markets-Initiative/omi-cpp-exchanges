@@ -98,6 +98,7 @@ struct Trade {
     bool          resting_shown   = true;    // did the book show the resting side
     bool          aggressor_shown = false;   // and the aggressor: only one that rested was, as both sides of an uncross did
     std::uint64_t replaced = 0;   // the order a replacement replaced, on its first fill as it arrives where the book showed that order; 0 on any other
+    Instruction   aggressor_instruction = Instruction::Unrouted;   // how the order that arrived and took it is handled beside its type; an uncross has none
 };
 
 // What an auction would cross at now: the price, how much would trade there, what would be left
@@ -175,6 +176,7 @@ public:
             order.price = *price;
         }
         if (order.lifetime == Lifetime::Whole && !whole(order)) { order.shown = false; on_eliminated_(order); return; }   // in full or not at all
+        order.min_qty = std::min(order.min_qty, order.qty);   // its effective minimum: the lesser of the minimum it names and its size, as it is entered or replaced
         if (order.min_qty > 0) {
             if (order.shown) order.lifetime = Lifetime::Immediate;   // one marked to be displayed is taken as IOC (Rule 4703(e))
             order.shown = false;   // and none is ever displayed
@@ -724,6 +726,7 @@ private:
                 Trade trade{ in.id, resting.id, best->first, fill, ++matches_ };
                 trade.resting_shown = resting.shown;   // the aggressor was never shown: it had not rested
                 if (replacing_ != 0) { trade.replaced = told_replaced_; acknowledge_replaced(in); }   // a replacement's first fill as it arrives: the replace told first, and the fill naming the order it replaced
+                trade.aggressor_instruction = in.instruction;   // how the order that took it is handled beside its type
                 on_trade_(trade);
                 in.qty -= fill;
                 resting.qty -= fill;

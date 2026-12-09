@@ -45,9 +45,10 @@ struct delete_flag {
 
     static constexpr const char* name = "delete_flag";
     static constexpr std::size_t size = 1;
-    static constexpr bool is_optional = false;
+    static constexpr bool is_optional = true;
+    static constexpr enum_type null_value = static_cast<enum_type>(' ');
 
-    using result_type = required<delete_flag::enum_type>;
+    using result_type = std::optional<delete_flag::enum_type>;
     using storage_type = result_type;
 
     constexpr delete_flag()
@@ -57,7 +58,8 @@ struct delete_flag {
      : value{ v } {}
 
     [[nodiscard]] constexpr result_type get() const {
-        return result_type{value};
+        const enum_type held = value;
+        return held == null_value ? std::nullopt : result_type{held};
     }
 
     constexpr void set(enum_type v) {
@@ -68,7 +70,11 @@ struct delete_flag {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::not_deleted);
+            set(null_value);
+    }
+
+    constexpr void set_null() {
+        set(null_value);
     }
 
   protected:

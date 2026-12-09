@@ -40,9 +40,9 @@ int main(int argc, char** argv) {
         sim::MessageRing to_itchtcp("itch -> itchtcp", sim::MessageRing::End::Reads);
 
         sim::replay::itchtcp::Server<std::function<void(const char*, std::size_t)>> itchtcp("ODXST00001");
-        itchtcp.allow("ALICE1", "alice00001");
-        itchtcp.allow("BOB001", "bob0000001");
-        itchtcp.allow("GUEST1", "guest00001");
+        itchtcp.allow("MAKER1", "maker10000");
+        itchtcp.allow("TAKER1", "taker10000");
+        itchtcp.allow("TESTER", "tester0000");
 
         // Its own socket: the clients that ask it for a replay dial this, not the gateway.
         net::TcpServer itchtcp_server(cfg.itchtcp_replay_host, cfg.itchtcp_replay_port);   // where its settings say: every interface in a container

@@ -13,10 +13,12 @@ namespace matching {
 
 // The phases the chart states. The day starts in the first of them.
 enum class Phase : std::uint8_t { Closed, Started, PreOpen, PreOpenNcp, Break, PreClose, PreCloseNcp, PostClose };
+// Why a phase refuses an order, where the chart says: each word its refusals give.
+enum class Reason : std::uint8_t { Limit };
 
 // What the venue announces as its phases change. The owner publishes each
 // through every feed it serves, as that feed's own markings say it.
-enum class Announcement : std::uint8_t { StartOfMessages, Trading, EndOfMessages };
+enum class Announcement : std::uint8_t { StartOfMessages, Trading, PreOpen, PreOpenNcp, OpeningAuction, Break, PreClose, PreCloseNcp, ClosingAuction, Closed, EndOfMessages };
 
 // The trading day. An order is given to the phase the venue is in, which
 // crosses it, takes it out of the book, or refuses it, as the chart says.
@@ -34,7 +36,7 @@ public:
 
     // The price an uncross is drawn towards when two prices would cross as much: the
     // orderbook's reference, which the owner sets from what the venue publishes.
-    void reference(std::int64_t price) { reference_ = price; }
+    void reference(std::int64_t price) { reference_ = price; engine_.referenced(price); }
 
     // The prices an uncross may cross at, the owner's to set: the venue's own limits
     // where it states them, else what its rules put around the reference.
@@ -62,11 +64,11 @@ public:
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
             case Phase::Started: on_refused_(order); return;
-            case Phase::PreOpen: engine_.hold(order); return;
-            case Phase::PreOpenNcp: engine_.hold(order); return;
+            case Phase::PreOpen: if (order.lifetime == matching::Lifetime::Closing) { on_refused_(order); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } engine_.hold(order); return;
+            case Phase::PreOpenNcp: if (order.lifetime == matching::Lifetime::Closing) { on_refused_(order); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } engine_.hold(order); return;
             case Phase::Break: on_refused_(order); return;
-            case Phase::PreClose: engine_.hold(order); return;
-            case Phase::PreCloseNcp: engine_.hold(order); return;
+            case Phase::PreClose: if (order.lifetime == matching::Lifetime::Opening) { on_refused_(order); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } engine_.hold(order); return;
+            case Phase::PreCloseNcp: if (order.lifetime == matching::Lifetime::Opening) { on_refused_(order); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } engine_.hold(order); return;
             case Phase::PostClose: on_refused_(order); return;
         }
     }
@@ -99,25 +101,40 @@ public:
 
     // PreOpen: Started to PreOpen
     bool preopen() {
-        if (moved(Phase::Started, Phase::PreOpen)) return true;
+        if (moved(Phase::Started, Phase::PreOpen)) {
+            on_announced_(Announcement::PreOpen);
+            return true;
+        }
         return false;
     }
 
     // NoCancel: PreOpen to PreOpenNcp, PreClose to PreCloseNcp
     bool nocancel() {
-        if (moved(Phase::PreOpen, Phase::PreOpenNcp)) return true;
-        if (moved(Phase::PreClose, Phase::PreCloseNcp)) return true;
+        if (moved(Phase::PreOpen, Phase::PreOpenNcp)) {
+            on_announced_(Announcement::PreOpenNcp);
+            return true;
+        }
+        if (moved(Phase::PreClose, Phase::PreCloseNcp)) {
+            on_announced_(Announcement::PreCloseNcp);
+            return true;
+        }
         return false;
     }
 
     // Open: PreOpen to Break, PreOpenNcp to Break
     bool open() {
         if (moved(Phase::PreOpen, Phase::Break)) {
+            on_announced_(Announcement::OpeningAuction);
             crossed(Cross::Opening, engine_.uncross(Cross::Opening, reference_, floor_, ceiling_));
+            engine_.expire(matching::Lifetime::Opening);
+            on_announced_(Announcement::Break);
             return true;
         }
         if (moved(Phase::PreOpenNcp, Phase::Break)) {
+            on_announced_(Announcement::OpeningAuction);
             crossed(Cross::Opening, engine_.uncross(Cross::Opening, reference_, floor_, ceiling_));
+            engine_.expire(matching::Lifetime::Opening);
+            on_announced_(Announcement::Break);
             return true;
         }
         return false;
@@ -125,20 +142,31 @@ public:
 
     // PreClose: Break to PreClose
     bool preclose() {
-        if (moved(Phase::Break, Phase::PreClose)) return true;
+        if (moved(Phase::Break, Phase::PreClose)) {
+            on_announced_(Announcement::PreClose);
+            return true;
+        }
         return false;
     }
 
     // Close: PreClose to PostClose, PreCloseNcp to PostClose
     bool close() {
         if (moved(Phase::PreClose, Phase::PostClose)) {
+            on_announced_(Announcement::ClosingAuction);
             close_ = closed(crossed(Cross::Closing, engine_.uncross(Cross::Closing, reference_, floor_, ceiling_)));
+            if (engine_.fills() != rebased_fills_) { reference_ = engine_.traded(); } else { reference_ = engine_.untraded_base(reference_, engine_.limit_width(reference_), 100); } rebased_fills_ = engine_.fills(); engine_.referenced(reference_);   // the next day's reference: the last price it traded at today, else worked out from the orders the day leaves
             engine_.expire(matching::Lifetime::Session);
+            engine_.expire(matching::Lifetime::Closing);
+            on_announced_(Announcement::Closed);
             return true;
         }
         if (moved(Phase::PreCloseNcp, Phase::PostClose)) {
+            on_announced_(Announcement::ClosingAuction);
             close_ = closed(crossed(Cross::Closing, engine_.uncross(Cross::Closing, reference_, floor_, ceiling_)));
+            if (engine_.fills() != rebased_fills_) { reference_ = engine_.traded(); } else { reference_ = engine_.untraded_base(reference_, engine_.limit_width(reference_), 100); } rebased_fills_ = engine_.fills(); engine_.referenced(reference_);   // the next day's reference: the last price it traded at today, else worked out from the orders the day leaves
             engine_.expire(matching::Lifetime::Session);
+            engine_.expire(matching::Lifetime::Closing);
+            on_announced_(Announcement::Closed);
             return true;
         }
         return false;
@@ -181,6 +209,7 @@ private:
     Phase         phase_ = Phase::Closed;
     std::uint64_t phases_ = 0;
     std::int64_t  reference_ = 0;
+    std::uint64_t rebased_fills_ = 0;   // the book's fills as the reference was last carried: the day traded where they have grown since
     std::int64_t  floor_ = std::numeric_limits<std::int64_t>::min();
     std::int64_t  ceiling_ = std::numeric_limits<std::int64_t>::max();
     std::int64_t  close_ = 0;

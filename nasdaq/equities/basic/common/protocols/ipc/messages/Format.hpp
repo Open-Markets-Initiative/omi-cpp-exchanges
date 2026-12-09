@@ -3,6 +3,7 @@
 #include <ostream>
 #include <string_view>
 
+#include "../structs/MessageHeader.hpp"
 
 namespace nasdaq::nsmequities::basicmatchingengine::ipc::v2026 {
 

@@ -26,10 +26,10 @@ namespace feed_ns = ::odx::odxequities::pts::itch::v2_2;
 
 // The Glimpse service: the book as it stands, served to each client that logs in,
 // framed as Odx.OdxEquities.Pts.Glimpse.v2.0 sequenced data. Messages arrive from the Itch feed in publish order.
-template <typename Send>
+template <typename Send, typename Clock = soupbin::SessionClock>
 class Server {
 public:
-    explicit Server(std::string_view session) : session_(session) {}
+    explicit Server(std::string_view session, Clock clock = {}) : session_(session), clock_(clock) {}
 
     // A login the service accepts; with none registered, any login is accepted.
     void allow(std::string username, std::string password) { credentials_[std::move(username)] = std::move(password); }
@@ -191,12 +191,12 @@ private:
     struct Client {
         Server& server;
         Send send;
-        soupbin::Session<Send, Client> session;
+        soupbin::Session<Send, Client, Clock> session;
         bool serving = false;   // asked for what the service holds, not yet served
         bool live    = false;   // served, and now following the feed
         std::uint64_t from = 0;
 
-        Client(Server& owner, Send writer) : server(owner), send(std::move(writer)), session(server.session_, send, *this) {}
+        Client(Server& owner, Send writer) : server(owner), send(std::move(writer)), session(server.session_, send, *this, server.clock_) {}
 
         std::optional<soupbin::status> login(std::string_view username, std::string_view password, std::string_view, std::uint64_t requested) {
             const auto refused = server.login(username, password);
@@ -222,6 +222,7 @@ private:
     }
 
     std::string session_;
+    Clock clock_;   // what every client's session waits by
     std::map<std::size_t, std::unique_ptr<Client>> clients_;
     std::size_t next_client_ = 0;   // session numbers, never reused
     std::map<std::string, std::string, std::less<>> credentials_;

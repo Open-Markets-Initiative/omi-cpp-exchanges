@@ -18,7 +18,6 @@
 #include "types/ExecutionId.hpp"
 #include "types/ReplacedOrderId.hpp"
 #include "types/RefusalReason.hpp"
-#include "types/PhaseChange.hpp"
 #include "types/Announcement.hpp"
 #include "types/ReplacementId.hpp"
 #include "types/Arrival.hpp"

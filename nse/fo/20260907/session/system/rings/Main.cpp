@@ -22,10 +22,14 @@ int main(int argc, char** argv) {
     try {
         if (create) sim::IpcRing::create("gateway -> engine");
         else        sim::IpcRing::discard("gateway -> engine");
+        if (create) sim::IpcRing::create("gatewaynnfdirect -> engine");
+        else        sim::IpcRing::discard("gatewaynnfdirect -> engine");
         if (create) sim::IpcRing::create("day -> engine");
         else        sim::IpcRing::discard("day -> engine");
         if (create) sim::IpcRing::create("engine -> gateway");
         else        sim::IpcRing::discard("engine -> gateway");
+        if (create) sim::IpcRing::create("engine -> gatewaynnfdirect");
+        else        sim::IpcRing::discard("engine -> gatewaynnfdirect");
         if (create) sim::IpcRing::create("engine -> mtbt");
         else        sim::IpcRing::discard("engine -> mtbt");
         if (create) sim::MessageRing::create("mtbt -> recovery");
@@ -40,11 +44,15 @@ int main(int argc, char** argv) {
         else        sim::MessageRing::discard("gateway -> takerbasic");
         if (create) sim::MessageRing::create("takerbasic -> gateway");
         else        sim::MessageRing::discard("takerbasic -> gateway");
+        if (create) sim::MessageRing::create("gatewaynnfdirect -> directmaker");
+        else        sim::MessageRing::discard("gatewaynnfdirect -> directmaker");
+        if (create) sim::MessageRing::create("directmaker -> gatewaynnfdirect");
+        else        sim::MessageRing::discard("directmaker -> gatewaynnfdirect");
     } catch (const std::exception& problem) {
         std::fprintf(stderr, "nse-rings: %s\n", problem.what());
         return 1;
     }
 
-    std::printf("nse-rings: %s 10 links\n", create ? "created" : "discarded");
+    std::printf("nse-rings: %s 14 links\n", create ? "created" : "discarded");
     return 0;
 }

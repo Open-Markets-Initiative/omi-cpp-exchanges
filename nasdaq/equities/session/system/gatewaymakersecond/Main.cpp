@@ -37,17 +37,24 @@ int main(int argc, char** argv) {
         sim::RuntimeConfig cfg = sim::load_config(argc, argv);
 
         // The links, attached the way their names say.
-        sim::IpcRing to_clients_gatewaymakersecond("engine -> gatewaymakersecond", sim::IpcRing::End::Reads);
+        sim::IpcRing to_clients_gatewaymakersecond("outbound -> gatewaymakersecond", sim::IpcRing::End::Reads);
         sim::MessageRing from_makersecond("makersecond -> gatewaymakersecond", sim::MessageRing::End::Reads);
-        sim::IpcRing to_sequencer_gatewaymakersecond("gatewaymakersecond -> sequencer", sim::IpcRing::End::Writes);
+        sim::IpcRing to_sequencera_gatewaymakersecond("gatewaymakersecond -> sequencera", sim::IpcRing::End::Writes);
+        sim::IpcRing to_sequencerb_gatewaymakersecond("gatewaymakersecond -> sequencerb", sim::IpcRing::End::Writes);
         sim::MessageRing to_makersecond("gatewaymakersecond -> makersecond", sim::MessageRing::End::Writes);
 
         std::atomic<std::uint64_t> ipc_msgs{0};
 
         // MakerSecond's gateway: each client's session reaches the engine as framed Ipc messages.
+        // Each order goes to the engine that trades its instrument, as the instrument store said it.
+        sim::Routes gatewaymakersecond_routes;
         auto gatewaymakersecond_emit = [&](const char* b, std::size_t n) {
             ipc_msgs.fetch_add(1, std::memory_order_relaxed);
-            sim::write_blocking(to_sequencer_gatewaymakersecond, b, n);
+            switch (gatewaymakersecond_routes.engine_of(std::string_view(b, n))) {
+                case 1: sim::write_blocking(to_sequencera_gatewaymakersecond, b, n); break;
+                case 2: sim::write_blocking(to_sequencerb_gatewaymakersecond, b, n); break;
+                default: std::printf("UNROUTED: an order for an instrument no engine was heard to trade\n"); break;
+            }
         };
         sim::orderentry::Gateway<decltype(gatewaymakersecond_emit)> gatewaymakersecond(gatewaymakersecond_emit, 5, 8);
         gatewaymakersecond.allow("MAKER1", "maker10000");
@@ -110,13 +117,14 @@ int main(int argc, char** argv) {
         auto finished = [&] {
             return to_clients_gatewaymakersecond.finished(false)
                 && from_makersecond.finished(false)
-                && to_sequencer_gatewaymakersecond.flushed()
+                && to_sequencera_gatewaymakersecond.flushed()
+                && to_sequencerb_gatewaymakersecond.flushed()
                 && to_makersecond.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
-            worked = to_clients_gatewaymakersecond.read([&](std::string_view message) { gatewaymakersecond_events.on_message(message); }) || worked;
+            worked = to_clients_gatewaymakersecond.read([&](std::string_view message) { gatewaymakersecond_routes.heard(message); gatewaymakersecond_events.on_message(message); }) || worked;
             worked = from_makersecond.read([&](std::string_view bytes) { gatewaymakersecond.on_bytes(makersecond_client, bytes.data(), bytes.size()); }) || worked;
             worked = order_entry.poll([&](int fd, std::string_view bytes) {
                 gatewaymakersecond.on_bytes(sessions.at(fd), bytes.data(), bytes.size());
@@ -139,7 +147,8 @@ int main(int argc, char** argv) {
                 session = sessions.erase(session);
                 worked = true;
             }
-            to_sequencer_gatewaymakersecond.deliver();
+            to_sequencera_gatewaymakersecond.deliver();
+            to_sequencerb_gatewaymakersecond.deliver();
             to_makersecond.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }

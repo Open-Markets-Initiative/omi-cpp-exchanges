@@ -11,23 +11,23 @@
 #include "../types/BookSequence.hpp"
 #include "../types/BookPlace.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct book_order_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::side side;
-    ipc_matchingengine::price price;
-    ipc_matchingengine::quantity quantity;
-    ipc_matchingengine::display display;
-    ipc_matchingengine::book_sequence book_sequence;
-    ipc_matchingengine::book_place book_place;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::order_id order_id;
+    ipc_sessionmatchingengine::symbol symbol;
+    ipc_sessionmatchingengine::side side;
+    ipc_sessionmatchingengine::price price;
+    ipc_sessionmatchingengine::quantity quantity;
+    ipc_sessionmatchingengine::display display;
+    ipc_sessionmatchingengine::book_sequence book_sequence;
+    ipc_sessionmatchingengine::book_place book_place;
 
     // parse method
     static book_order_message* parse(std::byte* buffer) {

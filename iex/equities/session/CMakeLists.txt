@@ -77,10 +77,6 @@ add_executable(iex_system_store system/store/Main.cpp)
 target_include_directories(iex_system_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_system_store PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(iex_system_day system/day/Main.cpp)
-target_include_directories(iex_system_day PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
-target_link_libraries(iex_system_day PRIVATE Boost::program_options Threads::Threads)
-
 add_executable(iex_system_tops system/tops/Main.cpp)
 target_include_directories(iex_system_tops PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_system_tops PRIVATE Boost::program_options Threads::Threads)
@@ -92,6 +88,18 @@ target_link_libraries(iex_system_deep PRIVATE Boost::program_options Threads::Th
 add_executable(iex_system_deepplus system/deepplus/Main.cpp)
 target_include_directories(iex_system_deepplus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_system_deepplus PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_system_topssnap system/topssnap/Main.cpp)
+target_include_directories(iex_system_topssnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_system_topssnap PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_system_deepsnap system/deepsnap/Main.cpp)
+target_include_directories(iex_system_deepsnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_system_deepsnap PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_system_deepplussnap system/deepplussnap/Main.cpp)
+target_include_directories(iex_system_deepplussnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_system_deepplussnap PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(iex_system_makerbasic system/makerbasic/Main.cpp)
 target_include_directories(iex_system_makerbasic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
@@ -121,10 +129,6 @@ add_executable(iex_distributed_store distributed/store/Main.cpp)
 target_include_directories(iex_distributed_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_distributed_store PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(iex_distributed_day distributed/day/Main.cpp)
-target_include_directories(iex_distributed_day PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
-target_link_libraries(iex_distributed_day PRIVATE Boost::program_options Threads::Threads)
-
 add_executable(iex_distributed_tops distributed/tops/Main.cpp)
 target_include_directories(iex_distributed_tops PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_distributed_tops PRIVATE Boost::program_options Threads::Threads)
@@ -136,6 +140,18 @@ target_link_libraries(iex_distributed_deep PRIVATE Boost::program_options Thread
 add_executable(iex_distributed_deepplus distributed/deepplus/Main.cpp)
 target_include_directories(iex_distributed_deepplus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_distributed_deepplus PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_distributed_topssnap distributed/topssnap/Main.cpp)
+target_include_directories(iex_distributed_topssnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_distributed_topssnap PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_distributed_deepsnap distributed/deepsnap/Main.cpp)
+target_include_directories(iex_distributed_deepsnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_distributed_deepsnap PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_distributed_deepplussnap distributed/deepplussnap/Main.cpp)
+target_include_directories(iex_distributed_deepplussnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_distributed_deepplussnap PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(iex_distributed_makerbasic distributed/makerbasic/Main.cpp)
 target_include_directories(iex_distributed_makerbasic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})

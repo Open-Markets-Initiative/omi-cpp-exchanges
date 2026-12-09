@@ -12,6 +12,8 @@ namespace matching {
 
 // The phases the chart states. The day starts in the first of them.
 enum class Phase : std::uint8_t { Closed, Continuous };
+// Why a phase refuses an order, where the chart says: each word its refusals give.
+enum class Reason : std::uint8_t { Lifetime, Limit };
 
 // What the venue announces as its phases change. The owner publishes each
 // through every feed it serves, as that feed's own markings say it.
@@ -34,7 +36,7 @@ public:
     void on_new_order(Order order) {
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
-            case Phase::Continuous: if (order.price == market(order.side)) { on_refused_(order); return; } engine_.on_new_order(order); return;
+            case Phase::Continuous: if (order.price == market(order.side)) { on_refused_(order); return; } if (order.lifetime == matching::Lifetime::Opening) { on_refused_(order, Reason::Lifetime); return; } if (order.lifetime == matching::Lifetime::Closing) { on_refused_(order, Reason::Lifetime); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } engine_.on_new_order(order); return;
         }
     }
 

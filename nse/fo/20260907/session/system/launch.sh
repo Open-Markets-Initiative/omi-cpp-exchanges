@@ -62,6 +62,7 @@ start() {
 
 # Consumers before producers, so nothing writes to a link nobody is reading yet.
 start gateway "$@"
+start gatewaynnfdirect "$@"
 start engine "$@"
 start day "$@"
 start mtbt "$@"
@@ -69,6 +70,7 @@ start recovery "$@"
 start snapshot "$@"
 start makerbasic "$@"
 start takerbasic "$@"
+start directmaker "$@"
 
 # Taking it down. Writers before readers, by the venue's links: each one gone before whoever reads
 # from it is asked to stop, so that nothing is still being written to a component that has stopped.
@@ -80,7 +82,7 @@ start takerbasic "$@"
 down() {
     trap - INT TERM
 
-    for index in 2 7 6 1 0 3 5 4; do
+    for index in 3 9 8 7 2 1 0 4 6 5; do
         pid="${pids[$index]}"
         name="${names[$index]}"
         if kill -0 "$pid" 2>/dev/null; then
@@ -109,7 +111,7 @@ down() {
 
 trap down INT TERM
 
-echo "launch: 8 components up — Ctrl-C to stop"
+echo "launch: 10 components up — Ctrl-C to stop"
 
 while :; do
     # A component that dies on its own takes the venue with it: a venue missing one of its parts

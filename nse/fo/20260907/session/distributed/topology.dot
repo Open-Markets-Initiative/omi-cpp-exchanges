@@ -18,6 +18,7 @@ digraph nse {
         label = "entry";
         style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
         gateway [label = "gateway\norder entry"];
+        gatewaynnfdirect [label = "gatewaynnfdirect\norder entry"];
     }
     subgraph cluster_matching {
         label = "matching";
@@ -45,15 +46,19 @@ digraph nse {
         style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
         makerbasic [label = "makerbasic\ntrader"];
         takerbasic [label = "takerbasic\ntrader"];
+        directmaker [label = "directmaker\ntrader"];
     }
 
     // Order entry arrives over Tcp, whichever version is running.
     clients -> gateway [label = "Nse Nnf Tcp"];
+    clients -> gatewaynnfdirect [label = "Nse Nnf Tcp"];
 
     // Between the components: a queue in one process, a ring across several, a socket across machines.
     gateway -> engine [label = "ipc Tcp"];
+    gatewaynnfdirect -> engine [label = "ipc Tcp"];
     day -> engine [label = "ipc Tcp"];
     engine -> gateway [label = "ipc Tcp"];
+    engine -> gatewaynnfdirect [label = "ipc Tcp"];
     engine -> mtbt [label = "ipc Tcp"];
     mtbt -> recovery [label = "messages Tcp"];
     mtbt -> snapshot [label = "messages Tcp"];
@@ -61,6 +66,8 @@ digraph nse {
     makerbasic -> gateway [label = "messages Tcp"];
     gateway -> takerbasic [label = "messages Tcp"];
     takerbasic -> gateway [label = "messages Tcp"];
+    gatewaynnfdirect -> directmaker [label = "messages Tcp"];
+    directmaker -> gatewaynnfdirect [label = "messages Tcp"];
 
     // And out: each feed publishes and records what it is given.
     mtbt -> mtbt_out [style = dashed];

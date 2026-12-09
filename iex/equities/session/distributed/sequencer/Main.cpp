@@ -32,7 +32,6 @@ int main(int argc, char** argv) {
         sim::IpcSocket from_store("store -> sequencer", sim::IpcSocket::End::Reads, cfg.from_store_link.host, cfg.from_store_link.port);
         sim::IpcSocket to_sequencer_gatewaymakerbasic("gatewaymakerbasic -> sequencer", sim::IpcSocket::End::Reads, cfg.to_sequencer_gatewaymakerbasic_link.host, cfg.to_sequencer_gatewaymakerbasic_link.port);
         sim::IpcSocket to_sequencer_gatewaytakerbasic("gatewaytakerbasic -> sequencer", sim::IpcSocket::End::Reads, cfg.to_sequencer_gatewaytakerbasic_link.host, cfg.to_sequencer_gatewaytakerbasic_link.port);
-        sim::IpcSocket from_day("day -> sequencer", sim::IpcSocket::End::Reads, cfg.from_day_link.host, cfg.from_day_link.port);
         sim::IpcSocket sequenced("sequencer -> engine", sim::IpcSocket::End::Writes, cfg.sequenced_link.host, cfg.sequenced_link.port);
 
         // What it puts in order goes to its engine.
@@ -41,8 +40,16 @@ int main(int argc, char** argv) {
         };
 
         sim::components::Sequencer<decltype(emit)> sequencer(emit);
+        // The venue's schedule, put in order among what it reads: each change on the clock, at the seconds
+        // its simulator.ini [schedule] gives, from when every instrument is in order.
+        sequencer.schedule().books(cfg.book_every == "phase");   // whether it asks for the engine's book after each change of phase
+        { char* rest = nullptr; const long long each = std::strtoll(cfg.book_every.c_str(), &rest, 10); if (rest != cfg.book_every.c_str() && *rest == '\0') sequencer.schedule().books_each(each); }   // or every so many milliseconds
+        sequencer.schedule().every(cfg.clock_tick_milliseconds);   // how often the venue's time is sent its engine
+        sequencer.schedule().off(cfg.day_off);   // the changes the settings turn off for a served day
+        sequencer.serve(cfg.day_at);
+        std::printf("iex-sequencer: serving the schedule once every instrument is in order\n");
 
-        std::printf("iex-sequencer: sequencing, 4 in, 1 out\n");
+        std::printf("iex-sequencer: sequencing, 3 in, 1 out\n");
 
         // A message off each producer in turn; nothing to do means back off rather than spin a core.
         sim::Stopping stopping("iex-sequencer");
@@ -50,12 +57,11 @@ int main(int argc, char** argv) {
             return from_store.finished(true)
                 && to_sequencer_gatewaymakerbasic.finished(false)
                 && to_sequencer_gatewaytakerbasic.finished(false)
-                && from_day.finished(true)
                 && sequenced.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
-            const bool worked = sequencer.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, from_day);
+            const bool worked = sequencer.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic);
             sequenced.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
@@ -63,8 +69,7 @@ int main(int argc, char** argv) {
         if (from_store.gaps() > 0) std::printf("iex-sequencer: %llu gap(s) on store -> sequencer — messages were lost\n", (unsigned long long)from_store.gaps());
         if (to_sequencer_gatewaymakerbasic.gaps() > 0) std::printf("iex-sequencer: %llu gap(s) on gatewaymakerbasic -> sequencer — messages were lost\n", (unsigned long long)to_sequencer_gatewaymakerbasic.gaps());
         if (to_sequencer_gatewaytakerbasic.gaps() > 0) std::printf("iex-sequencer: %llu gap(s) on gatewaytakerbasic -> sequencer — messages were lost\n", (unsigned long long)to_sequencer_gatewaytakerbasic.gaps());
-        if (from_day.gaps() > 0) std::printf("iex-sequencer: %llu gap(s) on day -> sequencer — messages were lost\n", (unsigned long long)from_day.gaps());
-        std::printf("iex-sequencer: stopped — %llu sequenced\n", (unsigned long long)sequencer.sequenced());
+        std::printf("iex-sequencer: stopped — %llu sequenced, %zu of %zu scheduled change(s)\n", (unsigned long long)sequencer.sequenced(), sequencer.schedule().asked(), sequencer.schedule().due());
     } catch (const std::exception& problem) {
         std::fprintf(stderr, "iex-sequencer: %s\n", problem.what());
         return 1;

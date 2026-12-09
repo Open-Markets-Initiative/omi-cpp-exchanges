@@ -16,13 +16,39 @@ struct refusal_reason {
         other = 'O',
         not_allowed = 'R',
         type_not_allowed = 'T',
-        trading_halt = 'H'
+        trading_halt = 'H',
+        price_off_tick = 'K',
+        price_out_of_range = 'L',
+        disclosed_quantity_not_allowed = 'D',
+        disclosed_quantity_too_large = 'Q',
+        stop_not_allowed = 'S',
+        trigger_price_worse_than_limit = 'W',
+        trigger_price_off_tick = 'I',
+        trigger_price_reached = 'P',
+        quantity_off_lot = 'M',
+        quantity_under_lot = 'U',
+        disclosed_quantity_off_lot = 'E',
+        disclosed_quantity_under_lot = 'F',
+        disclosed_quantity_with_ioc = 'C'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 4> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 17> from_string_map = {{
+        {"Disclosed Quantity Not Allowed", enum_type::disclosed_quantity_not_allowed},
+        {"Disclosed Quantity Off Lot", enum_type::disclosed_quantity_off_lot},
+        {"Disclosed Quantity Too Large", enum_type::disclosed_quantity_too_large},
+        {"Disclosed Quantity Under Lot", enum_type::disclosed_quantity_under_lot},
+        {"Disclosed Quantity With Ioc", enum_type::disclosed_quantity_with_ioc},
         {"Not Allowed", enum_type::not_allowed},
         {"Other", enum_type::other},
+        {"Price Off Tick", enum_type::price_off_tick},
+        {"Price Out Of Range", enum_type::price_out_of_range},
+        {"Quantity Off Lot", enum_type::quantity_off_lot},
+        {"Quantity Under Lot", enum_type::quantity_under_lot},
+        {"Stop Not Allowed", enum_type::stop_not_allowed},
         {"Trading Halt", enum_type::trading_halt},
+        {"Trigger Price Off Tick", enum_type::trigger_price_off_tick},
+        {"Trigger Price Reached", enum_type::trigger_price_reached},
+        {"Trigger Price Worse Than Limit", enum_type::trigger_price_worse_than_limit},
         {"Type Not Allowed", enum_type::type_not_allowed}
     }};
 
@@ -32,6 +58,19 @@ struct refusal_reason {
             case enum_type::not_allowed: return "Not Allowed";
             case enum_type::type_not_allowed: return "Type Not Allowed";
             case enum_type::trading_halt: return "Trading Halt";
+            case enum_type::price_off_tick: return "Price Off Tick";
+            case enum_type::price_out_of_range: return "Price Out Of Range";
+            case enum_type::disclosed_quantity_not_allowed: return "Disclosed Quantity Not Allowed";
+            case enum_type::disclosed_quantity_too_large: return "Disclosed Quantity Too Large";
+            case enum_type::stop_not_allowed: return "Stop Not Allowed";
+            case enum_type::trigger_price_worse_than_limit: return "Trigger Price Worse Than Limit";
+            case enum_type::trigger_price_off_tick: return "Trigger Price Off Tick";
+            case enum_type::trigger_price_reached: return "Trigger Price Reached";
+            case enum_type::quantity_off_lot: return "Quantity Off Lot";
+            case enum_type::quantity_under_lot: return "Quantity Under Lot";
+            case enum_type::disclosed_quantity_off_lot: return "Disclosed Quantity Off Lot";
+            case enum_type::disclosed_quantity_under_lot: return "Disclosed Quantity Under Lot";
+            case enum_type::disclosed_quantity_with_ioc: return "Disclosed Quantity With Ioc";
             default: return "unknown";
         }
     }
@@ -74,7 +113,7 @@ struct refusal_reason {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::trading_halt);
+            set(enum_type::disclosed_quantity_with_ioc);
     }
 
   protected:

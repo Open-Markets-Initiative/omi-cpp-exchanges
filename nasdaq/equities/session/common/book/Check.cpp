@@ -179,11 +179,32 @@ bool said(const std::string& path, std::map<std::uint64_t, std::vector<Said>>& e
     return true;
 }
 
+// Several engines' books, each as its [book] dump wrote it, the first declared engine's first: the k-th answer of each is
+// the venue's k-th, named by the first's request - as the one Book End the venue says for it is. False where an engine
+// answered fewer requests than the first.
+bool venue_wide(const std::vector<std::map<std::uint64_t, std::vector<Said>>>& each, std::map<std::uint64_t, std::vector<Said>>& venue) {
+    std::vector<std::map<std::uint64_t, std::vector<Said>>::const_iterator> next;
+    for (const auto& engine : each) next.push_back(engine.begin());
+    for (const auto& [request, shown] : each[0]) {
+        auto& answer = venue[request];
+        answer = shown;
+        for (std::size_t engine = 1; engine < each.size(); ++engine) {
+            if (next[engine] == each[engine].end()) {
+                std::fprintf(stderr, "engine %zu answered fewer requests than the first\n", engine + 1);
+                return false;
+            }
+            answer.insert(answer.end(), next[engine]->second.begin(), next[engine]->second.end());
+            ++next[engine];
+        }
+        ++next[0];
+    }
+    return true;
+}
 }
 
 int main(int argc, char** argv) {
-    if (argc != 3) {
-        std::fprintf(stderr, "usage: %s <the TotalView recording> <the engine's book, as its [book] dump wrote it>\n", argv[0]);
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: %s <the TotalView recording> <each engine's book, as its [book] dump wrote it, the first declared engine's first>\n", argv[0]);
         return 2;
     }
     const std::string recorded = argv[1];
@@ -193,8 +214,12 @@ int main(int argc, char** argv) {
 
     const auto marks = marked(recorded + ".books");
     if (marks.empty()) { std::fprintf(stderr, "%s.books marks no answer of the engine's: was its book asked for ([book] every)?\n", argv[1]); return 2; }
+    std::vector<std::map<std::uint64_t, std::vector<Said>>> each(static_cast<std::size_t>(argc - 2));
+    for (int at = 2; at < argc; ++at) {
+        if (!said(argv[at], each[static_cast<std::size_t>(at - 2)])) return 2;
+    }
     std::map<std::uint64_t, std::vector<Said>> engine;
-    if (!said(argv[2], engine)) return 2;
+    if (!venue_wide(each, engine)) return 2;
 
     Built feed_book;
     std::size_t checks = 0, failed = 0, compared = 0;

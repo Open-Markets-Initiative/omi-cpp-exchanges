@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <type_traits>
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
 /// Lightweight wrapper for required (non-optional) values.
 /// Provides std::optional-compatible interface: has_value(), value(), operator bool.

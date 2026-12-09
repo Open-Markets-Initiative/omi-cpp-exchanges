@@ -12,24 +12,24 @@
 #include "../types/PreventedPrice.hpp"
 #include "../types/PreventedStrategy.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct order_reduced_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::quantity quantity;
-    ipc_matchingengine::display display;
-    ipc_matchingengine::prevented prevented;
-    ipc_matchingengine::prevented_liquidity prevented_liquidity;
-    ipc_matchingengine::prevented_quantity prevented_quantity;
-    ipc_matchingengine::prevented_price prevented_price;
-    ipc_matchingengine::prevented_strategy prevented_strategy;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::order_id order_id;
+    ipc_sessionmatchingengine::symbol symbol;
+    ipc_sessionmatchingengine::quantity quantity;
+    ipc_sessionmatchingengine::display display;
+    ipc_sessionmatchingengine::prevented prevented;
+    ipc_sessionmatchingengine::prevented_liquidity prevented_liquidity;
+    ipc_sessionmatchingengine::prevented_quantity prevented_quantity;
+    ipc_sessionmatchingengine::prevented_price prevented_price;
+    ipc_sessionmatchingengine::prevented_strategy prevented_strategy;
 
     // parse method
     static order_reduced_message* parse(std::byte* buffer) {

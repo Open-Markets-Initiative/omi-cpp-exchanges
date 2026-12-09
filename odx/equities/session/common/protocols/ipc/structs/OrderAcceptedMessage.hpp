@@ -3,6 +3,7 @@
 #include <cstddef>
 #include "../types/Timestamp.hpp"
 #include "../types/OrderId.hpp"
+#include "../types/OrderState.hpp"
 
 namespace odx::odxequities::matchingengine::ipc::v2026 {
 
@@ -14,6 +15,7 @@ struct order_accepted_message {
 
     ipc_matchingengine::timestamp timestamp;
     ipc_matchingengine::order_id order_id;
+    ipc_matchingengine::order_state order_state;
 
     // parse method
     static order_accepted_message* parse(std::byte* buffer) {
@@ -29,7 +31,8 @@ struct order_accepted_message {
 // layout verification
 static_assert(offsetof(order_accepted_message, timestamp) == 0, "unexpected offset of order_accepted_message::timestamp");
 static_assert(offsetof(order_accepted_message, order_id) == 8, "unexpected offset of order_accepted_message::order_id");
-static_assert(sizeof(order_accepted_message) == 16, "unexpected sizeof order_accepted_message");
+static_assert(offsetof(order_accepted_message, order_state) == 16, "unexpected offset of order_accepted_message::order_state");
+static_assert(sizeof(order_accepted_message) == 17, "unexpected sizeof order_accepted_message");
 
 #pragma pack(pop)
 }

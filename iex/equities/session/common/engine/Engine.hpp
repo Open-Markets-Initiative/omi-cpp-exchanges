@@ -4,18 +4,21 @@
 #include "TradingPhases.hpp"
 #include "protocols/ipc/IpcBus.hpp"
 
+#include <array>
+#include <cstddef>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace sim::components {
 
 // The matching engine as a component: framed Ipc orders in from one link, framed Ipc events out
 // through `emit`, and a book of its own that nothing else touches.
-template <typename Emit>
+template <typename Emit, const auto& Traded>
 class Engine {
     // The book's callbacks, as named types rather than lambdas.
     //
@@ -25,77 +28,191 @@ class Engine {
     // holding the component it belongs to, which deduces the same way and costs the same
     // nothing - a std::function here would put an indirect call on every trade.
     struct OnTrade {
-        Engine* self;
-        void operator()(const matching::Trade& trade) const { self->matched(trade); }
+        Engine*     self;
+        std::size_t book;
+        void operator()(const matching::Trade& trade) const { self->matched(trade, book); }
     };
 
     struct OnRested {
-        Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_rested(self->emit_, order); }
+        Engine*     self;
+        std::size_t book;
+        void operator()(const matching::Order& order) const { sim::emit_rested(self->emit_, order, Traded[book], self->session(book)); }
     };
 
     struct OnCanceled {
-        Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_canceled(self->emit_, order); }
+        Engine*     self;
+        std::size_t book;
+        void operator()(const matching::Order& order) const { sim::emit_canceled(self->emit_, order, Traded[book], self->session(book)); }
     };
 
     struct OnEliminated {
-        Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_eliminated(self->emit_, order); }
+        Engine*     self;
+        std::size_t book;
+        void operator()(const matching::Order& order) const { sim::emit_eliminated(self->emit_, order, Traded[book], self->session(book)); }
     };
 
     struct OnAccepted {
-        Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_accepted(self->emit_, order); }
+        Engine*     self;
+        std::size_t book;
+        void operator()(const matching::Order& order) const { sim::emit_accepted(self->emit_, order, Traded[book]); }
     };
 
     struct OnReplaced {
-        Engine* self;
-        void operator()(std::uint64_t replaced, const matching::Order& order) const { sim::emit_replaced(self->emit_, replaced, order); }
+        Engine*     self;
+        std::size_t book;
+        void operator()(std::uint64_t replaced, const matching::Order& order) const { sim::emit_replaced(self->emit_, replaced, order, Traded[book], self->session(book)); }
     };
 
     using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnEliminated, OnAccepted, OnReplaced>;
+
+    // The books, one for each instrument the engine trades and in the venue's order, and the
+    // routing between them: an order goes to the book of the instrument it names, and a cancel
+    // to the book of the instrument its order is for. An order for an instrument the engine
+    // does not trade is said so and left alone: the venue has no message for refusing it yet.
+    class Books {
+    public:
+        explicit Books(Engine* self) : books_(made(self, std::make_index_sequence<Traded.size()>{})) {}
+
+        void on_new_order(const matching::Order& order, std::string_view instrument) {
+            if (Book* book = find(instrument)) book->on_new_order(order);
+            else std::printf("UNTRADED instrument: order %llu left alone\n", (unsigned long long)order.id);
+        }
+
+        bool on_cancel(std::uint64_t id, std::string_view instrument) {
+            Book* book = find(instrument);
+            return book != nullptr && book->on_cancel(id);
+        }
+
+        Book& operator[](std::size_t at) { return books_[at]; }
+
+    private:
+        // A book for each instrument, each callback knowing which book it is.
+        template <std::size_t... At>
+        static std::array<Book, sizeof...(At)> made(Engine* self, std::index_sequence<At...>) {
+            return { Book(OnTrade{ self, At }, OnRested{ self, At }, OnCanceled{ self, At }, OnEliminated{ self, At }, OnAccepted{ self, At }, OnReplaced{ self, At })... };
+        }
+
+        Book* find(std::string_view instrument) {
+            for (std::size_t at = 0; at < books_.size(); ++at)
+                if (Traded[at] == instrument) return &books_[at];
+            return nullptr;
+        }
+
+        std::array<Book, Traded.size()> books_;
+    };
 
     // The day's callbacks: an order a phase does not accept, what the venue announces as its
     // phases change, each auction it uncrosses, and what the auction it collects for would cross
     // at when asked, all framed onto the Ipc for the gateway and the feeds.
     struct OnRefused {
-        Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_refused(self->emit_, order, sim::Refusal::Phase); }
-        void operator()(const matching::Order& order, sim::Refusal reason) const { sim::emit_refused(self->emit_, order, reason); }
-                  void cancel(std::uint64_t id) const { sim::emit_cancel_refused(self->emit_, id); }
-        // why the phase refused it, as its chart says
-        void operator()(const matching::Order& order, matching::Reason reason) const {
-            switch (reason) {
-                case matching::Reason::Lifetime: sim::emit_refused(self->emit_, order, sim::Refusal::Lifetime); return;
-                case matching::Reason::Type: sim::emit_refused(self->emit_, order, sim::Refusal::Type); return;
-                case matching::Reason::Phase: sim::emit_refused(self->emit_, order, sim::Refusal::Phase); return;
-            }
-        }
+        Engine*     self;
+        std::size_t book;
+        void operator()(const matching::Order& order) const { sim::emit_refused(self->emit_, order, sim::Refusal::Phase, Traded[book]); }
+        void operator()(const matching::Order& order, sim::Refusal reason, std::string_view instrument) const { sim::emit_refused(self->emit_, order, reason, instrument); }
+                  void cancel(std::uint64_t id, std::string_view instrument) const { sim::emit_cancel_refused(self->emit_, id, instrument); }
+                  void cancel(std::uint64_t id) const { sim::emit_cancel_refused(self->emit_, id, Traded[book]); }
+                  // why a phase of matching refused it, as its chart says
+                  void operator()(const matching::Order& order, matching::Reason reason) const {
+                      switch (reason) {
+                          case matching::Reason::Lifetime: sim::emit_refused(self->emit_, order, sim::Refusal::Lifetime, Traded[book]); return;
+                          case matching::Reason::Type: sim::emit_refused(self->emit_, order, sim::Refusal::Type, Traded[book]); return;
+                          case matching::Reason::Phase: sim::emit_refused(self->emit_, order, sim::Refusal::Phase, Traded[book]); return;
+                      }
+                  }
     };
 
     struct OnAnnounced {
         Engine* self;
-        void operator()(matching::Announcement announcement) const { sim::emit_announced(self->emit_, announcement); }
+        std::size_t book;
+        void operator()(matching::Announcement announcement) const { sim::emit_announced(self->emit_, announcement, Traded[book]); }
     };
 
     struct OnCrossed {
         Engine* self;
-        void operator()(matching::Cross cross, const matching::Indicative& at, std::uint64_t match) const { sim::emit_crossed(self->emit_, cross, at, match); }
+        std::size_t book;
+        void operator()(matching::Cross cross, const matching::Indicative& at, std::uint64_t match) const { sim::emit_crossed(self->emit_, cross, at, match, Traded[book]); }
     };
     struct OnIndicated {
         Engine* self;
-        void operator()(matching::Cross cross, const matching::Indicative& at) const { sim::emit_indicated(self->emit_, cross, at); }
+        std::size_t book;
+        void operator()(matching::Cross cross, const matching::Indicative& at) const { sim::emit_indicated(self->emit_, cross, at, Traded[book]); }
     };
     using Day = matching::TradingPhases<Book, OnRefused, OnAnnounced, OnCrossed, OnIndicated>;
+    // A day for each book, in the venue's order: an order goes to the day of the instrument it
+    // names, and each change of phase is made in every day.
+    class Days {
+    public:
+        Days(Engine* self, Books& books) : days_(made(self, books, std::make_index_sequence<Traded.size()>{})) {}
+
+        void on_new_order(const matching::Order& order, std::string_view instrument) {
+            if (Day* day = find(instrument)) day->on_new_order(order);
+            else std::printf("UNTRADED instrument: order %llu left alone\n", (unsigned long long)order.id);
+        }
+
+        bool on_cancel(std::uint64_t id, std::string_view instrument) {
+            Day* day = find(instrument);
+            return day != nullptr && day->on_cancel(id);
+        }
+
+                  // A replace, to the day of the instrument it names: the replacement, and the order it replaces.
+                  void on_replace(const matching::Order& order, std::uint64_t replaced, std::string_view instrument) {
+                      // A day whose chart describes no replace takes none: the venue's Ipc may carry
+                      // one its basic day does not answer.
+                      if constexpr (requires(Day& day) { day.on_replace(order, replaced); }) {
+                          if (Day* day = find(instrument)) { day->on_replace(order, replaced); return; }
+                          std::printf("UNTRADED instrument: replace of order %llu left alone\n", (unsigned long long)replaced);
+                      } else {
+                          (void)order; (void)instrument;
+                          std::printf("UNANSWERED replace: the day's chart describes none, order %llu left alone\n", (unsigned long long)replaced);
+                      }
+                  }
+
+        // An order or a cancel that names no instrument - a test's - is for the venue's first.
+        void on_new_order(const matching::Order& order) { days_[0].on_new_order(order); }
+        bool on_cancel(std::uint64_t id) { return days_[0].on_cancel(id); }
+
+        bool preopen() { bool moved = false; for (auto& day : days_) moved = day.preopen() || moved; return moved; }
+        bool openinglockin() { bool moved = false; for (auto& day : days_) moved = day.openinglockin() || moved; return moved; }
+        bool open() { bool moved = false; for (auto& day : days_) moved = day.open() || moved; return moved; }
+        bool openinglockout() { bool moved = false; for (auto& day : days_) moved = day.openinglockout() || moved; return moved; }
+        bool halt() { bool moved = false; for (auto& day : days_) moved = day.halt() || moved; return moved; }
+        bool preclose() { bool moved = false; for (auto& day : days_) moved = day.preclose() || moved; return moved; }
+        bool resume() { bool moved = false; for (auto& day : days_) moved = day.resume() || moved; return moved; }
+        bool closinglockout() { bool moved = false; for (auto& day : days_) moved = day.closinglockout() || moved; return moved; }
+        bool close() { bool moved = false; for (auto& day : days_) moved = day.close() || moved; return moved; }
+        bool end() { bool moved = false; for (auto& day : days_) moved = day.end() || moved; return moved; }
+        void indicate() { for (auto& day : days_) day.indicate(); }
+        void at(std::int64_t now) { for (auto& day : days_) day.at(now); }
+        void clock(std::int64_t now) { for (auto& day : days_) day.clock(now); }
+
+        Day& operator[](std::size_t at) { return days_[at]; }
+
+        // The day of one instrument, where a change is that instrument's alone; none where the venue lists no such one.
+        Day* of(std::string_view instrument) { return find(instrument); }
+
+    private:
+        // A day for each book, each callback knowing which book it is.
+        template <std::size_t... At>
+        static std::array<Day, sizeof...(At)> made(Engine* self, Books& books, std::index_sequence<At...>) {
+            return { Day(books[At], OnRefused{ self, At }, OnAnnounced{ self, At }, OnCrossed{ self, At }, OnIndicated{ self, At })... };
+        }
+
+        Day* find(std::string_view instrument) {
+            for (std::size_t at = 0; at < days_.size(); ++at)
+                if (Traded[at] == instrument) return &days_[at];
+            return nullptr;
+        }
+
+        std::array<Day, Traded.size()> days_;
+    };
 
 public:
     Engine(Emit emit, std::atomic<std::uint64_t>& trades)
         : emit_(std::move(emit)),
           trades_(trades),
-          book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnEliminated{this}, OnAccepted{this}, OnReplaced{this}),
-          day_(book_, OnRefused{this}, OnAnnounced{this}, OnCrossed{this}, OnIndicated{this}),
-          server_(day_, OnRefused{ this }) { day_.reference(sim::instrument_reference); }
+          books_(this),
+          days_(this, books_),
+          server_(days_, OnRefused{ this, 0 }) { for (std::size_t at = 0; at < Traded.size(); ++at) days_[at].reference(sim::reference_of(Traded[at])); }
 
     // The callbacks hold the component itself, so it stays where it was built.
     Engine(const Engine&)            = delete;
@@ -108,14 +225,15 @@ public:
     // thread to back off.
     template <typename Inbound>
     bool step(Inbound& inbound) {
-        return inbound.read([this](std::string_view message) { server_.on_message(message); listed(message); if (server_.book_asked()) told(server_.book_sequence()); });
+        return inbound.read([this](std::string_view message) { emit_.begin(); server_.on_message(message); listed(message); if (server_.book_asked()) told(server_.book_sequence()); emit_.ended(); });
     }
 
-    // The book itself, for a test that puts an order in without going through a link.
-    Book& book() { return book_; }
+    // A book, for a test that puts an order in without going through a link: the venue's first
+    // where it names none.
+    Book& book(std::size_t at = 0) { return books_[at]; }
 
     // The trading day, for a test that walks it by hand.
-    Day& day() { return day_; }
+    Days& day() { return days_; }
     // The file the engine's book is also written to as it is said; none where the path is empty. A
     // line is
     //   sequence,book,where,side,price,quantity,order,shown,showing
@@ -136,7 +254,7 @@ public:
     // Its own book, said as of the message that asked: every order it holds, then the end of them.
     void told(std::uint64_t sequence) {
         std::uint64_t orders = 0;
-        book_.each([&](const matching::Order& order, char where) { said(order, where, sequence, 0); ++orders; });
+        for (std::size_t book = 0; book < 3; ++book) books_[book].each([&](const matching::Order& order, char where) { said(order, where, sequence, book); ++orders; });
         sim::emit_book_end(emit_, orders, sequence);
         if (dump_ == nullptr) return;
         std::fprintf(dump_, "# %llu,%llu\n", static_cast<unsigned long long>(sequence), static_cast<unsigned long long>(orders));
@@ -156,7 +274,8 @@ public:
         }
         const auto* m = sim::ipc_ns::instrument_message::parse(reinterpret_cast<const std::byte*>(message.data()) + 3);
         const auto instrument = m->symbol.get_trimmed().value();
-        const bool kept = instrument == sim::instrument_symbol;
+        bool kept = false;
+        for (const auto& traded : Traded) kept = kept || traded == instrument;
         if (!kept) {
             std::printf("INSTRUMENT %.*s is none this engine trades: not said on\n", static_cast<int>(instrument.size()), instrument.data());
             return;
@@ -166,23 +285,88 @@ public:
 
 
 private:
-    void matched(const matching::Trade& trade) {
+    void matched(const matching::Trade& trade, std::size_t book) {
         trades_.fetch_add(1, std::memory_order_relaxed);
         std::printf("TRADE aggressor=%llu resting=%llu px=%lld qty=%llu\n",
                     (unsigned long long)trade.aggressor_id, (unsigned long long)trade.resting_id,
                     (long long)trade.price, (unsigned long long)trade.qty);
-        sim::emit_trade(emit_, trade);
+        sim::emit_trade(emit_, trade, Traded[book], session(book));
     }
 
-    Emit                        emit_;
+    // All one message sent the engine makes is one event, as the venue's Ipc marks where one ends (Ends Event):
+    // what the engine says while it is on the message is held, and handed on once it is done with it - each frame
+    // of a kind carrying the mark stamped with the time the first of them was said, the last of them marked as
+    // ending the event. A frame said outside any message - a test's call straight into a book - is an event of
+    // its own.
+    struct Evented {
+        explicit Evented(Emit to) : emit(std::move(to)) {}
+
+        void operator()(const char* bytes, std::size_t length) {
+            if (!open) {
+                frame.assign(bytes, length);
+                sim::stamp_event(frame.data(), frame.size(), sim::event_time(frame.data(), frame.size()), true);
+                emit(frame.data(), frame.size());
+                return;
+            }
+            held.append(bytes, length);
+            ends.push_back(held.size());
+        }
+
+        // The engine begins on a message: what it says is held until it is done with it.
+        void begin() { open = true; }
+
+        // The engine is done with the message: what it said handed on, in order, as one event.
+        void ended() {
+            open = false;
+            std::size_t last = ends.size();
+            std::int64_t began = 0;
+            std::size_t from = 0;
+            for (std::size_t at = 0; at < ends.size(); from = ends[at++]) {
+                if (!sim::in_event(held.data() + from, ends[at] - from)) continue;
+                if (last == ends.size()) began = sim::event_time(held.data() + from, ends[at] - from);
+                last = at;
+            }
+            from = 0;
+            for (std::size_t at = 0; at < ends.size(); from = ends[at++]) {
+                if (sim::in_event(held.data() + from, ends[at] - from)) sim::stamp_event(held.data() + from, ends[at] - from, began, at == last);
+                emit(held.data() + from, ends[at] - from);
+            }
+            held.clear();
+            ends.clear();
+        }
+
+        Emit                     emit;
+        bool                     open = false;
+        std::string              held;    // what was said since the engine began on the message, one frame after another
+        std::vector<std::size_t> ends;    // where each frame ends
+        std::string              frame;   // one said outside any message, kept so it costs no allocation once grown
+    };
+
+    // The market session the day of a book is in, as the Ipc codes it: the value it marks with each phase.
+    std::int64_t session(std::size_t book) {
+        switch (days_[book].phase()) {
+            case matching::Phase::Closed: return 'C';
+            case matching::Phase::PreMarket: return 'P';
+            case matching::Phase::OpeningLockIn: return 'P';
+            case matching::Phase::OpeningLockOut: return 'P';
+            case matching::Phase::Continuous: return 'R';
+            case matching::Phase::Halted: return 'R';
+            case matching::Phase::ClosingAuction: return 'R';
+            case matching::Phase::ClosingLockOut: return 'R';
+            case matching::Phase::PostMarket: return 'A';
+        }
+        return 'C';
+    }
+
+    Evented                     emit_;
     std::atomic<std::uint64_t>& trades_;
-    Book                        book_;
-    Day                         day_;
-    sim::IpcEngineServer<Day, OnRefused>  server_;
+    Books                       books_;
+    Days                        days_;
+    sim::IpcEngineServer<Days, OnRefused>  server_;
     // A template, so what it says of an order shown is said only where the venue's orders say so.
     template <typename Held>
     void said(const Held& order, char where, std::uint64_t sequence, std::size_t book) {
-        sim::emit_book_order(emit_, order, where, sequence);
+        sim::emit_book_order(emit_, order, where, sequence, Traded[book]);
         if (dump_ == nullptr) return;
         int shown = 1;
         if constexpr (requires { order.shown; }) shown = order.shown ? 1 : 0;

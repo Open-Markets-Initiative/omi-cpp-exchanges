@@ -51,9 +51,10 @@ int main(int argc, char** argv) {
             ipc_msgs.fetch_add(1, std::memory_order_relaxed);
             sim::write_blocking(to_engine, b, n);
         };
-        sim::orderentry::Gateway<decltype(gateway_emit)> gateway(gateway_emit);
+        sim::orderentry::Gateway<decltype(gateway_emit)> gateway(gateway_emit, 1, 2);
         gateway.allow("10001", "alice001");
         gateway.allow("10002", "bob00001");
+        gateway.allow("10003", "carol001");
 
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer client_events(
@@ -67,7 +68,8 @@ int main(int argc, char** argv) {
             [](const sim::ipc_ns::cross_completed_message&) {},
             [](const sim::ipc_ns::imbalance_indicated_message&) {},
             [&](const sim::ipc_ns::order_replaced_message& w) { gateway.on_event(w); },
-            [&](const sim::ipc_ns::cancel_refused_message& k) { gateway.on_event(k); });
+            [&](const sim::ipc_ns::cancel_refused_message& k) { gateway.on_event(k); },
+            [&](const sim::ipc_ns::order_triggered_message& g) { gateway.on_event(g); });
 
         // A session per trader process, against the link that carries it. To the gateway a
         // trader on a link is what a client on a socket is: somewhere to write bytes.

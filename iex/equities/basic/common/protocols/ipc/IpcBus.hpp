@@ -20,7 +20,6 @@
 #include "structs/OrderReplacedMessage.hpp"
 #include "structs/OrderRefusedMessage.hpp"
 #include "structs/PhaseAnnouncedMessage.hpp"
-#include "structs/PhaseRequestMessage.hpp"
 #include "MatchingEngine.hpp"
 #include "TradingPhases.hpp"
 
@@ -69,7 +68,6 @@ struct IpcType {
     static constexpr char Trade           = 'T';
     static constexpr char OrderRefused    = 'J';
     static constexpr char PhaseAnnounced  = 'S';
-    static constexpr char PhaseRequest    = 'P';
     static constexpr char OrderEliminated = 'E';
     static constexpr char OrderAccepted   = 'A';
     static constexpr char ReplaceOrder    = 'M';
@@ -88,7 +86,6 @@ inline bool stamp_sequence(char* frame, std::size_t length, std::uint64_t sequen
     switch (frame[2]) {
         case IpcType::NewOrder: { if (length < 3 + sizeof(ipc_ns::new_order_message)) return false; auto* m = ipc_ns::new_order_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::CancelOrder: { if (length < 3 + sizeof(ipc_ns::cancel_order_message)) return false; auto* m = ipc_ns::cancel_order_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
-        case IpcType::PhaseRequest: { if (length < 3 + sizeof(ipc_ns::phase_request_message)) return false; auto* m = ipc_ns::phase_request_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::ReplaceOrder: { if (length < 3 + sizeof(ipc_ns::replace_order_message)) return false; auto* m = ipc_ns::replace_order_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         default: return false;
     }
@@ -102,7 +99,6 @@ inline std::uint64_t sequence_of(std::string_view bytes) {
     switch (bytes[2]) {
         case IpcType::NewOrder: return bytes.size() < 3 + sizeof(ipc_ns::new_order_message) ? 0 : ipc_ns::new_order_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::CancelOrder: return bytes.size() < 3 + sizeof(ipc_ns::cancel_order_message) ? 0 : ipc_ns::cancel_order_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
-        case IpcType::PhaseRequest: return bytes.size() < 3 + sizeof(ipc_ns::phase_request_message) ? 0 : ipc_ns::phase_request_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::ReplaceOrder: return bytes.size() < 3 + sizeof(ipc_ns::replace_order_message) ? 0 : ipc_ns::replace_order_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         default: return 0;
     }
@@ -154,6 +150,7 @@ public:
     bool on_cancel(std::uint64_t id) {
         ipc_ns::cancel_order_message m{};
         m.order_id.set(id);
+        m.symbol.set(instrument_symbol);
         detail_ipc::emit_framed(emit_, IpcType::CancelOrder, m);
         return true;   // fire-and-forget over the bus; the engine result flows back as events
     }
@@ -174,9 +171,14 @@ public:
         const std::byte* data = reinterpret_cast<const std::byte*>(bytes.data()) + 3;
         // Its place in the order the engine's sequencer put everything in: the next, or a message was
         // lost between them. One no sequencer numbered - a test's, put straight here - is read as it is.
+        // INTERIM (Replay.md case 2, until Omi.IpcStream stage H): past a gap nothing is applied.
+        if (gapped_) return false;
         if (const std::uint64_t sequence = sequence_of(bytes); sequence != 0) {
-            if (sequence != sequenced_ + 1)
-                std::printf("SEQUENCE GAP: expected %llu, read %llu\n", (unsigned long long)(sequenced_ + 1), (unsigned long long)sequence);
+            if (sequence != sequenced_ + 1) {
+                std::printf("SEQUENCE GAP: expected %llu, read %llu; the engine stops, applying nothing after %llu\n", (unsigned long long)(sequenced_ + 1), (unsigned long long)sequence, (unsigned long long)sequenced_);
+                gapped_ = true;
+                return false;
+            }
             sequenced_ = sequence;
         }
 
@@ -247,6 +249,7 @@ private:
     Engine& engine_;
     OnRefused on_refused_;
     std::uint64_t sequenced_ = 0;   // the last place in its sequencer's order it read
+    bool          gapped_ = false;  // INTERIM (Replay.md case 2): a place came that was not the next, so it applies nothing more
 };
 
 // The event callback of a consumer that does not listen for that event.
@@ -365,6 +368,7 @@ inline void emit_accepted(Emit& emit, const matching::Order& order) {
     ipc_ns::order_accepted_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
+    m.symbol.set(instrument_symbol);
     detail_ipc::emit_framed(emit, IpcType::OrderAccepted, m);
 }
 

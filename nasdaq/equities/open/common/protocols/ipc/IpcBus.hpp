@@ -41,7 +41,7 @@
 
 namespace sim {
 
-namespace ipc_ns = nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_ns = nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 // The auction a trade ended, as the internal messaging model codes it.
 inline char auctioned(matching::Cross cross) {
@@ -570,13 +570,14 @@ private:
 // Event-side encoders: matching-engine events as Ipc messages (consumed by feed
 // publishers / the gateway / recorders in a multi-process deployment).
 template <typename Emit>
-inline void emit_trade(Emit& emit, const matching::Trade& trade) {
+inline void emit_trade(Emit& emit, const matching::Trade& trade, std::uint64_t aggressor_execution = 0) {
     ipc_ns::trade_message m{};
     m.timestamp.set(send_time_nanos());
     m.symbol.set(instrument_symbol);
     m.aggressor_order_id.set(trade.aggressor_id);
     m.resting_order_id.set(trade.resting_id);
     m.execution_id.set(trade.match_id);
+    m.aggressor_execution_id.set(aggressor_execution != 0 ? aggressor_execution : trade.match_id);
     m.price.set(trade.price);
     m.quantity.set(static_cast<std::uint32_t>(trade.qty));
     m.auction.set(static_cast<std::remove_cvref_t<decltype(m.auction.get().value())>>(trade.offset ? offset_auctioned(trade.cross) : auctioned(trade.cross)));

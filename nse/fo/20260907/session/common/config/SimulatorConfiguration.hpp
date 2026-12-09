@@ -19,6 +19,13 @@ struct Endpoint { std::string host; unsigned short port; };
 
 struct RuntimeConfig {
     Endpoint order_entry;
+    Endpoint order_entry_nnfdirect;
+    // The NnfDirect order entry's gateway router: where it listens over Tls, the address it names its gateway
+    // by, and the certificate and key it presents - one it makes for itself where either is empty.
+    Endpoint order_entry_nnfdirect_router;
+    std::string order_entry_nnfdirect_router_address;
+    std::string order_entry_nnfdirect_router_certificate;
+    std::string order_entry_nnfdirect_router_key;
     Endpoint mtbt_feed;
     std::string recovery_replay_host;   // the interface its clients dial
     unsigned short recovery_replay_port;
@@ -26,8 +33,10 @@ struct RuntimeConfig {
     unsigned short snapshot_replay_port;
     // One endpoint per link: the reader listens there and the writer dials it.
     Endpoint to_engine_link;
+    Endpoint to_engine_gatewaynnfdirect_link;
     Endpoint from_day_link;
     Endpoint to_clients_link;
+    Endpoint to_clients_gatewaynnfdirect_link;
     Endpoint to_mtbt_link;
     Endpoint to_recovery_link;
     Endpoint to_snapshot_link;
@@ -35,6 +44,8 @@ struct RuntimeConfig {
     Endpoint from_makerbasic_link;
     Endpoint to_takerbasic_link;
     Endpoint from_takerbasic_link;
+    Endpoint to_directmaker_link;
+    Endpoint from_directmaker_link;
     // What the settings give each change of the trading day, as written: the seconds after a served venue
     // starts that it is asked for, off, or another change's key and seconds after or before it.
     std::array<std::string, 6> day_given;
@@ -153,6 +164,13 @@ inline RuntimeConfig load_config(int argc, char** argv) {
     options.add_options()
         ("order-entry.host", po::value<std::string>(&c.order_entry.host)->default_value("127.0.0.1"))
         ("order-entry.port", po::value<unsigned short>(&c.order_entry.port)->default_value(10910))
+        ("order-entry-nnfdirect.host", po::value<std::string>(&c.order_entry_nnfdirect.host)->default_value("127.0.0.1"))
+        ("order-entry-nnfdirect.port", po::value<unsigned short>(&c.order_entry_nnfdirect.port)->default_value(10930))
+        ("order-entry-nnfdirect-router.host", po::value<std::string>(&c.order_entry_nnfdirect_router.host)->default_value("127.0.0.1"))
+        ("order-entry-nnfdirect-router.port", po::value<unsigned short>(&c.order_entry_nnfdirect_router.port)->default_value(10931))
+        ("order-entry-nnfdirect-router.address", po::value<std::string>(&c.order_entry_nnfdirect_router_address)->default_value("127.0.0.1"))
+        ("order-entry-nnfdirect-router.certificate", po::value<std::string>(&c.order_entry_nnfdirect_router_certificate)->default_value(""))
+        ("order-entry-nnfdirect-router.key", po::value<std::string>(&c.order_entry_nnfdirect_router_key)->default_value(""))
         ("feed-mtbt.group", po::value<std::string>(&c.mtbt_feed.host)->default_value("239.70.70.62"))
         ("feed-mtbt.port", po::value<unsigned short>(&c.mtbt_feed.port)->default_value(17762))
         ("replay-recovery.host", po::value<std::string>(&c.recovery_replay_host)->default_value("127.0.0.1"))
@@ -161,24 +179,32 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("replay-snapshot.port", po::value<unsigned short>(&c.snapshot_replay_port)->default_value(10971))
         ("link-to_engine.host", po::value<std::string>(&c.to_engine_link.host)->default_value("engine"))
         ("link-to_engine.port", po::value<unsigned short>(&c.to_engine_link.port)->default_value(19000))
+        ("link-to_engine_gatewaynnfdirect.host", po::value<std::string>(&c.to_engine_gatewaynnfdirect_link.host)->default_value("engine"))
+        ("link-to_engine_gatewaynnfdirect.port", po::value<unsigned short>(&c.to_engine_gatewaynnfdirect_link.port)->default_value(19001))
         ("link-from_day.host", po::value<std::string>(&c.from_day_link.host)->default_value("engine"))
-        ("link-from_day.port", po::value<unsigned short>(&c.from_day_link.port)->default_value(19001))
+        ("link-from_day.port", po::value<unsigned short>(&c.from_day_link.port)->default_value(19002))
         ("link-to_clients.host", po::value<std::string>(&c.to_clients_link.host)->default_value("gateway"))
-        ("link-to_clients.port", po::value<unsigned short>(&c.to_clients_link.port)->default_value(19002))
+        ("link-to_clients.port", po::value<unsigned short>(&c.to_clients_link.port)->default_value(19003))
+        ("link-to_clients_gatewaynnfdirect.host", po::value<std::string>(&c.to_clients_gatewaynnfdirect_link.host)->default_value("gatewaynnfdirect"))
+        ("link-to_clients_gatewaynnfdirect.port", po::value<unsigned short>(&c.to_clients_gatewaynnfdirect_link.port)->default_value(19004))
         ("link-to_mtbt.host", po::value<std::string>(&c.to_mtbt_link.host)->default_value("mtbt"))
-        ("link-to_mtbt.port", po::value<unsigned short>(&c.to_mtbt_link.port)->default_value(19003))
+        ("link-to_mtbt.port", po::value<unsigned short>(&c.to_mtbt_link.port)->default_value(19005))
         ("link-to_recovery.host", po::value<std::string>(&c.to_recovery_link.host)->default_value("recovery"))
-        ("link-to_recovery.port", po::value<unsigned short>(&c.to_recovery_link.port)->default_value(19004))
+        ("link-to_recovery.port", po::value<unsigned short>(&c.to_recovery_link.port)->default_value(19006))
         ("link-to_snapshot.host", po::value<std::string>(&c.to_snapshot_link.host)->default_value("snapshot"))
-        ("link-to_snapshot.port", po::value<unsigned short>(&c.to_snapshot_link.port)->default_value(19005))
+        ("link-to_snapshot.port", po::value<unsigned short>(&c.to_snapshot_link.port)->default_value(19007))
         ("link-to_makerbasic.host", po::value<std::string>(&c.to_makerbasic_link.host)->default_value("makerbasic"))
-        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19006))
+        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19008))
         ("link-from_makerbasic.host", po::value<std::string>(&c.from_makerbasic_link.host)->default_value("gateway"))
-        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19007))
+        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19009))
         ("link-to_takerbasic.host", po::value<std::string>(&c.to_takerbasic_link.host)->default_value("takerbasic"))
-        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19008))
+        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19010))
         ("link-from_takerbasic.host", po::value<std::string>(&c.from_takerbasic_link.host)->default_value("gateway"))
-        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19009))
+        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19011))
+        ("link-to_directmaker.host", po::value<std::string>(&c.to_directmaker_link.host)->default_value("directmaker"))
+        ("link-to_directmaker.port", po::value<unsigned short>(&c.to_directmaker_link.port)->default_value(19012))
+        ("link-from_directmaker.host", po::value<std::string>(&c.from_directmaker_link.host)->default_value("gatewaynnfdirect"))
+        ("link-from_directmaker.port", po::value<unsigned short>(&c.from_directmaker_link.port)->default_value(19013))
         ("day.preopen", po::value<std::string>(&c.day_given[0])->default_value("0"))
         ("day.preopen-within", po::value<int>(&c.day_within[0])->default_value(0))
         ("day.limitonly", po::value<std::string>(&c.day_given[1])->default_value("15"))

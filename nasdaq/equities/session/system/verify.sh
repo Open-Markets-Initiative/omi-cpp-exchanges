@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated check of the Nasdaq Stock Market Session venue as 23 separate processes, joined by rings in shared memory.
+# Generated check of the Nasdaq Stock Market Session venue as 26 separate processes, joined by rings in shared memory.
 #
 # Usage: bash verify.sh [build-directory] [seconds]
 #
@@ -42,7 +42,7 @@ running() {
     echo "$left"
 }
 
-echo "verify: Nasdaq Stock Market Session — system, 23 components, ${seconds}s"
+echo "verify: Nasdaq Stock Market Session — system, 26 components, ${seconds}s"
 
 # The venue runs on a copy of its simulator.ini made for the check.
 # Its trading day is the startup run's, a second a turn, so a check of seconds sees it open: the
@@ -85,7 +85,7 @@ if ! grep -q 'components up' "$out" 2>/dev/null || ! kill -0 $launcher 2>/dev/nu
     echo "verify: the venue did not come up within 120 s" >&2
     cat "$out" >&2
     kill -TERM $launcher 2>/dev/null
-    for _ in $(seq 1 2880); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 3240); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
     exit 1
 fi
 
@@ -99,11 +99,17 @@ kill -0 $launcher 2>/dev/null && ran=yes || ran=no
 # cannot trap a signal that was ignored when it started. The launcher waits for each component to
 # exit, a minute at most each, so it is waited on for as long as that could take.
 kill -TERM $launcher 2>/dev/null
-for _ in $(seq 1 2880); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+for _ in $(seq 1 3240); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
-trades=$(number "nasdaq-engine: stopped" 1)
-events=$(number "nasdaq-engine: stopped" 2)
+enginea_trades=$(number "nasdaq-enginea: stopped" 1)
+enginea_events=$(number "nasdaq-enginea: stopped" 2)
+engineb_trades=$(number "nasdaq-engineb: stopped" 1)
+engineb_events=$(number "nasdaq-engineb: stopped" 2)
+trades=$(( ${enginea_trades:-0} + ${engineb_trades:-0} ))
+events=$(( ${enginea_events:-0} + ${engineb_events:-0} ))
+outbound_passed=$(number "nasdaq-outbound: stopped" 1)
+outbound_told=$(number "nasdaq-outbound: stopped" 2)
 totalview_read=$(number "nasdaq-totalview: stopped" 1)
 totalview_published=$(number "nasdaq-totalview: stopped" 2)
 glimpse_held=$(number "nasdaq-glimpse: stopped" 1)
@@ -127,8 +133,11 @@ said "nasdaq-gatewaymakersecond: stopped" "gatewaymakersecond ran and stopped cl
 said "nasdaq-gatewaytakersecond: stopped" "gatewaytakersecond ran and stopped cleanly"
 said "nasdaq-gatewayfixmaker: stopped" "gatewayfixmaker ran and stopped cleanly"
 said "nasdaq-gatewayfixtaker: stopped" "gatewayfixtaker ran and stopped cleanly"
-said "nasdaq-engine: stopped" "engine ran and stopped cleanly"
-said "nasdaq-sequencer: stopped" "sequencer ran and stopped cleanly"
+said "nasdaq-enginea: stopped" "enginea ran and stopped cleanly"
+said "nasdaq-engineb: stopped" "engineb ran and stopped cleanly"
+said "nasdaq-outbound: stopped" "outbound ran and stopped cleanly"
+said "nasdaq-sequencera: stopped" "sequencera ran and stopped cleanly"
+said "nasdaq-sequencerb: stopped" "sequencerb ran and stopped cleanly"
 said "nasdaq-store: stopped" "store ran and stopped cleanly"
 said "nasdaq-day: stopped" "day ran and stopped cleanly"
 said "nasdaq-totalview: stopped" "totalview ran and stopped cleanly"
@@ -145,7 +154,10 @@ said "nasdaq-fixtaker: stopped" "fixtaker ran and stopped cleanly"
 echo "verify: what it carried"
 atleast "the engine matched trades" "$trades" 1
 atleast "the engine emitted events" "$events" 1
-same "totalview read what the engine emitted" "$totalview_read" "$events"
+echo "verify: enginea matched ${enginea_trades:-0} trades, emitted ${enginea_events:-0} events"
+echo "verify: engineb matched ${engineb_trades:-0} trades, emitted ${engineb_events:-0} events"
+same "the outbound sequencer passed on what the engines emitted" "$outbound_passed" "$events"
+same "totalview read what the outbound sequencer emitted" "$totalview_read" "$outbound_told"
 same "glimpse holds what totalview published" "$glimpse_held" "$totalview_published"
 same "totalviewtcp holds what totalview published" "$totalviewtcp_held" "$totalview_published"
 atleast "makerbasic entered orders" "$makerbasic_entered" 1

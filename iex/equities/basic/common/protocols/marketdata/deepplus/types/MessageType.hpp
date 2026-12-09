@@ -16,16 +16,22 @@ struct message_type {
         system_event_message = 'S',
         security_directory_message = 'D',
         trading_status_message = 'H',
+        retail_liquidity_indicator_message = 'I',
+        operational_halt_status_message = 'O',
+        short_sale_price_test_status_message = 'P',
         add_order_message = 'a',
         order_delete_message = 'R',
         order_executed_message = 'L'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 6> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 9> from_string_map = {{
         {"Add Order Message", enum_type::add_order_message},
+        {"Operational Halt Status Message", enum_type::operational_halt_status_message},
         {"Order Delete Message", enum_type::order_delete_message},
         {"Order Executed Message", enum_type::order_executed_message},
+        {"Retail Liquidity Indicator Message", enum_type::retail_liquidity_indicator_message},
         {"Security Directory Message", enum_type::security_directory_message},
+        {"Short Sale Price Test Status Message", enum_type::short_sale_price_test_status_message},
         {"System Event Message", enum_type::system_event_message},
         {"Trading Status Message", enum_type::trading_status_message}
     }};
@@ -35,6 +41,9 @@ struct message_type {
             case enum_type::system_event_message: return "System Event Message";
             case enum_type::security_directory_message: return "Security Directory Message";
             case enum_type::trading_status_message: return "Trading Status Message";
+            case enum_type::retail_liquidity_indicator_message: return "Retail Liquidity Indicator Message";
+            case enum_type::operational_halt_status_message: return "Operational Halt Status Message";
+            case enum_type::short_sale_price_test_status_message: return "Short Sale Price Test Status Message";
             case enum_type::add_order_message: return "Add Order Message";
             case enum_type::order_delete_message: return "Order Delete Message";
             case enum_type::order_executed_message: return "Order Executed Message";

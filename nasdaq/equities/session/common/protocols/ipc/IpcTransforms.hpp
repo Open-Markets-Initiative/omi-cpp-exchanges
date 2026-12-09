@@ -42,10 +42,12 @@
 #include <vector>
 #include <string_view>
 #include <cstdint>
+#include <cstdint>
+#include <span>
 
 namespace sim {
 
-namespace ipc_ns = nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_ns = nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 // What the venue's instrument store said of each instrument, as the engine said it on: each fact a
 // transform reads, by the instrument the Ipc names it by. Filled as each Instrument Message arrives,
@@ -283,6 +285,13 @@ private:
     std::vector<std::string> order_;   // every instrument told of, in the order told
 };
 
+// One tick of a tick table: the table, its size, and the price (or quantity) it starts at.
+struct Tick { std::int64_t table; std::int64_t size; std::int64_t start; };
+
+
+// The instruments the venue lists, in the order it declares them.
+inline constexpr std::string_view listed_instruments[] = { "ZVZZT", "ZWZZT", "ZXZZT" };
+
 // The value a field is set with, for a mapped value that must be cast to it.
 template <typename Field>
 using value_of = std::remove_cvref_t<decltype(std::declval<const Field&>().get().value())>;
@@ -373,7 +382,7 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_executed_with_pric
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
     out.fields.order_reference_number.set(m.aggressor_order_id.get().value());
     out.fields.executed_shares.set(m.quantity.get().value());
-    out.fields.match_number.set(m.execution_id.get().value());
+    out.fields.match_number.set(m.aggressor_execution_id.get().value());
     out.fields.execution_price.set(static_cast<value_of<decltype(out.fields.execution_price)>>(m.price.get().value()));
     return out;
 }
@@ -541,6 +550,16 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::order_delete_message to_
 
 // phase_announced_message -> totalview:system_event_message  (NsmEquities.Ipc.Transforms.xml: totalview_system_event)
 inline nasdaq::nsmequities::totalview::itch::v5_0_2026::system_event_message to_totalview_system_event(const ipc_ns::phase_announced_message& m) {
+    nasdaq::nsmequities::totalview::itch::v5_0_2026::system_event_message out{};
+    out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(0));
+    out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
+    out.fields.event_code.set(static_cast<value_of<decltype(out.fields.event_code)>>(static_cast<char>(m.announcement.get().value())));
+    return out;
+}
+
+// phase_announced_message -> totalview:system_event_message  (NsmEquities.Ipc.Transforms.xml: totalview_start_of_messages)
+inline nasdaq::nsmequities::totalview::itch::v5_0_2026::system_event_message to_totalview_start_of_messages(const ipc_ns::phase_announced_message& m) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::system_event_message out{};
     out.fields.stock_locate.set(static_cast<value_of<decltype(out.fields.stock_locate)>>(0));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
@@ -757,49 +776,49 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::mwcb_decline_level_messa
 }
 
 // phase_announced_message -> totalview:stock_directory_message  (NsmEquities.Ipc.Transforms.xml: totalview_stock_directory)
-inline nasdaq::nsmequities::totalview::itch::v5_0_2026::stock_directory_message to_totalview_stock_directory(const ipc_ns::phase_announced_message& m, const Listed& listed) {
+inline nasdaq::nsmequities::totalview::itch::v5_0_2026::stock_directory_message to_totalview_stock_directory(const ipc_ns::phase_announced_message& m, std::string_view instrument, const Listed& listed) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::stock_directory_message out{};
-    out.fields.stock_locate.set(static_cast<std::remove_cvref_t<decltype(out.fields.stock_locate.get().value())>>(listed.locate_of(m.symbol.get_trimmed().value())));
+    out.fields.stock_locate.set(static_cast<std::remove_cvref_t<decltype(out.fields.stock_locate.get().value())>>(listed.locate_of(instrument)));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
-    out.fields.market_category.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_category.get().value())>>(listed.listing_marketcategory(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_marketcategory(m.symbol.get_trimmed().value()).front()));
-    out.fields.financial_status_indicator.set(static_cast<std::remove_cvref_t<decltype(out.fields.financial_status_indicator.get().value())>>(listed.listing_financialstatus(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_financialstatus(m.symbol.get_trimmed().value()).front()));
-    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listed.listing_rulesroundlot_number(m.symbol.get_trimmed().value())));
-    out.fields.round_lots_only.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lots_only.get().value())>>(listed.listing_roundlotsonly(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_roundlotsonly(m.symbol.get_trimmed().value()).front()));
-    out.fields.issue_classification.set(static_cast<std::remove_cvref_t<decltype(out.fields.issue_classification.get().value())>>(listed.listing_issueclassification(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_issueclassification(m.symbol.get_trimmed().value()).front()));
-    out.fields.issue_sub_type.set(listed.listing_issuesubtype(m.symbol.get_trimmed().value()));
-    out.fields.authenticity.set(static_cast<std::remove_cvref_t<decltype(out.fields.authenticity.get().value())>>(listed.listing_authenticity(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_authenticity(m.symbol.get_trimmed().value()).front()));
-    out.fields.short_sale_threshold_indicator.set(static_cast<std::remove_cvref_t<decltype(out.fields.short_sale_threshold_indicator.get().value())>>(listed.listing_shortsalethreshold(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_shortsalethreshold(m.symbol.get_trimmed().value()).front()));
-    out.fields.ipo_flag.set(static_cast<std::remove_cvref_t<decltype(out.fields.ipo_flag.get().value())>>(listed.listing_ipoflag(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_ipoflag(m.symbol.get_trimmed().value()).front()));
-    out.fields.luld_reference_price_tier.set(static_cast<std::remove_cvref_t<decltype(out.fields.luld_reference_price_tier.get().value())>>(listed.listing_luldtier(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_luldtier(m.symbol.get_trimmed().value()).front()));
-    out.fields.etp_flag.set(static_cast<std::remove_cvref_t<decltype(out.fields.etp_flag.get().value())>>(listed.listing_etpflag(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_etpflag(m.symbol.get_trimmed().value()).front()));
-    out.fields.etp_leverage_factor.set(static_cast<std::remove_cvref_t<decltype(out.fields.etp_leverage_factor.get().value())>>(listed.listing_etpleverage_number(m.symbol.get_trimmed().value())));
-    out.fields.inverse_indicator.set(static_cast<std::remove_cvref_t<decltype(out.fields.inverse_indicator.get().value())>>(listed.listing_inverse(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_inverse(m.symbol.get_trimmed().value()).front()));
+    out.fields.stock.set(instrument);
+    out.fields.market_category.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_category.get().value())>>(listed.listing_marketcategory(instrument).empty() ? ' ' : listed.listing_marketcategory(instrument).front()));
+    out.fields.financial_status_indicator.set(static_cast<std::remove_cvref_t<decltype(out.fields.financial_status_indicator.get().value())>>(listed.listing_financialstatus(instrument).empty() ? ' ' : listed.listing_financialstatus(instrument).front()));
+    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listed.listing_rulesroundlot_number(instrument)));
+    out.fields.round_lots_only.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lots_only.get().value())>>(listed.listing_roundlotsonly(instrument).empty() ? ' ' : listed.listing_roundlotsonly(instrument).front()));
+    out.fields.issue_classification.set(static_cast<std::remove_cvref_t<decltype(out.fields.issue_classification.get().value())>>(listed.listing_issueclassification(instrument).empty() ? ' ' : listed.listing_issueclassification(instrument).front()));
+    out.fields.issue_sub_type.set(listed.listing_issuesubtype(instrument));
+    out.fields.authenticity.set(static_cast<std::remove_cvref_t<decltype(out.fields.authenticity.get().value())>>(listed.listing_authenticity(instrument).empty() ? ' ' : listed.listing_authenticity(instrument).front()));
+    out.fields.short_sale_threshold_indicator.set(static_cast<std::remove_cvref_t<decltype(out.fields.short_sale_threshold_indicator.get().value())>>(listed.listing_shortsalethreshold(instrument).empty() ? ' ' : listed.listing_shortsalethreshold(instrument).front()));
+    out.fields.ipo_flag.set(static_cast<std::remove_cvref_t<decltype(out.fields.ipo_flag.get().value())>>(listed.listing_ipoflag(instrument).empty() ? ' ' : listed.listing_ipoflag(instrument).front()));
+    out.fields.luld_reference_price_tier.set(static_cast<std::remove_cvref_t<decltype(out.fields.luld_reference_price_tier.get().value())>>(listed.listing_luldtier(instrument).empty() ? ' ' : listed.listing_luldtier(instrument).front()));
+    out.fields.etp_flag.set(static_cast<std::remove_cvref_t<decltype(out.fields.etp_flag.get().value())>>(listed.listing_etpflag(instrument).empty() ? ' ' : listed.listing_etpflag(instrument).front()));
+    out.fields.etp_leverage_factor.set(static_cast<std::remove_cvref_t<decltype(out.fields.etp_leverage_factor.get().value())>>(listed.listing_etpleverage_number(instrument)));
+    out.fields.inverse_indicator.set(static_cast<std::remove_cvref_t<decltype(out.fields.inverse_indicator.get().value())>>(listed.listing_inverse(instrument).empty() ? ' ' : listed.listing_inverse(instrument).front()));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
-    out.fields.stock.set(m.symbol.get().value());
     return out;
 }
 
 // phase_announced_message -> totalview:stock_trading_action_message  (NsmEquities.Ipc.Transforms.xml: totalview_trading_action_spin)
-inline nasdaq::nsmequities::totalview::itch::v5_0_2026::stock_trading_action_message to_totalview_trading_action_spin(const ipc_ns::phase_announced_message& m, const Listed& listed) {
+inline nasdaq::nsmequities::totalview::itch::v5_0_2026::stock_trading_action_message to_totalview_trading_action_spin(const ipc_ns::phase_announced_message& m, std::string_view instrument, const Listed& listed) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::stock_trading_action_message out{};
-    out.fields.stock_locate.set(static_cast<std::remove_cvref_t<decltype(out.fields.stock_locate.get().value())>>(listed.locate_of(m.symbol.get_trimmed().value())));
+    out.fields.stock_locate.set(static_cast<std::remove_cvref_t<decltype(out.fields.stock_locate.get().value())>>(listed.locate_of(instrument)));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
+    out.fields.stock.set(instrument);
     out.fields.trading_state.set(static_cast<value_of<decltype(out.fields.trading_state)>>('T'));
     out.fields.reserved.set(std::span<const std::uint8_t>(std::array<std::uint8_t, 1>{ 0x20 }));
     out.fields.reason_code.set(static_cast<value_of<decltype(out.fields.reason_code)>>(" "));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
-    out.fields.stock.set(m.symbol.get().value());
     return out;
 }
 
 // phase_announced_message -> totalview:reg_sho_short_sale_price_test_restricted_indicator_message  (NsmEquities.Ipc.Transforms.xml: totalview_reg_sho_spin)
-inline nasdaq::nsmequities::totalview::itch::v5_0_2026::reg_sho_short_sale_price_test_restricted_indicator_message to_totalview_reg_sho_spin(const ipc_ns::phase_announced_message& m, const Listed& listed) {
+inline nasdaq::nsmequities::totalview::itch::v5_0_2026::reg_sho_short_sale_price_test_restricted_indicator_message to_totalview_reg_sho_spin(const ipc_ns::phase_announced_message& m, std::string_view instrument, const Listed& listed) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::reg_sho_short_sale_price_test_restricted_indicator_message out{};
-    out.fields.locate_code.set(static_cast<std::remove_cvref_t<decltype(out.fields.locate_code.get().value())>>(listed.locate_of(m.symbol.get_trimmed().value())));
+    out.fields.locate_code.set(static_cast<std::remove_cvref_t<decltype(out.fields.locate_code.get().value())>>(listed.locate_of(instrument)));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
-    out.fields.reg_sho_action.set(static_cast<std::remove_cvref_t<decltype(out.fields.reg_sho_action.get().value())>>(listed.listing_regsho(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_regsho(m.symbol.get_trimmed().value()).front()));
+    out.fields.stock.set(instrument);
+    out.fields.reg_sho_action.set(static_cast<std::remove_cvref_t<decltype(out.fields.reg_sho_action.get().value())>>(listed.listing_regsho(instrument).empty() ? ' ' : listed.listing_regsho(instrument).front()));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
-    out.fields.stock.set(m.symbol.get().value());
     return out;
 }
 
@@ -815,16 +834,16 @@ inline nasdaq::nsmequities::totalview::itch::v5_0_2026::reg_sho_short_sale_price
 }
 
 // phase_announced_message -> totalview:market_participant_position_message  (NsmEquities.Ipc.Transforms.xml: totalview_market_participant_spin)
-inline nasdaq::nsmequities::totalview::itch::v5_0_2026::market_participant_position_message to_totalview_market_participant_spin(const ipc_ns::phase_announced_message& m, const Listed& listed) {
+inline nasdaq::nsmequities::totalview::itch::v5_0_2026::market_participant_position_message to_totalview_market_participant_spin(const ipc_ns::phase_announced_message& m, std::string_view instrument, const Listed& listed) {
     nasdaq::nsmequities::totalview::itch::v5_0_2026::market_participant_position_message out{};
-    out.fields.stock_locate.set(static_cast<std::remove_cvref_t<decltype(out.fields.stock_locate.get().value())>>(listed.locate_of(m.symbol.get_trimmed().value())));
+    out.fields.stock_locate.set(static_cast<std::remove_cvref_t<decltype(out.fields.stock_locate.get().value())>>(listed.locate_of(instrument)));
     out.fields.tracking_number.set(static_cast<value_of<decltype(out.fields.tracking_number)>>(0));
-    out.fields.mpid.set(listed.listing_memberrole(m.symbol.get_trimmed().value()));
-    out.fields.primary_market_maker.set(static_cast<std::remove_cvref_t<decltype(out.fields.primary_market_maker.get().value())>>(listed.listing_memberprimary(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_memberprimary(m.symbol.get_trimmed().value()).front()));
-    out.fields.market_maker_mode.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_maker_mode.get().value())>>(listed.listing_membermode(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_membermode(m.symbol.get_trimmed().value()).front()));
-    out.fields.market_participant_state.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_participant_state.get().value())>>(listed.listing_memberstate(m.symbol.get_trimmed().value()).empty() ? ' ' : listed.listing_memberstate(m.symbol.get_trimmed().value()).front()));
+    out.fields.mpid.set(listed.listing_memberrole(instrument));
+    out.fields.stock.set(instrument);
+    out.fields.primary_market_maker.set(static_cast<std::remove_cvref_t<decltype(out.fields.primary_market_maker.get().value())>>(listed.listing_memberprimary(instrument).empty() ? ' ' : listed.listing_memberprimary(instrument).front()));
+    out.fields.market_maker_mode.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_maker_mode.get().value())>>(listed.listing_membermode(instrument).empty() ? ' ' : listed.listing_membermode(instrument).front()));
+    out.fields.market_participant_state.set(static_cast<std::remove_cvref_t<decltype(out.fields.market_participant_state.get().value())>>(listed.listing_memberstate(instrument).empty() ? ' ' : listed.listing_memberstate(instrument).front()));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(m.timestamp.get().value(), new_york())));
-    out.fields.stock.set(m.symbol.get().value());
     return out;
 }
 

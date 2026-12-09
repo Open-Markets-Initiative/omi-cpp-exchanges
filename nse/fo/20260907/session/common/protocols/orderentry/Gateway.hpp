@@ -14,10 +14,11 @@
 #include <utility>
 #include <vector>
 #include "messages/OrderEntryRequestMessage.hpp"
+#include "messages/OrderModificationRequestMessage.hpp"
 #include "messages/OrderCancellationRequestMessage.hpp"
 #include "messages/OrderConfirmationMessage.hpp"
-#include "messages/OrderCancellationConfirmationOrderEntryBody.hpp"
 #include "messages/OrderResponseMessage.hpp"
+#include "messages/OrderCancellationConfirmationOrderEntryBody.hpp"
 #include "messages/OrderModificationConfirmationMessage.hpp"
 #include "messages/TradeConfirmationMessage.hpp"
 #include "structs/MessageHeader.hpp"
@@ -25,12 +26,14 @@
 #include "NnfSession.hpp"
 #include "../ipc/IpcBus.hpp"
 #include "../ipc/structs/NewOrderMessage.hpp"
+#include "../ipc/structs/ReplaceOrderMessage.hpp"
 #include "../ipc/structs/CancelOrderMessage.hpp"
 #include "../ipc/structs/OrderCanceledMessage.hpp"
 #include "../ipc/structs/OrderEliminatedMessage.hpp"
 #include "../ipc/structs/OrderRefusedMessage.hpp"
 #include "../ipc/structs/CancelRefusedMessage.hpp"
 #include "../ipc/structs/OrderReplacedMessage.hpp"
+#include "../ipc/structs/OrderTriggeredMessage.hpp"
 #include "../ipc/structs/TradeMessage.hpp"
 #include "../ipc/structs/OrderAcceptedMessage.hpp"
 
@@ -59,7 +62,30 @@ struct Order {
     std::size_t account = 0;
     protocol::order_entry_request_message::fields_type entered{};   // what the client entered it with, which a response restates
     protocol::order_entry_request_message request{};   // the request that admitted it, answered once the engine has it
+    std::uint64_t executed = 0;   // the shares it has executed, which an intended size counts
+    std::uint32_t pending = 0;   // the code of the request last acting on it, which tells its answers apart
+    std::uint64_t replaced_id = 0;   // the order a replacement replaces, its number; 0 for an order entered
+    std::uint64_t replaced_reference{};   // and the reference it was known by
+    protocol::order_modification_request_message replace{};   // the replace that gave it, answered once the engine has it
 };
+
+// The size an intended order size leaves open. OUCH 5.0's is "the maximum number of shares
+// that can potentially be executed in total", so it counts what the order has executed; what
+// it leaves open is that less those, and never more than the order has open now. It is an
+// approximation, to be revisited: it counts the executions the gateway has heard of, so one the
+// engine makes after the request and before the request reaches it is not counted. Being exact
+// needs the engine to count what each order has executed and work this out itself.
+inline std::uint64_t intended(std::uint64_t size, const Order& order) {
+    const std::uint64_t open = size > order.executed ? size - order.executed : 0;
+    return open < order.remaining ? open : order.remaining;
+}
+
+// The size a replace leaves open. OUCH 5.0's is the "Total number of shares liable, inclusive
+// of previous executions" on the order chain, which its replacement carries on; a replace may
+// raise it, so what it leaves open is that less those alone.
+inline std::uint64_t liable(std::uint64_t size, const Order& order) {
+    return size > order.executed ? size - order.executed : 0;
+}
 
 // order_entry_request_message -> new_order_message  (NseFo.Session.Ipc.Transforms.xml: nnf_order_entry)
 inline ipc_ns::new_order_message to_nnf_order_entry(const protocol::order_entry_request_message& m, const Order& order) {
@@ -71,6 +97,27 @@ inline ipc_ns::new_order_message to_nnf_order_entry(const protocol::order_entry_
     out.quantity.set(static_cast<value_of<decltype(out.quantity)>>(m.fields.order_entry_body.volume.get().value()));
     out.price.set(static_cast<value_of<decltype(out.price)>>(m.fields.order_entry_body.price.get().value()));
     out.token.set(m.fields.order_entry_body.token_no.get().value());
+    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>(((m.fields.order_entry_body.st_order_flags.has_ioc()) ? 1 : 0)));
+    out.disclosed_quantity.set(static_cast<value_of<decltype(out.disclosed_quantity)>>(m.fields.order_entry_body.disclosed_volume.get().value()));
+    out.trigger_price.set(static_cast<value_of<decltype(out.trigger_price)>>(m.fields.order_entry_body.trigger_price.get().value()));
+    out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
+    return out;
+}
+
+// order_modification_request_message -> replace_order_message  (NseFo.Session.Ipc.Transforms.xml: nnf_order_modification)
+inline ipc_ns::replace_order_message to_nnf_order_modification(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    ipc_ns::replace_order_message out{};
+    out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.replaced_id));
+    out.replacement_id.set(static_cast<value_of<decltype(out.replacement_id)>>(order.id));
+    out.token.set(order.entered.order_entry_body.token_no.get().value());
+    out.side.set(static_cast<value_of<decltype(out.side)>>([](auto value) { switch (static_cast<long long>(value)) { case 1: return 'B'; case 2: return 'S'; default: return 'B'; } }(order.entered.order_entry_body.buy_sell_indicator.get().value())));
+    out.quantity.set(static_cast<value_of<decltype(out.quantity)>>(liable(static_cast<std::uint64_t>(m.fields.order_entry_body.volume.get().value()), order)));
+    out.price.set(static_cast<value_of<decltype(out.price)>>(m.fields.order_entry_body.price.get().value()));
+    out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>(((m.fields.order_entry_body.st_order_flags.has_ioc()) ? 1 : 0)));
+    out.disclosed_quantity.set(static_cast<value_of<decltype(out.disclosed_quantity)>>(m.fields.order_entry_body.disclosed_volume.get().value()));
+    out.trigger_price.set(static_cast<value_of<decltype(out.trigger_price)>>(m.fields.order_entry_body.trigger_price.get().value()));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -91,6 +138,338 @@ inline protocol::order_confirmation_message to_nnf_order_confirmation(const prot
     (void)order;
     protocol::order_confirmation_message out{};
     out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.id));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    out.fields.order_entry_body.disclosed_volume.set(m.fields.order_entry_body.disclosed_volume.get().value());
+    out.fields.order_entry_body.disclosed_volume_remaining.set(m.fields.order_entry_body.disclosed_volume.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_freeze_rejection)
+inline protocol::order_response_message to_nnf_freeze_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16606));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_freeze_rejection)
+inline protocol::order_response_message to_nnf_modification_freeze_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16606));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_book_rejection)
+inline protocol::order_response_message to_nnf_book_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16406));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_book_rejection)
+inline protocol::order_response_message to_nnf_modification_book_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16406));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_mit_rejection)
+inline protocol::order_response_message to_nnf_mit_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16446));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_mit_rejection)
+inline protocol::order_response_message to_nnf_modification_mit_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16446));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_regular_lot_sl_rejection)
+inline protocol::order_response_message to_nnf_regular_lot_sl_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16415));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_regular_lot_sl_rejection)
+inline protocol::order_response_message to_nnf_modification_regular_lot_sl_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16415));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_regular_lot_trigger_rejection)
+inline protocol::order_response_message to_nnf_regular_lot_trigger_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16415));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_regular_lot_trigger_rejection)
+inline protocol::order_response_message to_nnf_modification_regular_lot_trigger_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16415));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_stop_loss_sl_rejection)
+inline protocol::order_response_message to_nnf_stop_loss_sl_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16415));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_stop_loss_sl_rejection)
+inline protocol::order_response_message to_nnf_modification_stop_loss_sl_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16415));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_stop_loss_trigger_rejection)
+inline protocol::order_response_message to_nnf_stop_loss_trigger_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16415));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_stop_loss_trigger_rejection)
+inline protocol::order_response_message to_nnf_modification_stop_loss_trigger_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16415));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_gtc_rejection)
+inline protocol::order_response_message to_nnf_gtc_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16667));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_gtc_rejection)
+inline protocol::order_response_message to_nnf_modification_gtc_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16667));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_gtd_rejection)
+inline protocol::order_response_message to_nnf_gtd_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16667));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_gtd_rejection)
+inline protocol::order_response_message to_nnf_modification_gtd_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16667));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_aon_rejection)
+inline protocol::order_response_message to_nnf_aon_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16317));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_aon_rejection)
+inline protocol::order_response_message to_nnf_modification_aon_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16317));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_mf_rejection)
+inline protocol::order_response_message to_nnf_mf_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16318));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_mf_rejection)
+inline protocol::order_response_message to_nnf_modification_mf_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16318));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
     out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
     out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
     out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
@@ -117,7 +496,7 @@ inline protocol::order_cancellation_confirmation_order_entry_body to_nnf_elimina
     out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16388));
     out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
     out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
-    out.fields.order_entry_body.total_volume_remaining.set(static_cast<value_of<decltype(out.fields.order_entry_body.total_volume_remaining)>>(m.quantity.get().value()));
+    out.fields.order_entry_body.total_volume_remaining.set(static_cast<value_of<decltype(out.fields.order_entry_body.total_volume_remaining)>>(m.open_quantity.get().value()));
     return out;
 }
 
@@ -132,7 +511,23 @@ inline protocol::order_response_message to_nnf_order_error(const ipc_ns::order_r
     out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
     out.fields.order_entry_body.volume.set(order.entered.order_entry_body.volume.get().value());
     out.fields.order_entry_body.price.set(order.entered.order_entry_body.price.get().value());
-    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>([](auto value) { switch (static_cast<long long>(value)) { case 'O': return 16416; case 'R': return 16000; case 'T': return 16752; case 'H': return 16330; default: return 16416; } }(m.refusal_reason.get().value())));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>([](auto value) { switch (static_cast<long long>(value)) { case 'O': return 16419; case 'R': return 16000; case 'T': return 16752; case 'H': return 16330; case 'K': return 16283; case 'L': return 16284; case 'D': return 16441; case 'Q': return 16324; case 'S': return 16419; case 'W': return 16315; case 'I': return 16316; case 'P': return 16419; case 'M': return 16328; case 'U': return 16556; case 'E': return 16325; case 'F': return 16557; case 'C': return 16419; default: return 16419; } }(m.refusal_reason.get().value())));
+    return out;
+}
+
+// order_refused_message -> order_response_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_rejection)
+inline protocol::order_response_message to_nnf_modification_rejection(const ipc_ns::order_refused_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
+    out.fields.order_entry_body.token_no.set(order.entered.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(order.replace.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.total_volume_remaining.set(static_cast<value_of<decltype(out.fields.order_entry_body.total_volume_remaining)>>(order.remaining));
+    out.fields.order_entry_body.price.set(order.replace.fields.order_entry_body.price.get().value());
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>([](auto value) { switch (static_cast<long long>(value)) { case 'O': return 16419; case 'R': return 16346; case 'T': return 16752; case 'H': return 16330; case 'K': return 16283; case 'L': return 16284; case 'D': return 16441; case 'Q': return 16324; case 'S': return 16419; case 'W': return 16315; case 'I': return 16316; case 'P': return 16419; case 'M': return 16328; case 'U': return 16556; case 'E': return 16325; case 'F': return 16557; case 'C': return 16419; default: return 16419; } }(m.refusal_reason.get().value())));
     return out;
 }
 
@@ -160,8 +555,39 @@ inline protocol::order_modification_confirmation_message to_nnf_modified_by_exch
     out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
     out.fields.order_entry_body.volume.set(order.entered.order_entry_body.volume.get().value());
     out.fields.order_entry_body.modified_cancelled_by.set(static_cast<value_of<decltype(out.fields.order_entry_body.modified_cancelled_by)>>('C'));
-    out.fields.order_entry_body.total_volume_remaining.set(static_cast<value_of<decltype(out.fields.order_entry_body.total_volume_remaining)>>(m.quantity.get().value()));
+    out.fields.order_entry_body.total_volume_remaining.set(static_cast<value_of<decltype(out.fields.order_entry_body.total_volume_remaining)>>(m.open_quantity.get().value()));
     out.fields.order_entry_body.price.set(static_cast<value_of<decltype(out.fields.order_entry_body.price)>>(m.price.get().value_or(decltype(m.price)::null_value)));
+    return out;
+}
+
+// order_replaced_message -> order_modification_confirmation_message  (NseFo.Session.Ipc.Transforms.xml: nnf_modification_confirmation)
+inline protocol::order_modification_confirmation_message to_nnf_modification_confirmation(const ipc_ns::order_replaced_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_modification_confirmation_message out{};
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
+    out.fields.order_entry_body.token_no.set(order.entered.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(order.replace.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(order.replace.fields.order_entry_body.price.get().value());
+    out.fields.order_entry_body.disclosed_volume.set(order.replace.fields.order_entry_body.disclosed_volume.get().value());
+    out.fields.order_entry_body.modified_cancelled_by.set(static_cast<value_of<decltype(out.fields.order_entry_body.modified_cancelled_by)>>('T'));
+    out.fields.order_entry_body.total_volume_remaining.set(static_cast<value_of<decltype(out.fields.order_entry_body.total_volume_remaining)>>(m.open_quantity.get().value()));
+    out.fields.order_entry_body.disclosed_volume_remaining.set(static_cast<value_of<decltype(out.fields.order_entry_body.disclosed_volume_remaining)>>(m.quantity.get().value()));
+    return out;
+}
+
+// order_triggered_message -> trade_confirmation_message  (NseFo.Session.Ipc.Transforms.xml: nnf_stop_triggered)
+inline protocol::trade_confirmation_message to_nnf_stop_triggered(const ipc_ns::order_triggered_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::trade_confirmation_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2212));
+    out.fields.response_order_number.set(static_cast<value_of<decltype(out.fields.response_order_number)>>(order.reference));
+    out.fields.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.remaining_volume.set(static_cast<value_of<decltype(out.fields.remaining_volume)>>(order.remaining));
+    out.fields.token.set(m.token.get().value());
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(decltype(m.price)::null_value)));
     return out;
 }
 
@@ -201,7 +627,13 @@ class Gateway {
 public:
     using Send = std::function<void(const char*, std::size_t)>;
 
-    explicit Gateway(Emit emit) : emit_(emit) {}
+    // One of the venue's gateways, a gateway for each trader. Each numbers the orders it admits
+    // in an interleave of its own - the k-th of n gateways k, k + n, k + 2n ... - so no two of them
+    // give one number, and none has to ask another what it gave. The simulator's own scheme:
+    // Nasdaq's feeds show orders numbered by the engine as they arrive, not by any gateway.
+    // A gateway on its own - a test's - numbers from one, as the one gateway does.
+    // Its place in that interleave is its port's too, and so names the Account the port is bound to.
+    explicit Gateway(Emit emit, std::uint64_t first = 1, std::uint64_t step = 1) : emit_(emit), account_(first), next_id_(first), step_(step) {}
 
     // A login the gateway accepts; with none registered, any login is accepted.
     void allow(std::string username, std::string password) { credentials_[std::move(username)] = std::move(password); }
@@ -245,8 +677,10 @@ public:
 
     // The engine's order_refused_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_refused_message& m) {
-        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_nnf_order_error(m, found->second));
-        close(m.order_id.get().value());
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end() && found->second.pending != static_cast<std::uint32_t>(2040)) respond(to_nnf_order_error(m, found->second));
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end() && found->second.pending == static_cast<std::uint32_t>(2040)) respond(to_nnf_modification_rejection(m, found->second));
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end() && found->second.pending == static_cast<std::uint32_t>(2040)) found->second.pending = 0;   // a replace refused: its order stands as it was
+        else close(m.order_id.get().value());
     }
 
     // The engine's cancel_refused_message: answered to the client owning each order it names.
@@ -256,16 +690,25 @@ public:
 
     // The engine's order_replaced_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_replaced_message& m) {
-        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) found->second.remaining = m.quantity.get().value();
+        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) found->second.remaining = m.open_quantity.get().value();
         if (m.order_id.get().value() != m.replacement_id.get().value()) close(m.order_id.get().value());
-        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) respond(to_nnf_modified_by_exchange(m, found->second));
+        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end() && found->second.pending != static_cast<std::uint32_t>(2040)) respond(to_nnf_modified_by_exchange(m, found->second));
+        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end() && found->second.pending == static_cast<std::uint32_t>(2040)) respond(to_nnf_modification_confirmation(m, found->second));
+        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end() && found->second.pending == static_cast<std::uint32_t>(2040)) found->second.pending = 0;   // the replace is answered: what the engine says of the order next is its own
+    }
+
+    // The engine's order_triggered_message: answered to the client owning each order it names.
+    void on_event(const ipc_ns::order_triggered_message& m) {
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_nnf_stop_triggered(m, found->second));
     }
 
     // The engine's trade_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::trade_message& m) {
         if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) respond(to_nnf_trade_resting(m, found->second));
         if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) respond(to_nnf_trade_aggressor(m, found->second));
+        if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
         fill(m.resting_order_id.get().value(), m.quantity.get().value());
+        if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
         fill(m.aggressor_order_id.get().value(), m.quantity.get().value());
     }
 
@@ -313,7 +756,18 @@ private:
             case static_cast<decltype(selector)>(2000): {
                 if (packet.size() < fixed_size<protocol::order_entry_request_message>()) return;
                 const auto& m = *protocol::order_entry_request_message::parse(bytes);
-                Order order{ ++next_id_, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ };
+                if (!((static_cast<long long>(m.fields.order_entry_body.volume.get().value()) >= 0 && static_cast<long long>(m.fields.order_entry_body.volume.get().value()) <= 600))) { respond(to_nnf_freeze_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!(static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 0 || static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 1 || static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 3)) { respond(to_nnf_book_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_mit()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_mit()) <= 0))) { respond(to_nnf_mit_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 1 && !((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_sl()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_sl()) <= 0))) { respond(to_nnf_regular_lot_sl_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 1 && !((static_cast<long long>(m.fields.order_entry_body.trigger_price.get().value()) >= 0 && static_cast<long long>(m.fields.order_entry_body.trigger_price.get().value()) <= 0))) { respond(to_nnf_regular_lot_trigger_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 3 && !((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_sl()) >= 1 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_sl()) <= 1))) { respond(to_nnf_stop_loss_sl_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 3 && !((static_cast<long long>(m.fields.order_entry_body.trigger_price.get().value()) >= 1 && static_cast<long long>(m.fields.order_entry_body.trigger_price.get().value()) <= 2147483647))) { respond(to_nnf_stop_loss_trigger_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_gtc()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_gtc()) <= 0))) { respond(to_nnf_gtc_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.good_till_date.get().value()) >= 0 && static_cast<long long>(m.fields.order_entry_body.good_till_date.get().value()) <= 0))) { respond(to_nnf_gtd_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_aon()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_aon()) <= 0))) { respond(to_nnf_aon_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_mf()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_mf()) <= 0))) { respond(to_nnf_mf_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                Order order{ numbered(), static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ };
                 auto ipc = to_nnf_order_entry(m, order);
                 order.remaining = ipc.quantity.get().value();
                 order.entered = m.fields;
@@ -323,13 +777,43 @@ private:
                 detail_ipc::emit_framed(emit_, 'N', ipc);
                 return;
             }
+            case static_cast<decltype(selector)>(2040): {
+                if (packet.size() < fixed_size<protocol::order_modification_request_message>()) return;
+                const auto& m = *protocol::order_modification_request_message::parse(bytes);
+                if (!((static_cast<long long>(m.fields.order_entry_body.volume.get().value()) >= 0 && static_cast<long long>(m.fields.order_entry_body.volume.get().value()) <= 600))) { respond(to_nnf_modification_freeze_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!(static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 0 || static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 1 || static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 3)) { respond(to_nnf_modification_book_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_mit()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_mit()) <= 0))) { respond(to_nnf_modification_mit_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 1 && !((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_sl()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_sl()) <= 0))) { respond(to_nnf_modification_regular_lot_sl_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 1 && !((static_cast<long long>(m.fields.order_entry_body.trigger_price.get().value()) >= 0 && static_cast<long long>(m.fields.order_entry_body.trigger_price.get().value()) <= 0))) { respond(to_nnf_modification_regular_lot_trigger_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 3 && !((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_sl()) >= 1 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_sl()) <= 1))) { respond(to_nnf_modification_stop_loss_sl_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (static_cast<long long>(m.fields.order_entry_body.book_type.get().value()) == 3 && !((static_cast<long long>(m.fields.order_entry_body.trigger_price.get().value()) >= 1 && static_cast<long long>(m.fields.order_entry_body.trigger_price.get().value()) <= 2147483647))) { respond(to_nnf_modification_stop_loss_trigger_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_gtc()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_gtc()) <= 0))) { respond(to_nnf_modification_gtc_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.good_till_date.get().value()) >= 0 && static_cast<long long>(m.fields.order_entry_body.good_till_date.get().value()) <= 0))) { respond(to_nnf_modification_gtd_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_aon()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_aon()) <= 0))) { respond(to_nnf_modification_aon_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                if (!((static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_mf()) >= 0 && static_cast<long long>(m.fields.order_entry_body.st_order_flags.has_mf()) <= 0))) { respond(to_nnf_modification_mf_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ })); return; }
+                const auto key = static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value());
+                const auto found = references_.find(key);
+                if (found == references_.end()) return;
+                const Order& replaced = orders_.at(found->second);
+                Order order = replaced;
+                order.replaced_id = replaced.id;
+                order.replaced_reference = replaced.reference;
+                std::memcpy(&order.replace, packet.data(), std::min(packet.size(), sizeof order.replace));   // as much of it as arrived
+                order.pending = static_cast<std::uint32_t>(2040);
+                auto ipc = to_nnf_order_modification(m, order);
+                orders_[order.id] = order;
+                references_[order.reference] = order.id;
+                detail_ipc::emit_framed(emit_, 'M', ipc);
+                return;
+            }
             case static_cast<decltype(selector)>(2070): {
                 if (packet.size() < fixed_size<protocol::order_cancellation_request_message>()) return;
                 const auto& m = *protocol::order_cancellation_request_message::parse(bytes);
                 const auto key = static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value());
                 const auto found = references_.find(key);
                 if (found == references_.end()) return;
-                const Order& order = orders_.at(found->second);
+                Order& order = orders_.at(found->second);
+                order.pending = static_cast<std::uint32_t>(2070);
                 auto ipc = to_nnf_order_cancel(m, order);
                 detail_ipc::emit_framed(emit_, 'C', ipc);
                 return;
@@ -363,14 +847,22 @@ private:
         orders_.erase(found);
     }
 
+    // The number of the next order admitted, and the gateway's next after it.
+    std::uint64_t numbered() {
+        const std::uint64_t id = next_id_;
+        next_id_ += step_;
+        return id;
+    }
+
     Emit emit_;
     std::map<std::size_t, std::unique_ptr<Client>> clients_;
     std::size_t next_client_ = 0;   // session numbers, never reused
     std::map<std::string, std::string, std::less<>> credentials_;
-    std::size_t account_ = 0;   // the Account its port is bound to: the venue's one gateway's
+    std::size_t account_;   // the Account its port is bound to: the gateway's place among the venue's gateways
     std::map<std::uint64_t, Order> orders_;
     std::map<std::uint64_t, std::uint64_t> references_;   // each open order, by the reference the Account entered it under
-    std::uint64_t next_id_ = 0;
+    std::uint64_t next_id_;   // the number the next order admitted is given
+    std::uint64_t step_;      // how many gateways number in turn
 };
 
 }

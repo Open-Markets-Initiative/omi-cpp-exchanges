@@ -29,17 +29,19 @@ digraph iex {
         sequencer [label = "sequencer\nsequencer"];
         store [label = "store\ninstrument store"];
     }
-    subgraph cluster_day {
-        label = "day";
-        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        day [label = "day\ntrading day"];
-    }
     subgraph cluster_data {
         label = "data";
         style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
         tops [label = "tops\nfeed"];
         deep [label = "deep\nfeed"];
         deepplus [label = "deepplus\nfeed"];
+    }
+    subgraph cluster_recovery {
+        label = "recovery";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        topssnap [label = "topssnap\nreplay"];
+        deepsnap [label = "deepsnap\nreplay"];
+        deepplussnap [label = "deepplussnap\nreplay"];
     }
     subgraph cluster_clients {
         label = "clients";
@@ -55,7 +57,6 @@ digraph iex {
     // Between the components: a queue in one process, a ring across several, a socket across machines.
     gatewaymakerbasic -> sequencer [label = "ipc Tcp"];
     gatewaytakerbasic -> sequencer [label = "ipc Tcp"];
-    day -> sequencer [label = "ipc Tcp"];
     store -> sequencer [label = "ipc Tcp"];
     sequencer -> engine [label = "ipc Tcp"];
     engine -> gatewaymakerbasic [label = "ipc Tcp"];
@@ -63,6 +64,9 @@ digraph iex {
     engine -> deep [label = "ipc Tcp"];
     engine -> tops [label = "ipc Tcp"];
     engine -> deepplus [label = "ipc Tcp"];
+    deep -> deepsnap [label = "messages Tcp"];
+    tops -> topssnap [label = "messages Tcp"];
+    deepplus -> deepplussnap [label = "messages Tcp"];
     gatewaymakerbasic -> makerbasic [label = "messages Tcp"];
     makerbasic -> gatewaymakerbasic [label = "messages Tcp"];
     gatewaytakerbasic -> takerbasic [label = "messages Tcp"];

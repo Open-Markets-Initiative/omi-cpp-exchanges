@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
     std::printf("  feed Mtbt      %s:%u\n", cfg.mtbt_feed.host.c_str(), (unsigned)cfg.mtbt_feed.port);
     std::printf("  recording    dir=%s order-entry-log=%s market-data=%s\n", cfg.recording_directory.c_str(), "on", "on");
 
-    // Market-data feed servers — segments tee to the recorder, Snap server, and real UDP multicast.
+    // Market-data feed servers — segments tee to the recorder and real UDP multicast.
     sim::MarketDataLog mtbt_rec("recordings/marketdata/Mtbt.dat");
     net::UdpMulticastPublisher mtbt_mc(cfg.mtbt_feed.host, cfg.mtbt_feed.port);
     sim::mtbt::PacketPublisher mtbt("1", [&](const char* s, std::size_t n) { mtbt_rec(s, n); mtbt_mc(s, n); });
@@ -72,20 +72,56 @@ int main(int argc, char** argv) {
         },
         [&](const sim::ipc_ns::order_rested_message& o) {
             // order_rested_message -> the feeds its transforms declare (NseFo.Ipc.Transforms.xml).
-            auto mtbt_new_order = sim::to_mtbt_new_order(o);
-            mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_new_order), sizeof mtbt_new_order);
+            if (o.price.get().has_value()) {
+                auto mtbt_new_order = sim::to_mtbt_new_order(o);
+                mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_new_order), sizeof mtbt_new_order);
+            }
             mtbt.flush();
         },
         [&](const sim::ipc_ns::order_canceled_message& c) {
             // order_canceled_message -> the feeds its transforms declare (NseFo.Ipc.Transforms.xml).
-            auto mtbt_order_cancellation = sim::to_mtbt_order_cancellation(c);
-            mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_cancellation), sizeof mtbt_order_cancellation);
+            if (c.trigger_price.get().value() == 0 && c.price.get().has_value()) {
+                auto mtbt_order_cancellation = sim::to_mtbt_order_cancellation(c);
+                mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_cancellation), sizeof mtbt_order_cancellation);
+            }
+            if (!c.price.get().has_value() && static_cast<char>(c.display.get().value()) != 'N') {
+                auto mtbt_order_cancellation_market = sim::to_mtbt_order_cancellation_market(c);
+                mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_cancellation_market), sizeof mtbt_order_cancellation_market);
+            }
             mtbt.flush();
         },
         [](const sim::ipc_ns::order_accepted_message&) {},
-        [](const sim::ipc_ns::order_eliminated_message&) {},
+        [&](const sim::ipc_ns::order_eliminated_message& e) {
+            // order_eliminated_message -> the feeds its transforms declare (NseFo.Ipc.Transforms.xml).
+            if (e.trigger_price.get().value() == 0 && e.price.get().has_value()) {
+                auto mtbt_order_elimination = sim::to_mtbt_order_elimination(e);
+                mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_elimination), sizeof mtbt_order_elimination);
+            }
+            if (!e.price.get().has_value() && static_cast<char>(e.display.get().value()) != 'N') {
+                auto mtbt_order_elimination_market = sim::to_mtbt_order_elimination_market(e);
+                mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_elimination_market), sizeof mtbt_order_elimination_market);
+            }
+            mtbt.flush();
+        },
         [](const sim::ipc_ns::order_refused_message&) {},
-        [](const sim::ipc_ns::order_replaced_message&) {});
+        [&](const sim::ipc_ns::order_replaced_message& w) {
+            // order_replaced_message -> the feeds its transforms declare (NseFo.Ipc.Transforms.xml).
+            if (w.trigger_price.get().value() == 0 && w.price.get().has_value()) {
+                auto mtbt_order_modification = sim::to_mtbt_order_modification(w);
+                mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_modification), sizeof mtbt_order_modification);
+            }
+            if (!w.price.get().has_value() && static_cast<char>(w.display.get().value()) != 'N') {
+                auto mtbt_order_modification_market = sim::to_mtbt_order_modification_market(w);
+                mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_modification_market), sizeof mtbt_order_modification_market);
+            }
+            if (w.trigger_price.get().value() != 0) {
+                auto mtbt_order_withheld = sim::to_mtbt_order_withheld(w);
+                mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_withheld), sizeof mtbt_order_withheld);
+            }
+            mtbt.flush();
+        },
+        [](const sim::ipc_ns::cancel_refused_message&) {},
+        [](const sim::ipc_ns::order_triggered_message&) {});
 
     // Order entry: each client's session reaches the engine as framed Ipc messages.
     auto gateway_emit = [&](const char* b, std::size_t n) {
@@ -101,10 +137,12 @@ int main(int argc, char** argv) {
         [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
         [](const sim::ipc_ns::order_rested_message&) {},
         [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
-        [](const sim::ipc_ns::order_accepted_message&) {},
-        [](const sim::ipc_ns::order_eliminated_message&) {},
-        [](const sim::ipc_ns::order_refused_message&) {},
-        [](const sim::ipc_ns::order_replaced_message&) {});
+        [&](const sim::ipc_ns::order_accepted_message& a) { gateway.on_event(a); },
+        [&](const sim::ipc_ns::order_eliminated_message& e) { gateway.on_event(e); },
+        [&](const sim::ipc_ns::order_refused_message& j) { gateway.on_event(j); },
+        [&](const sim::ipc_ns::order_replaced_message& w) { gateway.on_event(w); },
+        [](const sim::ipc_ns::cancel_refused_message&) {},
+        [&](const sim::ipc_ns::order_triggered_message& g) { gateway.on_event(g); });
 
     // The engine's events, framed onto every consumer's queue.
     auto event_emit = [&](const char* b, std::size_t n) {
@@ -123,7 +161,7 @@ int main(int argc, char** argv) {
     auto makerbasic_send = [&](const char* b, std::size_t n) { sim::write_blocking(from_makerbasic, b, n); };
     sim::traders::Trader<decltype(makerbasic_send)> makerbasic("MakerBasic", "10001", "alice001", makerbasic_send);
     const std::size_t makerbasic_client = gateway.connect([&](const char* b, std::size_t n) { sim::write_blocking(to_makerbasic, b, n); });
-    sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/10000, /*spread*/10, /*size*/100, /*levels*/3, /*tick*/1);
+    sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/10000, /*spread*/10, /*size*/100, /*levels*/3, /*tick*/5);
     int makerbasic_ticks = 0;
     std::chrono::steady_clock::time_point makerbasic_paced{};   // when a served trader next orders
     sim::Turn makerbasic_turn;
@@ -256,17 +294,21 @@ int main(int argc, char** argv) {
     mtbt_thread.stop();
     to_mtbt.close();
 
-    std::printf("nse-simulator: trader %s (%s) entered %llu, canceled %llu, order_confirmation=%llu, order_cancellation_confirmation_order_entry_body=%llu, trade_confirmation=%llu\n",
+    std::printf("nse-simulator: trader %s (%s) entered %llu, canceled %llu, order_confirmation=%llu, order_response=%llu, order_cancellation_confirmation_order_entry_body=%llu, order_modification_confirmation=%llu, trade_confirmation=%llu\n",
                 makerbasic.name().c_str(), makerbasic.logged_in() ? "signed on" : "not signed on",
                 (unsigned long long)makerbasic.entered(), (unsigned long long)makerbasic.canceled(),
             (unsigned long long)makerbasic.answers().order_confirmation_message,
+            (unsigned long long)makerbasic.answers().order_response_message,
             (unsigned long long)makerbasic.answers().order_cancellation_confirmation_order_entry_body,
+            (unsigned long long)makerbasic.answers().order_modification_confirmation_message,
             (unsigned long long)makerbasic.answers().trade_confirmation_message);
-    std::printf("nse-simulator: trader %s (%s) entered %llu, canceled %llu, order_confirmation=%llu, order_cancellation_confirmation_order_entry_body=%llu, trade_confirmation=%llu\n",
+    std::printf("nse-simulator: trader %s (%s) entered %llu, canceled %llu, order_confirmation=%llu, order_response=%llu, order_cancellation_confirmation_order_entry_body=%llu, order_modification_confirmation=%llu, trade_confirmation=%llu\n",
                 takerbasic.name().c_str(), takerbasic.logged_in() ? "signed on" : "not signed on",
                 (unsigned long long)takerbasic.entered(), (unsigned long long)takerbasic.canceled(),
             (unsigned long long)takerbasic.answers().order_confirmation_message,
+            (unsigned long long)takerbasic.answers().order_response_message,
             (unsigned long long)takerbasic.answers().order_cancellation_confirmation_order_entry_body,
+            (unsigned long long)takerbasic.answers().order_modification_confirmation_message,
             (unsigned long long)takerbasic.answers().trade_confirmation_message);
     std::printf("nse-simulator: %llu trades matched, ipc carried %llu order + %llu event messages\n",
                 (unsigned long long)trades.load(), (unsigned long long)ipc_msgs.load(), (unsigned long long)ipc_events.load());

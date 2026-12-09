@@ -3,6 +3,7 @@
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -71,6 +72,16 @@ public:
 
     bool listening() const { return fd_ >= 0; }
 
+    // The port it listens on: the one asked for, or the one the system gave where it was asked for any (0).
+    // None (0) where it is not listening.
+    std::uint16_t port() const {
+        if (fd_ < 0) return 0;
+        sockaddr_in bound{};
+        socklen_t length = sizeof bound;
+        if (::getsockname(fd_, reinterpret_cast<sockaddr*>(&bound), &length) < 0) return 0;
+        return ntohs(bound.sin_port);
+    }
+
     // Accept any pending connections, then read from each client and dispatch. Returns
     // whether anything happened, so a component thread knows when it may back off.
     //
@@ -102,6 +113,9 @@ public:
         }
         for (int client; (client = ::accept(fd_, nullptr, nullptr)) >= 0; ) {
             set_nonblocking(client);
+            // A connection sends each message as written: Nagle's batching would hold a reply behind the client's delayed acknowledgement (JUDGEMENT: no venue states its gateways' socket options).
+            int yes = 1;
+            ::setsockopt(client, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof yes);
             clients_.push_back(client);
             opened(client);
             worked = true;
@@ -150,6 +164,10 @@ public:
             return;
         }
     }
+
+    // Has everything sent to a client gone to its socket? A caller ending a session it has served
+    // closes the connection only then, so nothing it served is cut short.
+    bool drained(int client) const { return pending_.find(client) == pending_.end(); }
 
     // For a caller that keeps nothing per connection.
     template <typename Handler>

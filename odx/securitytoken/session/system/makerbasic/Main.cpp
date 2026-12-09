@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
         sim::MessageRing from_makerbasic("makerbasic -> gatewaymakerbasic", sim::MessageRing::End::Writes);
 
         auto makerbasic_send = [&](const char* b, std::size_t n) { sim::write_blocking(from_makerbasic, b, n); };
-        sim::traders::Trader<decltype(makerbasic_send)> makerbasic("MakerBasic", "ALICE1", "alice00001", makerbasic_send);
+        sim::traders::Trader<decltype(makerbasic_send)> makerbasic("MakerBasic", "MAKER1", "maker10000", makerbasic_send);
         sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/100000, /*spread*/200, /*size*/100, /*levels*/3, /*tick*/100);
         int makerbasic_ticks = 0;
         std::chrono::steady_clock::time_point makerbasic_paced{};   // when a served trader next orders
@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
 
         // A step a trader does not take is a step it had nothing to do: it reads what the
         // venue said, and acts only once it is admitted.
-        auto paced = std::chrono::steady_clock::now();   // when it next orders
+        auto paced = sim::clock::paced();   // when it next orders, on the venue's time
         sim::Stopping stopping("odx-makerbasic");
         auto finished = [&] {
             return to_makerbasic.finished(false)
@@ -58,12 +58,12 @@ int main(int argc, char** argv) {
             worked = to_makerbasic.read([&](std::string_view bytes) { makerbasic.on_bytes(bytes.data(), bytes.size()); }) || worked;
             from_makerbasic.deliver();
             makerbasic.tick();   // its session's heartbeats, and the venue gone silent
-            if (makerbasic.logged_in() && std::chrono::steady_clock::now() >= paced) {
+            if (makerbasic.logged_in() && sim::clock::paced() >= paced) {
                 makerbasic_strategy.step(makerbasic.orders());
                 ++makerbasic_ticks;
-                paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                paced = sim::clock::paced() + std::chrono::milliseconds(50);
             } else if (!worked) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                std::this_thread::sleep_for(std::chrono::microseconds(5000 / sim::clock::speed()));
             }
         }
 

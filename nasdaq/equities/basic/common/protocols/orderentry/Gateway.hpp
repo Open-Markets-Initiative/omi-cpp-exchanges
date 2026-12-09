@@ -464,9 +464,17 @@ private:
         Client(Gateway& owner, std::size_t at, Send writer) : gateway(owner), index(at), send(std::move(writer)), session("NSMOUCH001", send, *this) {}
 
         std::optional<soupbin::status> login(auto username, auto password, auto requested, auto) {
+            session.resume_from(gateway.told_.size() + 1);   // numbered from where the Account's stream is; a number asked for is resumed from by the session
             return gateway.login(username, password);
         }
         void message(std::string_view packet) { gateway.message(index, packet); }
+        // What the port's Account was told today, from a number on: what its session sends a client resuming there again.
+        // False for a number it was never told up to, which its login refuses before it is asked.
+        bool sent(std::uint64_t from, auto each) const {
+            if (from == 0 || from > gateway.told_.size() + 1) return false;
+            for (std::size_t at = from - 1; at < gateway.told_.size(); ++at) each(gateway.told_[at].data(), gateway.told_[at].size());
+            return true;
+        }
         void logout() { lost = true; }   // the session is over: logged out, or its login refused
         void silent() { lost = true; }   // heard nothing for longer than the session allows
         bool lost = false;
@@ -561,7 +569,9 @@ private:
     template <typename Response>
     void respond(const Response& response) {
         const auto* bytes = reinterpret_cast<const char*>(&response) + sizeof(protocol::server_packet_header);
-        for (const auto& held : clients_) held.second->session.sequenced(bytes, response.header.packet_length.get().value() + 2 - sizeof(protocol::server_packet_header));
+        const std::size_t length = response.header.packet_length.get().value() + 2 - sizeof(protocol::server_packet_header);
+        told_.emplace_back(bytes, length);   // the Account's stream: a client resuming at a number is sent it again from there
+        for (const auto& held : clients_) held.second->session.sequenced(bytes, length);
     }
 
     // Shares executed on an order; a filled order is no longer open.
@@ -588,6 +598,7 @@ private:
 
     Emit emit_;
     std::map<std::size_t, std::unique_ptr<Client>> clients_;
+    std::vector<std::string> told_;   // what the port's Account was told today, in order: its session's stream, numbered from 1
     std::size_t next_client_ = 0;   // session numbers, never reused
     std::map<std::string, std::string, std::less<>> credentials_;
     std::size_t account_;   // the Account its port is bound to: the gateway's place among the venue's gateways

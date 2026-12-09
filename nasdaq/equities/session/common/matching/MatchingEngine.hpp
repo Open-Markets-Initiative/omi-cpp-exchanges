@@ -14,6 +14,12 @@
 
 namespace matching {
 
+// One of several engines a venue composes, which runs in a process of its own: its place among them, which its main
+// sets, and one count over all its books of the ids it makes for the orders it renames - so no two engines, nor two of
+// its books, make one id.
+inline std::uint64_t engine_place = 0;
+inline std::uint64_t engine_made  = 0;
+
 enum class Side : std::uint8_t { Buy, Sell };
 
 // What the book showed of a replace: the order it took out, against the replacement - shown before and after on
@@ -711,7 +717,7 @@ public:
             erase(asks_, at->first, o);
             Order told = o;   // rests again under a new id, naming the one it stood under, repriced
             told.renamed  = o.id;
-            told.id       = (std::uint64_t{1} << 62) + ++refreshes_;   // no id an order is entered under
+            told.id       = (std::uint64_t{1} << 62) + (engine_place << 40) + ++engine_made;   // no id an order is entered under
             told.repriced = true;
             told.price    = to;
             o = told;
@@ -741,7 +747,7 @@ public:
     Order refreshed(const Order& o) {
         Order next = o;
         next.renamed = o.id;
-        next.id = (std::uint64_t{1} << 62) + ++refreshes_;   // no id an order is entered under
+        next.id = (std::uint64_t{1} << 62) + (engine_place << 40) + ++engine_made;   // no id an order is entered under
         if (next.qty <= next.floor) { next.floor = 0; next.display = 0; }
         else next.display = std::min(drawn(next), next.qty);   // its floor, or a Random Reserve's draw
         return next;
@@ -2121,7 +2127,7 @@ private:
             if (o.qty == 0) { at = pegged_.erase(at); continue; }
             Order told = o;   // rests again under a new id, naming the one it stood under, repriced
             told.renamed = o.id;
-            told.id = (std::uint64_t{1} << 62) + ++refreshes_;   // no id an order is entered under
+            told.id = (std::uint64_t{1} << 62) + (engine_place << 40) + ++engine_made;   // no id an order is entered under
             told.repriced = true;
             *at = told.id;
             o = told;

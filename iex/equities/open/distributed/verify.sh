@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated check of the Investors Exchange Equities Open venue as 10 separate processes, joined by sockets.
+# Generated check of the Investors Exchange Equities Open venue as 13 separate processes, joined by sockets.
 #
 # Usage: bash verify.sh [build-directory] [seconds]
 #
@@ -42,7 +42,7 @@ running() {
     echo "$left"
 }
 
-echo "verify: Investors Exchange Equities Open — distributed, 10 components, ${seconds}s"
+echo "verify: Investors Exchange Equities Open — distributed, 13 components, ${seconds}s"
 
 bash "$here/launch.sh" "$build" > "$out" 2>&1 &
 launcher=$!
@@ -56,7 +56,7 @@ if ! grep -q 'components up' "$out" 2>/dev/null || ! kill -0 $launcher 2>/dev/nu
     echo "verify: the venue did not come up within 120 s" >&2
     cat "$out" >&2
     kill -TERM $launcher 2>/dev/null
-    for _ in $(seq 1 1320); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 1680); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
     exit 1
 fi
 
@@ -70,7 +70,7 @@ kill -0 $launcher 2>/dev/null && ran=yes || ran=no
 # cannot trap a signal that was ignored when it started. The launcher waits for each component to
 # exit, a minute at most each, so it is waited on for as long as that could take.
 kill -TERM $launcher 2>/dev/null
-for _ in $(seq 1 1320); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+for _ in $(seq 1 1680); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
 trades=$(number "iex-engine: stopped" 1)
@@ -81,6 +81,9 @@ deepplus_read=$(number "iex-deepplus: stopped" 1)
 deep_published=$(number "iex-deep: stopped" 2)
 tops_published=$(number "iex-tops: stopped" 2)
 deepplus_published=$(number "iex-deepplus: stopped" 2)
+deepsnap_held=$(number "iex-deepsnap: stopped" 1)
+topssnap_held=$(number "iex-topssnap: stopped" 1)
+deepplussnap_held=$(number "iex-deepplussnap: stopped" 1)
 makerbasic_entered=$(number "iex-makerbasic: stopped" 1)
 takerbasic_entered=$(number "iex-takerbasic: stopped" 1)
 echo "verify: what the venue did"
@@ -96,14 +99,20 @@ said "iex-store: stopped" "store ran and stopped cleanly"
 said "iex-tops: stopped" "tops ran and stopped cleanly"
 said "iex-deep: stopped" "deep ran and stopped cleanly"
 said "iex-deepplus: stopped" "deepplus ran and stopped cleanly"
+said "iex-topssnap: stopped" "topssnap ran and stopped cleanly"
+said "iex-deepsnap: stopped" "deepsnap ran and stopped cleanly"
+said "iex-deepplussnap: stopped" "deepplussnap ran and stopped cleanly"
 said "iex-makerbasic: stopped" "makerbasic ran and stopped cleanly"
 said "iex-takerbasic: stopped" "takerbasic ran and stopped cleanly"
 echo "verify: what it carried"
 atleast "the engine matched trades" "$trades" 1
 atleast "the engine emitted events" "$events" 1
 same "deep read what the engine emitted" "$deep_read" "$events"
+same "deepsnap holds what deep published" "$deepsnap_held" "$deep_published"
 same "tops read what the engine emitted" "$tops_read" "$events"
+same "topssnap holds what tops published" "$topssnap_held" "$tops_published"
 same "deepplus read what the engine emitted" "$deepplus_read" "$events"
+same "deepplussnap holds what deepplus published" "$deepplussnap_held" "$deepplus_published"
 atleast "makerbasic entered orders" "$makerbasic_entered" 1
 atleast "takerbasic entered orders" "$takerbasic_entered" 1
 

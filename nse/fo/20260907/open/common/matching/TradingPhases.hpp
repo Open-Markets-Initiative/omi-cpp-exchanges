@@ -12,6 +12,8 @@ namespace matching {
 
 // The phases the chart states. The day starts in the first of them.
 enum class Phase : std::uint8_t { Continuous };
+// Why a phase refuses an order, where the chart says: each word its refusals give.
+enum class Reason : std::uint8_t { Tick, Limit, UnderLot, Lot, Disclosure, DisclosedUnderLot, DisclosedLot, DisclosedImmediate, TriggerTick, Trigger, Reached };
 
 // The trading day. An order is given to the phase the venue is in, which
 // crosses it, takes it out of the book, or refuses it, as the chart says.
@@ -29,7 +31,7 @@ public:
 
     void on_new_order(Order order) {
         switch (phase_) {
-            case Phase::Continuous: engine_.on_new_order(order); return;
+            case Phase::Continuous: if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if ((order.qty > 0 && order.qty < 10)) { on_refused_(order, Reason::UnderLot); return; } if (order.qty % 10 != 0) { on_refused_(order, Reason::Lot); return; } if (order.floor > order.qty) { on_refused_(order, Reason::Disclosure); return; } if ((order.floor > 0 && order.floor < 10)) { on_refused_(order, Reason::DisclosedUnderLot); return; } if (order.floor % 10 != 0) { on_refused_(order, Reason::DisclosedLot); return; } if (order.lifetime == matching::Lifetime::Immediate && order.floor > 0) { on_refused_(order, Reason::DisclosedImmediate); return; } if (engine_.trigger_off_tick(order)) { on_refused_(order, Reason::TriggerTick); return; } if (engine_.trigger_worse(order)) { on_refused_(order, Reason::Trigger); return; } if ((order.trigger != 0 && engine_.reached(order))) { on_refused_(order, Reason::Reached); return; } engine_.on_new_order(order); return;
         }
     }
 
@@ -40,6 +42,23 @@ public:
             case Phase::Continuous: return engine_.on_cancel(id);
         }
         return false;
+    }
+
+    // A replace: the order as it now stands, under the id it already has. It is taken
+    // out and given again as the phase it arrives in says, so it loses its place; one
+    // that was not in the book to take out is refused.
+    // One that only lowers the quantity, at the price it rests at, is lowered where it
+    // stands, and keeps its place.
+    // A replace: the replacement as it is to stand, under its own id, and the order it replaces.
+    // One that only lowers the quantity, at the price the order rests at, is lowered where it
+    // stands and keeps its place and its id. Any other takes the order out and gives the
+    // replacement as the phase it arrives in gives an order: what of it rests is the replace,
+    // and one that rests nothing is the replace with nothing left. A refusal leaves the order
+    // as it rests.
+    void on_replace(Order order, [[maybe_unused]] std::uint64_t replaced) {
+        switch (phase_) {
+            case Phase::Continuous: if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if ((order.qty > 0 && order.qty < 10)) { on_refused_(order, Reason::UnderLot); return; } if (order.qty % 10 != 0) { on_refused_(order, Reason::Lot); return; } if (order.floor > order.qty) { on_refused_(order, Reason::Disclosure); return; } if ((order.floor > 0 && order.floor < 10)) { on_refused_(order, Reason::DisclosedUnderLot); return; } if (order.floor % 10 != 0) { on_refused_(order, Reason::DisclosedLot); return; } if (order.lifetime == matching::Lifetime::Immediate && order.floor > 0) { on_refused_(order, Reason::DisclosedImmediate); return; } if (engine_.trigger_off_tick(order)) { on_refused_(order, Reason::TriggerTick); return; } if (engine_.trigger_worse(order)) { on_refused_(order, Reason::Trigger); return; } if ((order.trigger != 0 && engine_.reached(order))) { on_refused_(order, Reason::Reached); return; } if (order.trigger == 0 && engine_.lower(replaced, replaced, order.price, order.qty, order.floor)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
+        }
     }
 
 private:

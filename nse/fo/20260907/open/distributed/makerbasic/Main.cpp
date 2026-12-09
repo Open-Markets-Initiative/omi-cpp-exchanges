@@ -37,7 +37,7 @@ int main(int argc, char** argv) {
 
         auto makerbasic_send = [&](const char* b, std::size_t n) { sim::write_blocking(from_makerbasic, b, n); };
         sim::traders::Trader<decltype(makerbasic_send)> makerbasic("MakerBasic", "10001", "alice001", makerbasic_send);
-        sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/10000, /*spread*/10, /*size*/100, /*levels*/3, /*tick*/1);
+        sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/10000, /*spread*/10, /*size*/100, /*levels*/3, /*tick*/5);
         int makerbasic_ticks = 0;
         std::chrono::steady_clock::time_point makerbasic_paced{};   // when a served trader next orders
         makerbasic.login();

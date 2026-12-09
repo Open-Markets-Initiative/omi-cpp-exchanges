@@ -6,18 +6,18 @@
 #include "../types/Symbol.hpp"
 #include "../types/RefusalReason.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct order_refused_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::refusal_reason refusal_reason;
+    ipc_openmatchingengine::timestamp timestamp;
+    ipc_openmatchingengine::order_id order_id;
+    ipc_openmatchingengine::symbol symbol;
+    ipc_openmatchingengine::refusal_reason refusal_reason;
 
     // parse method
     static order_refused_message* parse(std::byte* buffer) {

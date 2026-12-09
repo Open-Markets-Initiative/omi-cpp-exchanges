@@ -4,16 +4,16 @@
 #include "../types/Timestamp.hpp"
 #include "../types/Sequence.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct book_request_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::sequence sequence;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::sequence sequence;
 
     // parse method
     static book_request_message* parse(std::byte* buffer) {

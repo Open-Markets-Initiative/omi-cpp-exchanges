@@ -50,10 +50,10 @@ int main(int argc, char** argv) {
             sim::write_blocking(to_sequencer_gatewaymakerbasic, b, n);
         };
         sim::orderentry::Gateway<decltype(gatewaymakerbasic_emit)> gatewaymakerbasic(gatewaymakerbasic_emit, 1, 3);
-        gatewaymakerbasic.allow("ALICE1", "alice00001");
-        gatewaymakerbasic.allow("BOB001", "bob0000001");
-        gatewaymakerbasic.allow("CAROL1", "carol00001");
-        gatewaymakerbasic.allow("GUEST1", "guest00001");
+        gatewaymakerbasic.allow("MAKER1", "maker10000");
+        gatewaymakerbasic.allow("TAKER1", "taker10000");
+        gatewaymakerbasic.allow("REPLAY", "replay0000");
+        gatewaymakerbasic.allow("TESTER", "tester0000");
 
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer gatewaymakerbasic_events(

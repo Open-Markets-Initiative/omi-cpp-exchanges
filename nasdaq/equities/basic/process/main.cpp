@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
     std::printf("  feed TotalView %s:%u\n", cfg.totalview_feed.host.c_str(), (unsigned)cfg.totalview_feed.port);
     std::printf("  recording    dir=%s order-entry-log=%s market-data=%s\n", cfg.recording_directory.c_str(), "on", "on");
 
-    // Market-data feed servers — segments tee to the recorder, Snap server, and real UDP multicast.
+    // Market-data feed servers — segments tee to the recorder and real UDP multicast.
     sim::MarketDataLog totalview_rec("recordings/marketdata/TotalView.dat");
     net::UdpMulticastPublisher totalview_mc(cfg.totalview_feed.host, cfg.totalview_feed.port);
     sim::totalview::PacketPublisher totalview("NSMTV00001", [&](const char* s, std::size_t n) { totalview_rec(s, n); totalview_mc(s, n); });
@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
     sim::traders::Trader<decltype(makerbasic_send)> makerbasic("MakerBasic", "MAKER1", "maker10000", makerbasic_send);
     auto makerbasic_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_makerbasic, b, n); };
     std::size_t makerbasic_client = gatewaymaker1.connect(makerbasic_reply);
-    sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/10000, /*spread*/10, /*size*/100, /*levels*/3, /*tick*/1);
+    sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/10000, /*spread*/200, /*size*/100, /*levels*/3, /*tick*/100);
     int makerbasic_ticks = 0;
     std::chrono::steady_clock::time_point makerbasic_paced{};   // when a served trader next orders
     sim::Turn makerbasic_turn;
@@ -205,7 +205,7 @@ int main(int argc, char** argv) {
     sim::traders::Trader<decltype(takerbasic_send)> takerbasic("TakerBasic", "TAKER1", "taker10000", takerbasic_send);
     auto takerbasic_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_takerbasic, b, n); };
     std::size_t takerbasic_client = gatewaytaker1.connect(takerbasic_reply);
-    sim::traders::TakerBasic<std::remove_reference_t<decltype(takerbasic.orders())>> takerbasic_strategy(/*mid*/10000, /*cross*/20, /*size*/50, /*period*/3);
+    sim::traders::TakerBasic<std::remove_reference_t<decltype(takerbasic.orders())>> takerbasic_strategy(/*mid*/10000, /*cross*/100, /*size*/50, /*period*/3);
     int takerbasic_ticks = 0;
     std::chrono::steady_clock::time_point takerbasic_paced{};   // when a served trader next orders
     sim::Turn takerbasic_turn;
@@ -313,12 +313,13 @@ int main(int argc, char** argv) {
         makerbasic.tick();   // its session's heartbeats, and the venue gone silent
         // A served venue runs free; the startup run takes turns, so it is the same every time.
         // Served, the trader takes in what has arrived on every pass and orders at its own pace,
-        // twenty times a second: sleeping in the step would leave the venue's answers waiting.
+        // twenty times a second of the venue's time: sleeping in the step would leave the venue's
+        // answers waiting.
         if (serve) {
-            if (makerbasic.logged_in() && std::chrono::steady_clock::now() >= makerbasic_paced) {
+            if (makerbasic.logged_in() && sim::clock::paced() >= makerbasic_paced) {
                 makerbasic_strategy.step(makerbasic.orders());
                 ++makerbasic_ticks;
-                makerbasic_paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                makerbasic_paced = sim::clock::paced() + std::chrono::milliseconds(50);
                 worked = true;
             }
             return worked;
@@ -333,12 +334,13 @@ int main(int argc, char** argv) {
         takerbasic.tick();   // its session's heartbeats, and the venue gone silent
         // A served venue runs free; the startup run takes turns, so it is the same every time.
         // Served, the trader takes in what has arrived on every pass and orders at its own pace,
-        // twenty times a second: sleeping in the step would leave the venue's answers waiting.
+        // twenty times a second of the venue's time: sleeping in the step would leave the venue's
+        // answers waiting.
         if (serve) {
-            if (takerbasic.logged_in() && std::chrono::steady_clock::now() >= takerbasic_paced) {
+            if (takerbasic.logged_in() && sim::clock::paced() >= takerbasic_paced) {
                 takerbasic_strategy.step(takerbasic.orders());
                 ++takerbasic_ticks;
-                takerbasic_paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                takerbasic_paced = sim::clock::paced() + std::chrono::milliseconds(50);
                 worked = true;
             }
             return worked;

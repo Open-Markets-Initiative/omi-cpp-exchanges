@@ -20,9 +20,8 @@
 #include "OrderReplacedMessage.hpp"
 #include "OrderBookStateMessage.hpp"
 #include "EquilibriumPriceUpdateMessage.hpp"
-#include "../json/messages/debug_packet_json.hpp"
-#include "../json/messages/unsequenced_data_packet_json.hpp"
-#include "../json/messages/sequenced_data_packet_json.hpp"
+#include "../structs/ClientPacketHeader.hpp"
+#include "../structs/ServerPacketHeader.hpp"
 
 namespace odx::odxsecuritytoken::pts::itch::v1_2 {
 
@@ -42,9 +41,7 @@ inline std::ostream& operator<<(std::ostream& os, const server_packet_header& va
     return os;
 }
 
-inline std::ostream& operator<<(std::ostream& os, const debug_packet& msg) {
-    os << "tail=" << json::tail_to_json_string(msg)
-       ;
+inline std::ostream& operator<<(std::ostream& os, const debug_packet&) {
     return os;
 }
 
@@ -59,7 +56,6 @@ inline std::ostream& operator<<(std::ostream& os, const login_request_packet& ms
 
 inline std::ostream& operator<<(std::ostream& os, const unsequenced_data_packet& msg) {
     os << "unsequenced_message_type=\"" << msg.fields.unsequenced_message_type.get().value() << '"'
-       << ",tail=" << json::tail_to_json_string(msg)
        ;
     return os;
 }
@@ -79,7 +75,6 @@ inline std::ostream& operator<<(std::ostream& os, const login_rejected_packet& m
 
 inline std::ostream& operator<<(std::ostream& os, const sequenced_data_packet& msg) {
     os << "sequenced_message_type=\"" << itch_pts::sequenced_message_type::to_string(msg.fields.sequenced_message_type.get().value()) << '"'
-       << ",tail=" << json::tail_to_json_string(msg)
        ;
     return os;
 }

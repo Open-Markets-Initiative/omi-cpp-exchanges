@@ -3,6 +3,7 @@
 #include <ostream>
 #include <string_view>
 
+#include "../structs/MessageHeader.hpp"
 
 namespace odx::odxequities::matchingengine::ipc::v2026 {
 

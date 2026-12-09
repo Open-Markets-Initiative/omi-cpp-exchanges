@@ -1,7 +1,7 @@
 # Nasdaq Stock Market Open — the single binary
 
 One process. Every component runs on its own thread, and every link between them is a lock-free
-queue of framed Nasdaq.NsmEquities.MatchingEngine.Ipc.v2026 messages held in this process's own memory: a component hands
+queue of framed Nasdaq.NsmEquities.OpenMatchingEngine.Ipc.v2026 messages held in this process's own memory: a component hands
 bytes to a queue rather than calling the next component.
 
 ```

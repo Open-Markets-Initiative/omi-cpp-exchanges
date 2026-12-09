@@ -7,21 +7,23 @@
 #include "../types/ExecutionId.hpp"
 #include "../types/Symbol.hpp"
 #include "../types/BreakReason.hpp"
+#include "../types/AggressorExecutionId.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct trade_broken_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::aggressor_order_id aggressor_order_id;
-    ipc_matchingengine::resting_order_id resting_order_id;
-    ipc_matchingengine::execution_id execution_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::break_reason break_reason;
+    ipc_openmatchingengine::timestamp timestamp;
+    ipc_openmatchingengine::aggressor_order_id aggressor_order_id;
+    ipc_openmatchingengine::resting_order_id resting_order_id;
+    ipc_openmatchingengine::execution_id execution_id;
+    ipc_openmatchingengine::symbol symbol;
+    ipc_openmatchingengine::break_reason break_reason;
+    ipc_openmatchingengine::aggressor_execution_id aggressor_execution_id;
 
     // parse method
     static trade_broken_message* parse(std::byte* buffer) {
@@ -41,7 +43,8 @@ static_assert(offsetof(trade_broken_message, resting_order_id) == 16, "unexpecte
 static_assert(offsetof(trade_broken_message, execution_id) == 24, "unexpected offset of trade_broken_message::execution_id");
 static_assert(offsetof(trade_broken_message, symbol) == 32, "unexpected offset of trade_broken_message::symbol");
 static_assert(offsetof(trade_broken_message, break_reason) == 40, "unexpected offset of trade_broken_message::break_reason");
-static_assert(sizeof(trade_broken_message) == 41, "unexpected sizeof trade_broken_message");
+static_assert(offsetof(trade_broken_message, aggressor_execution_id) == 41, "unexpected offset of trade_broken_message::aggressor_execution_id");
+static_assert(sizeof(trade_broken_message) == 49, "unexpected sizeof trade_broken_message");
 
 #pragma pack(pop)
 }

@@ -14,26 +14,26 @@
 #include "../types/OrderState.hpp"
 #include "../types/Showing.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct order_replaced_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::replacement_id replacement_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::side side;
-    ipc_matchingengine::price price;
-    ipc_matchingengine::quantity quantity;
-    ipc_matchingengine::open_quantity open_quantity;
-    ipc_matchingengine::display display;
-    ipc_matchingengine::arrival arrival;
-    ipc_matchingengine::order_state order_state;
-    ipc_matchingengine::showing showing;
+    ipc_openmatchingengine::timestamp timestamp;
+    ipc_openmatchingengine::order_id order_id;
+    ipc_openmatchingengine::replacement_id replacement_id;
+    ipc_openmatchingengine::symbol symbol;
+    ipc_openmatchingengine::side side;
+    ipc_openmatchingengine::price price;
+    ipc_openmatchingengine::quantity quantity;
+    ipc_openmatchingengine::open_quantity open_quantity;
+    ipc_openmatchingengine::display display;
+    ipc_openmatchingengine::arrival arrival;
+    ipc_openmatchingengine::order_state order_state;
+    ipc_openmatchingengine::showing showing;
 
     // parse method
     static order_replaced_message* parse(std::byte* buffer) {

@@ -6,9 +6,14 @@
 #include "SystemEventMessage.hpp"
 #include "SecurityDirectoryMessage.hpp"
 #include "TradingStatusMessage.hpp"
+#include "RetailLiquidityIndicatorMessage.hpp"
+#include "OperationalHaltStatusMessage.hpp"
+#include "ShortSalePriceTestStatusMessage.hpp"
 #include "AddOrderMessage.hpp"
 #include "OrderDeleteMessage.hpp"
 #include "OrderExecutedMessage.hpp"
+#include "../structs/IextpHeader.hpp"
+#include "../structs/MessageHeader.hpp"
 
 namespace iex::iexequities::deepplus::iextp::v1_05 {
 
@@ -58,6 +63,31 @@ inline std::ostream& operator<<(std::ostream& os, const trading_status_message& 
        << ",timestamp=" << msg.fields.timestamp.get().value()
        << ",symbol=\"" << msg.fields.symbol.get_trimmed().value() << '"'
        << ",reason=\"" << msg.fields.reason.get_trimmed().value() << '"'
+       ;
+    return os;
+}
+
+inline std::ostream& operator<<(std::ostream& os, const retail_liquidity_indicator_message& msg) {
+    os << "retail_liquidity_indicator=\"" << iextp_deepplus::retail_liquidity_indicator::to_string(msg.fields.retail_liquidity_indicator.get().value()) << '"'
+       << ",timestamp=" << msg.fields.timestamp.get().value()
+       << ",symbol=\"" << msg.fields.symbol.get_trimmed().value() << '"'
+       ;
+    return os;
+}
+
+inline std::ostream& operator<<(std::ostream& os, const operational_halt_status_message& msg) {
+    os << "operational_halt_status=\"" << iextp_deepplus::operational_halt_status::to_string(msg.fields.operational_halt_status.get().value()) << '"'
+       << ",timestamp=" << msg.fields.timestamp.get().value()
+       << ",symbol=\"" << msg.fields.symbol.get_trimmed().value() << '"'
+       ;
+    return os;
+}
+
+inline std::ostream& operator<<(std::ostream& os, const short_sale_price_test_status_message& msg) {
+    os << "short_sale_price_test_status=\"" << iextp_deepplus::short_sale_price_test_status::to_string(msg.fields.short_sale_price_test_status.get().value()) << '"'
+       << ",timestamp=" << msg.fields.timestamp.get().value()
+       << ",symbol=\"" << msg.fields.symbol.get_trimmed().value() << '"'
+       << ",detail=\"" << iextp_deepplus::detail::to_string(msg.fields.detail.get().value()) << '"'
        ;
     return os;
 }

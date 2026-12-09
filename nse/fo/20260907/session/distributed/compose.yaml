@@ -37,6 +37,16 @@ services:
         ports:
             - "10910:10910"   # order entry
 
+    # The NnfDirect order entry, beside the venue's first: a firm outside sees it
+    # too, so it publishes a port to the host as well.
+    gatewaynnfdirect:
+        <<: *component
+        entrypoint: ["./nse_distributed_gatewaynnfdirect"]
+        labels:
+            nse.tier: "entry"
+        ports:
+            - "10930:10930"   # order entry
+
     # The book, on its own: what the venue matches should fail by itself.
     engine:
         <<: *component
@@ -94,6 +104,14 @@ services:
     takerbasic:
         <<: *component
         entrypoint: ["./nse_distributed_takerbasic"]
+        labels:
+            nse.tier: "clients"
+
+    # A trader of the venue's own: DirectMaker, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    directmaker:
+        <<: *component
+        entrypoint: ["./nse_distributed_directmaker"]
         labels:
             nse.tier: "clients"
 

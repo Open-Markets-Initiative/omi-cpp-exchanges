@@ -34,48 +34,50 @@
 #include "../types/MwcbLevel3.hpp"
 #include "../types/AverageDailyVolume.hpp"
 #include "../types/Listed.hpp"
+#include "../types/Engine.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct instrument_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::sequence sequence;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::locate locate;
-    ipc_matchingengine::reference reference;
-    ipc_matchingengine::round_lot round_lot;
-    ipc_matchingengine::round_lots_only round_lots_only;
-    ipc_matchingengine::market_category market_category;
-    ipc_matchingengine::financial_status financial_status;
-    ipc_matchingengine::issue_classification issue_classification;
-    ipc_matchingengine::issue_sub_type issue_sub_type;
-    ipc_matchingengine::authenticity authenticity;
-    ipc_matchingengine::short_sale_threshold short_sale_threshold;
-    ipc_matchingengine::short_sale_restricted short_sale_restricted;
-    ipc_matchingengine::reg_sho reg_sho;
-    ipc_matchingengine::ipo_flag ipo_flag;
-    ipc_matchingengine::ipo_price ipo_price;
-    ipc_matchingengine::luld_tier luld_tier;
-    ipc_matchingengine::luld_reference luld_reference;
-    ipc_matchingengine::luld_upper luld_upper;
-    ipc_matchingengine::luld_lower luld_lower;
-    ipc_matchingengine::etp_flag etp_flag;
-    ipc_matchingengine::etp_leverage etp_leverage;
-    ipc_matchingengine::inverse inverse;
-    ipc_matchingengine::market_maker market_maker;
-    ipc_matchingengine::primary_market_maker primary_market_maker;
-    ipc_matchingengine::market_maker_mode market_maker_mode;
-    ipc_matchingengine::market_participant_state market_participant_state;
-    ipc_matchingengine::mwcb_level_1 mwcb_level_1;
-    ipc_matchingengine::mwcb_level_2 mwcb_level_2;
-    ipc_matchingengine::mwcb_level_3 mwcb_level_3;
-    ipc_matchingengine::average_daily_volume average_daily_volume;
-    ipc_matchingengine::listed listed;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::sequence sequence;
+    ipc_sessionmatchingengine::symbol symbol;
+    ipc_sessionmatchingengine::locate locate;
+    ipc_sessionmatchingengine::reference reference;
+    ipc_sessionmatchingengine::round_lot round_lot;
+    ipc_sessionmatchingengine::round_lots_only round_lots_only;
+    ipc_sessionmatchingengine::market_category market_category;
+    ipc_sessionmatchingengine::financial_status financial_status;
+    ipc_sessionmatchingengine::issue_classification issue_classification;
+    ipc_sessionmatchingengine::issue_sub_type issue_sub_type;
+    ipc_sessionmatchingengine::authenticity authenticity;
+    ipc_sessionmatchingengine::short_sale_threshold short_sale_threshold;
+    ipc_sessionmatchingengine::short_sale_restricted short_sale_restricted;
+    ipc_sessionmatchingengine::reg_sho reg_sho;
+    ipc_sessionmatchingengine::ipo_flag ipo_flag;
+    ipc_sessionmatchingengine::ipo_price ipo_price;
+    ipc_sessionmatchingengine::luld_tier luld_tier;
+    ipc_sessionmatchingengine::luld_reference luld_reference;
+    ipc_sessionmatchingengine::luld_upper luld_upper;
+    ipc_sessionmatchingengine::luld_lower luld_lower;
+    ipc_sessionmatchingengine::etp_flag etp_flag;
+    ipc_sessionmatchingengine::etp_leverage etp_leverage;
+    ipc_sessionmatchingengine::inverse inverse;
+    ipc_sessionmatchingengine::market_maker market_maker;
+    ipc_sessionmatchingengine::primary_market_maker primary_market_maker;
+    ipc_sessionmatchingengine::market_maker_mode market_maker_mode;
+    ipc_sessionmatchingengine::market_participant_state market_participant_state;
+    ipc_sessionmatchingengine::mwcb_level_1 mwcb_level_1;
+    ipc_sessionmatchingengine::mwcb_level_2 mwcb_level_2;
+    ipc_sessionmatchingengine::mwcb_level_3 mwcb_level_3;
+    ipc_sessionmatchingengine::average_daily_volume average_daily_volume;
+    ipc_sessionmatchingengine::listed listed;
+    ipc_sessionmatchingengine::engine engine;
 
     // parse method
     static instrument_message* parse(std::byte* buffer) {
@@ -122,7 +124,8 @@ static_assert(offsetof(instrument_message, mwcb_level_2) == 83, "unexpected offs
 static_assert(offsetof(instrument_message, mwcb_level_3) == 91, "unexpected offset of instrument_message::mwcb_level_3");
 static_assert(offsetof(instrument_message, average_daily_volume) == 99, "unexpected offset of instrument_message::average_daily_volume");
 static_assert(offsetof(instrument_message, listed) == 107, "unexpected offset of instrument_message::listed");
-static_assert(sizeof(instrument_message) == 111, "unexpected sizeof instrument_message");
+static_assert(offsetof(instrument_message, engine) == 111, "unexpected offset of instrument_message::engine");
+static_assert(sizeof(instrument_message) == 112, "unexpected sizeof instrument_message");
 
 #pragma pack(pop)
 }

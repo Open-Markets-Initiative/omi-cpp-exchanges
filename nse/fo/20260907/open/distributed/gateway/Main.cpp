@@ -60,10 +60,12 @@ int main(int argc, char** argv) {
             [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
             [](const sim::ipc_ns::order_rested_message&) {},
             [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
-            [](const sim::ipc_ns::order_accepted_message&) {},
-            [](const sim::ipc_ns::order_eliminated_message&) {},
-            [](const sim::ipc_ns::order_refused_message&) {},
-            [](const sim::ipc_ns::order_replaced_message&) {});
+            [&](const sim::ipc_ns::order_accepted_message& a) { gateway.on_event(a); },
+            [&](const sim::ipc_ns::order_eliminated_message& e) { gateway.on_event(e); },
+            [&](const sim::ipc_ns::order_refused_message& j) { gateway.on_event(j); },
+            [&](const sim::ipc_ns::order_replaced_message& w) { gateway.on_event(w); },
+            [](const sim::ipc_ns::cancel_refused_message&) {},
+            [&](const sim::ipc_ns::order_triggered_message& g) { gateway.on_event(g); });
 
         // A session per trader process, against the link that carries it. To the gateway a
         // trader on a link is what a client on a socket is: somewhere to write bytes.

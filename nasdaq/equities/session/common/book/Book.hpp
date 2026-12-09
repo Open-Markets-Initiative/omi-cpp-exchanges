@@ -41,7 +41,8 @@ inline Order* Equities::rest_order(Key key, Side side, Price price, Quantity siz
 // body serves both, and the branch above says which it is called with.
 template <typename Held>
 inline void Equities::discard_order_from(Held& held, Price price, Order* node) {
-    Level* level = held.levels_locate(price);
+    const auto level_at = held.levels_find(price);
+    Level* level = held.levels_found(level_at);
 
     if (level == nullptr) {
         return;
@@ -55,7 +56,7 @@ inline void Equities::discard_order_from(Held& held, Price price, Order* node) {
     // the step the queue hung off goes with it: a ladder derives its best price from
     // its first entry, so one holding nothing would answer as the touch
     if (level->orders().empty()) {
-        held.levels_close(price);
+        held.levels_close(level_at);
     }
 }
 
@@ -114,8 +115,10 @@ inline void Equities::draw_order(const Routing& routed, Quantity by) {
 
 // OrderAdd: 5 statement(s)
 inline void Equities::order_add(OrderId orderId, Key key, Side side, Price price, Quantity qty) {
-    // routing/{OrderId}: applies only where nothing is held at this address
-    if (routing_locate(orderId) != nullptr) {
+    // routing/{OrderId}: applies only where nothing is held at this address, and makes the entry written below
+    const auto [routing_made, routing_vacant] = routing_claim(orderId);
+
+    if (!routing_vacant) {
         return;   // already held: a second one would leave the first with nothing routing to it
     }
 
@@ -123,7 +126,7 @@ inline void Equities::order_add(OrderId orderId, Key key, Side side, Price price
     Order* order_placed = rest_order(key, side, price, qty);
 
     // routing/{OrderId}: the id now routes to the member just rested
-    Routing& routing_entry = routing_open(orderId);
+    Routing& routing_entry = *routing_found(routing_made);
     routing_entry.order(order_placed);
     routing_entry.key(key);
     routing_entry.side(side);
@@ -136,7 +139,8 @@ inline OrderDeleteReport Equities::order_delete(OrderId orderId) {
     OrderDeleteReport report;
 
     // routing/{OrderId}: the subject, resolved by the id the message carries
-    Routing* routed = routing_locate(orderId);
+    const auto routed_at = routing_find(orderId);
+    Routing* routed = routing_found(routed_at);
 
     if (routed == nullptr) {
         return report;   // Ignore="true": routes nowhere
@@ -174,7 +178,7 @@ inline OrderDeleteReport Equities::order_delete(OrderId orderId) {
     discard_order(*routed);
 
     // routing/{OrderId}: the id no longer routes
-    routing_close(orderId);
+    routing_close(routed_at);   // where the Locate found it
 
     report.reported = true;
 
@@ -187,7 +191,8 @@ inline OrderExecuteReport Equities::order_execute(OrderId orderId, Quantity qty)
     OrderExecuteReport report;
 
     // routing/{OrderId}: the subject, resolved by the id the message carries
-    Routing* routed = routing_locate(orderId);
+    const auto routed_at = routing_find(orderId);
+    Routing* routed = routing_found(routed_at);
 
     if (routed == nullptr) {
         return report;   // Ignore="true": routes nowhere
@@ -233,7 +238,7 @@ inline OrderExecuteReport Equities::order_execute(OrderId orderId, Quantity qty)
 
         // and the id no longer routes: the member it resolved to is gone, and the
         // declaration has no verb for cascading one discard into its index
-        routing_close(orderId);
+        routing_close(routed_at);   // where the Locate found it
     }
 
     report.reported = true;
@@ -247,7 +252,8 @@ inline OrderReplaceReport Equities::order_replace(OrderId orderId, OrderId newOr
     OrderReplaceReport report;
 
     // routing/{OrderId}: the subject, resolved by the id the message carries
-    Routing* routed = routing_locate(orderId);
+    const auto routed_at = routing_find(orderId);
+    Routing* routed = routing_found(routed_at);
 
     if (routed == nullptr) {
         return report;   // Ignore="true": routes nowhere
@@ -273,7 +279,7 @@ inline OrderReplaceReport Equities::order_replace(OrderId orderId, OrderId newOr
     discard_order(*routed);
 
     // routing/{OrderId}: the id no longer routes
-    routing_close(orderId);
+    routing_close(routed_at);   // where the Locate found it
 
     // books/{Key}/sides/{Side}/levels/{Price}/orders/{Arrival}: rest a new member at the tail of its queue
     Order* order_placed = rest_order(key_held, side_held, price, qty);

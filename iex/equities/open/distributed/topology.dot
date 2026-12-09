@@ -36,6 +36,13 @@ digraph iex {
         deep [label = "deep\nfeed"];
         deepplus [label = "deepplus\nfeed"];
     }
+    subgraph cluster_recovery {
+        label = "recovery";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        topssnap [label = "topssnap\nreplay"];
+        deepsnap [label = "deepsnap\nreplay"];
+        deepplussnap [label = "deepplussnap\nreplay"];
+    }
     subgraph cluster_clients {
         label = "clients";
         style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
@@ -57,6 +64,9 @@ digraph iex {
     engine -> deep [label = "ipc Tcp"];
     engine -> tops [label = "ipc Tcp"];
     engine -> deepplus [label = "ipc Tcp"];
+    deep -> deepsnap [label = "messages Tcp"];
+    tops -> topssnap [label = "messages Tcp"];
+    deepplus -> deepplussnap [label = "messages Tcp"];
     gatewaymakerbasic -> makerbasic [label = "messages Tcp"];
     makerbasic -> gatewaymakerbasic [label = "messages Tcp"];
     gatewaytakerbasic -> takerbasic [label = "messages Tcp"];

@@ -14,10 +14,12 @@ struct time_in_force {
 
     enum class enum_type : char {
         day = '0',
-        at_the_opening = '2'
+        at_the_opening = '2',
+        at_the_close = '7'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 2> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 3> from_string_map = {{
+        {"At The Close", enum_type::at_the_close},
         {"At The Opening", enum_type::at_the_opening},
         {"Day", enum_type::day}
     }};
@@ -26,6 +28,7 @@ struct time_in_force {
         switch (value) {
             case enum_type::day: return "Day";
             case enum_type::at_the_opening: return "At The Opening";
+            case enum_type::at_the_close: return "At The Close";
             default: return "unknown";
         }
     }
@@ -68,7 +71,7 @@ struct time_in_force {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::at_the_opening);
+            set(enum_type::at_the_close);
     }
 
   protected:

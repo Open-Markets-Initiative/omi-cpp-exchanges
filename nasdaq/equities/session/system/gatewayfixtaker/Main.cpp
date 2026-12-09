@@ -37,17 +37,24 @@ int main(int argc, char** argv) {
         sim::RuntimeConfig cfg = sim::load_config(argc, argv);
 
         // The links, attached the way their names say.
-        sim::IpcRing to_clients_gatewayfixtaker("engine -> gatewayfixtaker", sim::IpcRing::End::Reads);
+        sim::IpcRing to_clients_gatewayfixtaker("outbound -> gatewayfixtaker", sim::IpcRing::End::Reads);
         sim::MessageRing from_fixtaker("fixtaker -> gatewayfixtaker", sim::MessageRing::End::Reads);
-        sim::IpcRing to_sequencer_gatewayfixtaker("gatewayfixtaker -> sequencer", sim::IpcRing::End::Writes);
+        sim::IpcRing to_sequencera_gatewayfixtaker("gatewayfixtaker -> sequencera", sim::IpcRing::End::Writes);
+        sim::IpcRing to_sequencerb_gatewayfixtaker("gatewayfixtaker -> sequencerb", sim::IpcRing::End::Writes);
         sim::MessageRing to_fixtaker("gatewayfixtaker -> fixtaker", sim::MessageRing::End::Writes);
 
         std::atomic<std::uint64_t> ipc_msgs{0};
 
         // FixTaker's gateway: each client's session reaches the engine as framed Ipc messages.
+        // Each order goes to the engine that trades its instrument, as the instrument store said it.
+        sim::Routes gatewayfixtaker_routes;
         auto gatewayfixtaker_emit = [&](const char* b, std::size_t n) {
             ipc_msgs.fetch_add(1, std::memory_order_relaxed);
-            sim::write_blocking(to_sequencer_gatewayfixtaker, b, n);
+            switch (gatewayfixtaker_routes.engine_of(std::string_view(b, n))) {
+                case 1: sim::write_blocking(to_sequencera_gatewayfixtaker, b, n); break;
+                case 2: sim::write_blocking(to_sequencerb_gatewayfixtaker, b, n); break;
+                default: std::printf("UNROUTED: an order for an instrument no engine was heard to trade\n"); break;
+            }
         };
         sim::orderentry::fix::Gateway<decltype(gatewayfixtaker_emit)> gatewayfixtaker(gatewayfixtaker_emit, 8, 8);
         gatewayfixtaker.allow("MAKER1", "maker10000");
@@ -110,13 +117,14 @@ int main(int argc, char** argv) {
         auto finished = [&] {
             return to_clients_gatewayfixtaker.finished(false)
                 && from_fixtaker.finished(false)
-                && to_sequencer_gatewayfixtaker.flushed()
+                && to_sequencera_gatewayfixtaker.flushed()
+                && to_sequencerb_gatewayfixtaker.flushed()
                 && to_fixtaker.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
-            worked = to_clients_gatewayfixtaker.read([&](std::string_view message) { gatewayfixtaker_events.on_message(message); }) || worked;
+            worked = to_clients_gatewayfixtaker.read([&](std::string_view message) { gatewayfixtaker_routes.heard(message); gatewayfixtaker_events.on_message(message); }) || worked;
             worked = from_fixtaker.read([&](std::string_view bytes) { gatewayfixtaker.on_bytes(fixtaker_client, bytes.data(), bytes.size()); }) || worked;
             worked = order_entry.poll([&](int fd, std::string_view bytes) {
                 gatewayfixtaker.on_bytes(sessions.at(fd), bytes.data(), bytes.size());
@@ -139,7 +147,8 @@ int main(int argc, char** argv) {
                 session = sessions.erase(session);
                 worked = true;
             }
-            to_sequencer_gatewayfixtaker.deliver();
+            to_sequencera_gatewayfixtaker.deliver();
+            to_sequencerb_gatewayfixtaker.deliver();
             to_fixtaker.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }

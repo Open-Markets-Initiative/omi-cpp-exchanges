@@ -12,6 +12,9 @@
 #include "../types/RestingDisplay.hpp"
 #include "../types/AggressorDisplay.hpp"
 #include "../types/ReplacedOrderId.hpp"
+#include "../types/EndsEvent.hpp"
+#include "../types/MarketSession.hpp"
+#include "../types/AggressorInstruction.hpp"
 
 namespace iex::iexequities::matchingengine::ipc::v2026 {
 
@@ -32,6 +35,9 @@ struct trade_message {
     ipc_matchingengine::resting_display resting_display;
     ipc_matchingengine::aggressor_display aggressor_display;
     ipc_matchingengine::replaced_order_id replaced_order_id;
+    ipc_matchingengine::ends_event ends_event;
+    ipc_matchingengine::market_session market_session;
+    ipc_matchingengine::aggressor_instruction aggressor_instruction;
 
     // parse method
     static trade_message* parse(std::byte* buffer) {
@@ -56,7 +62,10 @@ static_assert(offsetof(trade_message, auction) == 52, "unexpected offset of trad
 static_assert(offsetof(trade_message, resting_display) == 53, "unexpected offset of trade_message::resting_display");
 static_assert(offsetof(trade_message, aggressor_display) == 54, "unexpected offset of trade_message::aggressor_display");
 static_assert(offsetof(trade_message, replaced_order_id) == 55, "unexpected offset of trade_message::replaced_order_id");
-static_assert(sizeof(trade_message) == 63, "unexpected sizeof trade_message");
+static_assert(offsetof(trade_message, ends_event) == 63, "unexpected offset of trade_message::ends_event");
+static_assert(offsetof(trade_message, market_session) == 64, "unexpected offset of trade_message::market_session");
+static_assert(offsetof(trade_message, aggressor_instruction) == 65, "unexpected offset of trade_message::aggressor_instruction");
+static_assert(sizeof(trade_message) == 66, "unexpected sizeof trade_message");
 
 #pragma pack(pop)
 }

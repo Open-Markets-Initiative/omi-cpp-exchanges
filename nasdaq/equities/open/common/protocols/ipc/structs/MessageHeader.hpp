@@ -4,16 +4,16 @@
 #include "../types/MessageLength.hpp"
 #include "../types/MessageType.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct message_header {
 
-    ipc_matchingengine::message_length message_length;
-    ipc_matchingengine::message_type message_type;
+    ipc_openmatchingengine::message_length message_length;
+    ipc_openmatchingengine::message_type message_type;
 
     // parse method
     static message_header* parse(std::byte* buffer) {

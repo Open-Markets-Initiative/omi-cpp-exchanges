@@ -14,19 +14,22 @@ struct refusal_reason {
 
     enum class enum_type : char {
         other = 'O',
+        price_limit = 'L',
         not_allowed = 'R',
         type = 'T'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 3> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 4> from_string_map = {{
         {"Not Allowed", enum_type::not_allowed},
         {"Other", enum_type::other},
+        {"Price Limit", enum_type::price_limit},
         {"Type", enum_type::type}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
         switch (value) {
             case enum_type::other: return "Other";
+            case enum_type::price_limit: return "Price Limit";
             case enum_type::not_allowed: return "Not Allowed";
             case enum_type::type: return "Type";
             default: return "unknown";

@@ -152,6 +152,15 @@ int main(int argc, char** argv) {
                     itch.publish_message(reinterpret_cast<const char*>(&itch_trading_state), sizeof itch_trading_state);
                     sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_trading_state), sizeof itch_trading_state);
                 }
+                if ((static_cast<char>(s.announcement.get().value()) == '1' || static_cast<char>(s.announcement.get().value()) == '2' || static_cast<char>(s.announcement.get().value()) == '3' || static_cast<char>(s.announcement.get().value()) == '4' || static_cast<char>(s.announcement.get().value()) == '5' || static_cast<char>(s.announcement.get().value()) == '6' || static_cast<char>(s.announcement.get().value()) == '7' || static_cast<char>(s.announcement.get().value()) == '8')) {
+                    if (odx::odxsecuritytoken::pts::itch::v1_2::seconds_message itch_second{}; itch_seconds.due(s, itch_second)) {
+                        itch.publish_message(reinterpret_cast<const char*>(&itch_second), sizeof itch_second);
+                        sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_second), sizeof itch_second);
+                    }
+                    auto itch_order_book_state = sim::to_itch_order_book_state(s);
+                    itch.publish_message(reinterpret_cast<const char*>(&itch_order_book_state), sizeof itch_order_book_state);
+                    sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_order_book_state), sizeof itch_order_book_state);
+                }
                 itch.flush();
             },
             [&](const sim::ipc_ns::cross_completed_message& q) {
@@ -186,7 +195,8 @@ int main(int argc, char** argv) {
                     sim::write_blocking(to_itchtcp, reinterpret_cast<const char*>(&itch_equilibrium_none), sizeof itch_equilibrium_none);
                 }
                 itch.flush();
-            });
+            },
+            [](const sim::ipc_ns::cancel_refused_message&) {});
 
         std::printf("odx-itch: publishing to %s:%u\n", cfg.itch_feed.host.c_str(), (unsigned)cfg.itch_feed.port);
 

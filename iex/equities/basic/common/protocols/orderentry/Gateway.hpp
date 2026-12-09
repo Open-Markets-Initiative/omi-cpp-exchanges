@@ -135,6 +135,7 @@ inline ipc_ns::cancel_order_message to_fix_cancel_order(std::string_view m, cons
     (void)order;
     ipc_ns::cancel_order_message out{};
     out.order_id.set(static_cast<value_of<decltype(out.order_id)>>(order.id));
+    out.symbol.set(protocol::field(m, Tag::Symbol));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }

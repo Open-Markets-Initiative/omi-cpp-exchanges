@@ -7,19 +7,19 @@
 #include "../types/Price.hpp"
 #include "../types/OrderState.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct order_accepted_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::price price;
-    ipc_matchingengine::order_state order_state;
+    ipc_openmatchingengine::timestamp timestamp;
+    ipc_openmatchingengine::order_id order_id;
+    ipc_openmatchingengine::symbol symbol;
+    ipc_openmatchingengine::price price;
+    ipc_openmatchingengine::order_state order_state;
 
     // parse method
     static order_accepted_message* parse(std::byte* buffer) {

@@ -22,7 +22,7 @@
 
 namespace sim {
 
-namespace ipc_ns = nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_ns = nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 // The value a field is set with, for a mapped value that must be cast to it.
 template <typename Field>

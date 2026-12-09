@@ -37,17 +37,24 @@ int main(int argc, char** argv) {
         sim::RuntimeConfig cfg = sim::load_config(argc, argv);
 
         // The links, attached the way their names say.
-        sim::IpcSocket to_clients_gatewaytakerbasic("engine -> gatewaytakerbasic", sim::IpcSocket::End::Reads, cfg.to_clients_gatewaytakerbasic_link.host, cfg.to_clients_gatewaytakerbasic_link.port);
+        sim::IpcSocket to_clients_gatewaytakerbasic("outbound -> gatewaytakerbasic", sim::IpcSocket::End::Reads, cfg.to_clients_gatewaytakerbasic_link.host, cfg.to_clients_gatewaytakerbasic_link.port);
         sim::MessageSocket from_takerbasic("takerbasic -> gatewaytakerbasic", sim::MessageSocket::End::Reads, cfg.from_takerbasic_link.host, cfg.from_takerbasic_link.port);
-        sim::IpcSocket to_sequencer_gatewaytakerbasic("gatewaytakerbasic -> sequencer", sim::IpcSocket::End::Writes, cfg.to_sequencer_gatewaytakerbasic_link.host, cfg.to_sequencer_gatewaytakerbasic_link.port);
+        sim::IpcSocket to_sequencera_gatewaytakerbasic("gatewaytakerbasic -> sequencera", sim::IpcSocket::End::Writes, cfg.to_sequencera_gatewaytakerbasic_link.host, cfg.to_sequencera_gatewaytakerbasic_link.port);
+        sim::IpcSocket to_sequencerb_gatewaytakerbasic("gatewaytakerbasic -> sequencerb", sim::IpcSocket::End::Writes, cfg.to_sequencerb_gatewaytakerbasic_link.host, cfg.to_sequencerb_gatewaytakerbasic_link.port);
         sim::MessageSocket to_takerbasic("gatewaytakerbasic -> takerbasic", sim::MessageSocket::End::Writes, cfg.to_takerbasic_link.host, cfg.to_takerbasic_link.port);
 
         std::atomic<std::uint64_t> ipc_msgs{0};
 
         // TakerBasic's gateway: each client's session reaches the engine as framed Ipc messages.
+        // Each order goes to the engine that trades its instrument, as the instrument store said it.
+        sim::Routes gatewaytakerbasic_routes;
         auto gatewaytakerbasic_emit = [&](const char* b, std::size_t n) {
             ipc_msgs.fetch_add(1, std::memory_order_relaxed);
-            sim::write_blocking(to_sequencer_gatewaytakerbasic, b, n);
+            switch (gatewaytakerbasic_routes.engine_of(std::string_view(b, n))) {
+                case 1: sim::write_blocking(to_sequencera_gatewaytakerbasic, b, n); break;
+                case 2: sim::write_blocking(to_sequencerb_gatewaytakerbasic, b, n); break;
+                default: std::printf("UNROUTED: an order for an instrument no engine was heard to trade\n"); break;
+            }
         };
         sim::orderentry::Gateway<decltype(gatewaytakerbasic_emit)> gatewaytakerbasic(gatewaytakerbasic_emit, 2, 8);
         gatewaytakerbasic.allow("MAKER1", "maker10000");
@@ -110,13 +117,14 @@ int main(int argc, char** argv) {
         auto finished = [&] {
             return to_clients_gatewaytakerbasic.finished(false)
                 && from_takerbasic.finished(false)
-                && to_sequencer_gatewaytakerbasic.flushed()
+                && to_sequencera_gatewaytakerbasic.flushed()
+                && to_sequencerb_gatewaytakerbasic.flushed()
                 && to_takerbasic.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             bool worked = false;
-            worked = to_clients_gatewaytakerbasic.read([&](std::string_view message) { gatewaytakerbasic_events.on_message(message); }) || worked;
+            worked = to_clients_gatewaytakerbasic.read([&](std::string_view message) { gatewaytakerbasic_routes.heard(message); gatewaytakerbasic_events.on_message(message); }) || worked;
             worked = from_takerbasic.read([&](std::string_view bytes) { gatewaytakerbasic.on_bytes(takerbasic_client, bytes.data(), bytes.size()); }) || worked;
             worked = order_entry.poll([&](int fd, std::string_view bytes) {
                 gatewaytakerbasic.on_bytes(sessions.at(fd), bytes.data(), bytes.size());
@@ -139,12 +147,13 @@ int main(int argc, char** argv) {
                 session = sessions.erase(session);
                 worked = true;
             }
-            to_sequencer_gatewaytakerbasic.deliver();
+            to_sequencera_gatewaytakerbasic.deliver();
+            to_sequencerb_gatewaytakerbasic.deliver();
             to_takerbasic.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
 
-        if (to_clients_gatewaytakerbasic.gaps() > 0) std::printf("nasdaq-gatewaytakerbasic: %llu gap(s) on engine -> gatewaytakerbasic — messages were lost\n", (unsigned long long)to_clients_gatewaytakerbasic.gaps());
+        if (to_clients_gatewaytakerbasic.gaps() > 0) std::printf("nasdaq-gatewaytakerbasic: %llu gap(s) on outbound -> gatewaytakerbasic — messages were lost\n", (unsigned long long)to_clients_gatewaytakerbasic.gaps());
         if (from_takerbasic.gaps() > 0) std::printf("nasdaq-gatewaytakerbasic: %llu gap(s) on takerbasic -> gatewaytakerbasic — messages were lost\n", (unsigned long long)from_takerbasic.gaps());
         std::printf("nasdaq-gatewaytakerbasic: stopped — %llu to the engine, %zu open order(s)\n",
                     (unsigned long long)ipc_msgs.load(), gatewaytakerbasic.open_orders());

@@ -15,13 +15,18 @@ to its reader rather than handing on a stream with a hole in it. It does **not**
 serve a resume — that is what the recovery tier is for, and a second copy of it inside the link
 would be the wrong place for it.
 
-| Binary | Here | Machine | What it is |
-| --- | --- | --- | --- |
-| `nse_distributed_gateway` | `gateway/` | `entry` | order entry over Tcp, a session per client, the orders it has admitted |
-| `nse_distributed_engine` | `engine/` | `matching` | the book: it matches what it is sent and emits what happened |
-| `nse_distributed_mtbt` | `mtbt/` | `data` | the mtbt feed: engine events through its transforms, out as multicast and into the recording |
-| `nse_distributed_makerbasic` | `makerbasic/` | `clients` | the trader MakerBasic, a makerbasic trading through the venue's own order entry |
-| `nse_distributed_takerbasic` | `takerbasic/` | `clients` | the trader TakerBasic, a takerbasic trading through the venue's own order entry |
+| Binary | Here | Machine | Part | What it is | Reads | Writes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nse_distributed_gateway` | `gateway/` | `entry` | `Nse.NseFo.FuturesAndOptions.Open.Nnf.Gateway` | The gateway every client enters orders through in NNF 9.50 over Tcp. It admits an order entry, a modification and a cancellation request; refuses itself, with an Order Response, an entry or modification stating what the venue does not take - a book type it does not run, all-or-none, GTC, a good-till date, MF, MIT, a stop loss flag or trigger price out of place, or a quantity above the freeze of 600; writes the rest to the engine; and answers the client from the engine's events: an order confirmation, a modification confirmation, a trade confirmation to each side of a trade and as a stop loss order is triggered, a cancellation confirmation for an order cancelled or eliminated, and an Order Response for an entry or modification the engine refuses. | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_entry_request_message, order_modification_request_message, order_cancellation_request_message<br>`Nse.NseFo.MatchingEngine.Ipc.v2026.Open`: order_accepted_message, order_canceled_message, order_eliminated_message, order_refused_message, order_replaced_message, order_triggered_message, trade_message | `Nse.NseFo.MatchingEngine.Ipc.v2026.Open`: new_order_message, replace_order_message, cancel_order_message<br>`Nse.NseFo.OrderEntry.Nnf.v9.50`: order_confirmation_message, order_response_message, order_cancellation_confirmation_order_entry_body, order_modification_confirmation_message, trade_confirmation_message |
+| `nse_distributed_engine` | `engine/` | `matching` | — | the book: it matches what it is sent and emits what happened | — | — |
+| `nse_distributed_mtbt` | `mtbt/` | `data` | `Nse.NseFo.FuturesAndOptions.Open.Mtbt.Feed` | MTBT 7.1 over Udp multicast, one message per packet under the stream header: a new order as it rests in the book, every modification and cancellation - an order eliminated is published as cancelled - and every trade, each message made by the transforms from an event of the venue's engine. No recovery of the feed is served. | `Nse.NseFo.MatchingEngine.Ipc.v2026.Open`: order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, trade_message | `Nse.NseFo.Mtbt.Tbt.v7.1`: new_order_message, order_cancellation_message, order_modification_message, trade_message |
+| `nse_distributed_makerbasic` | `makerbasic/` | `clients` | `Nse.NseFo.FuturesAndOptions.Open.Participants` | The simulator's clients and traders of NSE Futures and Options Open: the two logins its NNF order entry admits, and the two traders that trade through them by their strategies, a maker and a taker. They are the simulator's own, not the venue's. | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_confirmation_message, order_response_message, order_cancellation_confirmation_order_entry_body, order_modification_confirmation_message, trade_confirmation_message | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_entry_request_message, order_modification_request_message, order_cancellation_request_message |
+| `nse_distributed_takerbasic` | `takerbasic/` | `clients` | `Nse.NseFo.FuturesAndOptions.Open.Participants` | The simulator's clients and traders of NSE Futures and Options Open: the two logins its NNF order entry admits, and the two traders that trade through them by their strategies, a maker and a taker. They are the simulator's own, not the venue's. | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_confirmation_message, order_response_message, order_cancellation_confirmation_order_entry_body, order_modification_confirmation_message, trade_confirmation_message | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_entry_request_message, order_modification_request_message, order_cancellation_request_message |
+
+A component a part runs is described as its part states it, in the part's own model: what it is, and
+the messages it reads and writes, each under the model it is a message of. A row naming no part is a
+component that is not a part of its own yet, so nothing states what it reads and writes; it is
+described as the generator builds it.
 
 ## The topology
 

@@ -29,21 +29,24 @@ int main(int argc, char** argv) {
         sim::RuntimeConfig cfg = sim::load_config(argc, argv);
 
         // The links, attached the way their names say.
-        sim::IpcRing from_store("store -> sequencer", sim::IpcRing::End::Writes);
+        sim::IpcRing from_storea("store -> sequencera", sim::IpcRing::End::Writes);
+        sim::IpcRing from_storeb("store -> sequencerb", sim::IpcRing::End::Writes);
 
-        auto emit = [&](std::size_t, const char* b, std::size_t n) { sim::write_blocking(from_store, b, n); };
+        auto emit = [&](std::size_t, const char* b, std::size_t n) { sim::write_blocking(from_storea, b, n); sim::write_blocking(from_storeb, b, n); };
         sim::components::Store<decltype(emit)> store(emit, sim::components::listed_or_stop(cfg.instruments_file, cfg.instruments_select));
         std::printf("nasdaq-store: listing %zu instrument(s)\n", store.listed());
 
         // Everything said on the first pass; after it, only what a link still owes its reader is handed on.
         sim::Stopping stopping("nasdaq-store");
         auto finished = [&] {
-            return from_store.flushed();
+            return from_storea.flushed()
+                && from_storeb.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
             const bool worked = store.step();
-            from_store.deliver();
+            from_storea.deliver();
+            from_storeb.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 

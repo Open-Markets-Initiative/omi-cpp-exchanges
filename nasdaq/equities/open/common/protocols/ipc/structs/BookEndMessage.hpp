@@ -5,17 +5,17 @@
 #include "../types/BookSequence.hpp"
 #include "../types/BookOrders.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct book_end_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::book_sequence book_sequence;
-    ipc_matchingengine::book_orders book_orders;
+    ipc_openmatchingengine::timestamp timestamp;
+    ipc_openmatchingengine::book_sequence book_sequence;
+    ipc_openmatchingengine::book_orders book_orders;
 
     // parse method
     static book_end_message* parse(std::byte* buffer) {

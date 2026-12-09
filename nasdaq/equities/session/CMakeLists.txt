@@ -95,13 +95,25 @@ add_executable(nasdaq_system_gatewayfixtaker system/gatewayfixtaker/Main.cpp)
 target_include_directories(nasdaq_system_gatewayfixtaker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_system_gatewayfixtaker PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(nasdaq_system_engine system/engine/Main.cpp)
-target_include_directories(nasdaq_system_engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
-target_link_libraries(nasdaq_system_engine PRIVATE Boost::program_options Threads::Threads)
+add_executable(nasdaq_system_enginea system/enginea/Main.cpp)
+target_include_directories(nasdaq_system_enginea PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_enginea PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(nasdaq_system_sequencer system/sequencer/Main.cpp)
-target_include_directories(nasdaq_system_sequencer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
-target_link_libraries(nasdaq_system_sequencer PRIVATE Boost::program_options Threads::Threads)
+add_executable(nasdaq_system_engineb system/engineb/Main.cpp)
+target_include_directories(nasdaq_system_engineb PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_engineb PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_system_outbound system/outbound/Main.cpp)
+target_include_directories(nasdaq_system_outbound PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_outbound PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_system_sequencera system/sequencera/Main.cpp)
+target_include_directories(nasdaq_system_sequencera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_sequencera PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_system_sequencerb system/sequencerb/Main.cpp)
+target_include_directories(nasdaq_system_sequencerb PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_sequencerb PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(nasdaq_system_store system/store/Main.cpp)
 target_include_directories(nasdaq_system_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
@@ -187,13 +199,25 @@ add_executable(nasdaq_distributed_gatewayfixtaker distributed/gatewayfixtaker/Ma
 target_include_directories(nasdaq_distributed_gatewayfixtaker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_distributed_gatewayfixtaker PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(nasdaq_distributed_engine distributed/engine/Main.cpp)
-target_include_directories(nasdaq_distributed_engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
-target_link_libraries(nasdaq_distributed_engine PRIVATE Boost::program_options Threads::Threads)
+add_executable(nasdaq_distributed_enginea distributed/enginea/Main.cpp)
+target_include_directories(nasdaq_distributed_enginea PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_enginea PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(nasdaq_distributed_sequencer distributed/sequencer/Main.cpp)
-target_include_directories(nasdaq_distributed_sequencer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
-target_link_libraries(nasdaq_distributed_sequencer PRIVATE Boost::program_options Threads::Threads)
+add_executable(nasdaq_distributed_engineb distributed/engineb/Main.cpp)
+target_include_directories(nasdaq_distributed_engineb PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_engineb PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_distributed_outbound distributed/outbound/Main.cpp)
+target_include_directories(nasdaq_distributed_outbound PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_outbound PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_distributed_sequencera distributed/sequencera/Main.cpp)
+target_include_directories(nasdaq_distributed_sequencera PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_sequencera PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_distributed_sequencerb distributed/sequencerb/Main.cpp)
+target_include_directories(nasdaq_distributed_sequencerb PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_sequencerb PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(nasdaq_distributed_store distributed/store/Main.cpp)
 target_include_directories(nasdaq_distributed_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})

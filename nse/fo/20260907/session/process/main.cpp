@@ -3,11 +3,15 @@
 // One process, one thread per component; every link between them is a queue of framed
 // Ipc messages, so a component hands bytes on instead of calling the next one:
 // clients --(Nse Nnf)--> [gateway] --(ipc)--> [engine]
+// clients --(Nse Nnf Direct)--> [NnfDirect gateway] --(ipc)--> [engine]
 // [engine] --(ipc)--> [gateway] client responses
 // [engine] --(ipc)--> [mtbt] Mtbt market data
 
 #include "protocols/orderentry/Gateway.hpp"
+#include "protocols/orderentry/nnfdirect/Gateway.hpp"
+#include "protocols/orderentry/nnfdirect/Router.hpp"
 #include "traders/Orders.hpp"
+#include "traders/nnfdirect/Orders.hpp"
 #include "traders/MakerBasic.hpp"
 #include "traders/TakerBasic.hpp"
 #include "protocols/marketdata/mtbt/PacketPublisher.hpp"
@@ -50,10 +54,11 @@ int main(int argc, char** argv) {
 
     std::puts("nse-simulator configuration (runtime simulator.ini):");
     std::printf("  order-entry  %s:%u\n", cfg.order_entry.host.c_str(), (unsigned)cfg.order_entry.port);
+    std::printf("  order-entry  %s:%u  NnfDirect\n", cfg.order_entry_nnfdirect.host.c_str(), (unsigned)cfg.order_entry_nnfdirect.port);
     std::printf("  feed Mtbt      %s:%u\n", cfg.mtbt_feed.host.c_str(), (unsigned)cfg.mtbt_feed.port);
     std::printf("  recording    dir=%s order-entry-log=%s market-data=%s\n", cfg.recording_directory.c_str(), "on", "on");
 
-    // Market-data feed servers — segments tee to the recorder, Snap server, and real UDP multicast.
+    // Market-data feed servers — segments tee to the recorder and real UDP multicast.
     sim::MarketDataLog mtbt_rec("recordings/marketdata/Mtbt.dat");
     net::UdpMulticastPublisher mtbt_mc(cfg.mtbt_feed.host, cfg.mtbt_feed.port);
     sim::mtbt::PacketPublisher mtbt("1", [&](const char* s, std::size_t n) { mtbt_rec(s, n); mtbt_mc(s, n); });
@@ -67,8 +72,10 @@ int main(int argc, char** argv) {
     // The links between the components. One writer and one reader each: the engine fans
     // an event out by writing one queue per consumer, and takes one queue per producer.
     sim::IpcQueue to_engine("gateway -> engine");
+    sim::IpcQueue to_engine_gatewaynnfdirect("gatewaynnfdirect -> engine");
     sim::IpcQueue from_day("day -> engine");
     sim::IpcQueue to_clients("engine -> gateway");
+    sim::IpcQueue to_clients_gatewaynnfdirect("engine -> gatewaynnfdirect");
     sim::IpcQueue to_mtbt("engine -> mtbt");
 
     // Counted from several threads: what crossed the links, and what the engine matched.
@@ -102,13 +109,13 @@ int main(int argc, char** argv) {
         },
         [&](const sim::ipc_ns::order_canceled_message& c) {
             // order_canceled_message -> the feeds its transforms declare (NseFo.Session.Ipc.Transforms.xml).
-            if (c.price.get().has_value()) {
+            if (c.trigger_price.get().value() == 0 && c.price.get().has_value()) {
                 auto mtbt_order_cancellation = sim::to_mtbt_order_cancellation(c);
                 mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_cancellation), sizeof mtbt_order_cancellation);
                 sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_cancellation), sizeof mtbt_order_cancellation);
                 sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_cancellation), sizeof mtbt_order_cancellation);
             }
-            if (!c.price.get().has_value()) {
+            if (!c.price.get().has_value() && static_cast<char>(c.display.get().value()) != 'N') {
                 auto mtbt_order_cancellation_market = sim::to_mtbt_order_cancellation_market(c);
                 mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_cancellation_market), sizeof mtbt_order_cancellation_market);
                 sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_cancellation_market), sizeof mtbt_order_cancellation_market);
@@ -119,13 +126,13 @@ int main(int argc, char** argv) {
         [](const sim::ipc_ns::order_accepted_message&) {},
         [&](const sim::ipc_ns::order_eliminated_message& e) {
             // order_eliminated_message -> the feeds its transforms declare (NseFo.Session.Ipc.Transforms.xml).
-            if (e.price.get().has_value()) {
+            if (e.trigger_price.get().value() == 0 && e.price.get().has_value()) {
                 auto mtbt_order_elimination = sim::to_mtbt_order_elimination(e);
                 mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_elimination), sizeof mtbt_order_elimination);
                 sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_elimination), sizeof mtbt_order_elimination);
                 sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_elimination), sizeof mtbt_order_elimination);
             }
-            if (!e.price.get().has_value()) {
+            if (!e.price.get().has_value() && static_cast<char>(e.display.get().value()) != 'N') {
                 auto mtbt_order_elimination_market = sim::to_mtbt_order_elimination_market(e);
                 mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_elimination_market), sizeof mtbt_order_elimination_market);
                 sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_elimination_market), sizeof mtbt_order_elimination_market);
@@ -139,30 +146,38 @@ int main(int argc, char** argv) {
         [](const sim::ipc_ns::imbalance_indicated_message&) {},
         [&](const sim::ipc_ns::order_replaced_message& w) {
             // order_replaced_message -> the feeds its transforms declare (NseFo.Session.Ipc.Transforms.xml).
-            if (w.price.get().has_value()) {
+            if (w.trigger_price.get().value() == 0 && w.price.get().has_value()) {
                 auto mtbt_order_modification = sim::to_mtbt_order_modification(w);
                 mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_modification), sizeof mtbt_order_modification);
                 sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_modification), sizeof mtbt_order_modification);
                 sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_modification), sizeof mtbt_order_modification);
             }
-            if (!w.price.get().has_value()) {
+            if (!w.price.get().has_value() && static_cast<char>(w.display.get().value()) != 'N') {
                 auto mtbt_order_modification_market = sim::to_mtbt_order_modification_market(w);
                 mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_modification_market), sizeof mtbt_order_modification_market);
                 sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_modification_market), sizeof mtbt_order_modification_market);
                 sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_modification_market), sizeof mtbt_order_modification_market);
             }
+            if (w.trigger_price.get().value() != 0) {
+                auto mtbt_order_withheld = sim::to_mtbt_order_withheld(w);
+                mtbt.publish_message(reinterpret_cast<const char*>(&mtbt_order_withheld), sizeof mtbt_order_withheld);
+                sim::write_blocking(to_recovery, reinterpret_cast<const char*>(&mtbt_order_withheld), sizeof mtbt_order_withheld);
+                sim::write_blocking(to_snapshot, reinterpret_cast<const char*>(&mtbt_order_withheld), sizeof mtbt_order_withheld);
+            }
             mtbt.flush();
         },
-        [](const sim::ipc_ns::cancel_refused_message&) {});
+        [](const sim::ipc_ns::cancel_refused_message&) {},
+        [](const sim::ipc_ns::order_triggered_message&) {});
 
     // Order entry: each client's session reaches the engine as framed Ipc messages.
     auto gateway_emit = [&](const char* b, std::size_t n) {
         ipc_msgs.fetch_add(1, std::memory_order_relaxed);
         sim::write_blocking(to_engine, b, n);
     };
-    sim::orderentry::Gateway<decltype(gateway_emit)> gateway(gateway_emit);
+    sim::orderentry::Gateway<decltype(gateway_emit)> gateway(gateway_emit, 1, 2);
     gateway.allow("10001", "alice001");
     gateway.allow("10002", "bob00001");
+    gateway.allow("10003", "carol001");
 
     // The engine events the gateway answers, on the gateway's own thread.
     sim::IpcEventServer client_events(
@@ -176,12 +191,41 @@ int main(int argc, char** argv) {
         [](const sim::ipc_ns::cross_completed_message&) {},
         [](const sim::ipc_ns::imbalance_indicated_message&) {},
         [&](const sim::ipc_ns::order_replaced_message& w) { gateway.on_event(w); },
-        [&](const sim::ipc_ns::cancel_refused_message& k) { gateway.on_event(k); });
+        [&](const sim::ipc_ns::cancel_refused_message& k) { gateway.on_event(k); },
+        [&](const sim::ipc_ns::order_triggered_message& g) { gateway.on_event(g); });
+
+    // Order entry: each client's session reaches the engine as framed Ipc messages.
+    auto gatewaynnfdirect_emit = [&](const char* b, std::size_t n) {
+        ipc_msgs.fetch_add(1, std::memory_order_relaxed);
+        sim::write_blocking(to_engine_gatewaynnfdirect, b, n);
+    };
+    sim::orderentry::nnfdirect::Gateway<decltype(gatewaynnfdirect_emit)> gatewaynnfdirect(gatewaynnfdirect_emit, 2, 2);
+    gatewaynnfdirect.allow("10001", "alice001");
+    gatewaynnfdirect.allow("10002", "bob00001");
+    gatewaynnfdirect.allow("10003", "carol001");
+    // The boxes it admits: what each signs on with, and the keys its connection is sealed with.
+    gatewaynnfdirect.allow_box(1001u, "12345", "SESSKEY1", "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "a0a1a2a3a4a5a6a7", 1LL, "b0b1b2b3b4b5b6b7b8b9babb");
+
+    // The engine events the gateway answers, on the gateway's own thread.
+    sim::IpcEventServer gatewaynnfdirect_events(
+        [&](const sim::ipc_ns::trade_message& t) { gatewaynnfdirect.on_event(t); },
+        [](const sim::ipc_ns::order_rested_message&) {},
+        [&](const sim::ipc_ns::order_canceled_message& c) { gatewaynnfdirect.on_event(c); },
+        [&](const sim::ipc_ns::order_accepted_message& a) { gatewaynnfdirect.on_event(a); },
+        [&](const sim::ipc_ns::order_eliminated_message& e) { gatewaynnfdirect.on_event(e); },
+        [&](const sim::ipc_ns::order_refused_message& j) { gatewaynnfdirect.on_event(j); },
+        [](const sim::ipc_ns::phase_announced_message&) {},
+        [](const sim::ipc_ns::cross_completed_message&) {},
+        [](const sim::ipc_ns::imbalance_indicated_message&) {},
+        [&](const sim::ipc_ns::order_replaced_message& w) { gatewaynnfdirect.on_event(w); },
+        [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaynnfdirect.on_event(k); },
+        [&](const sim::ipc_ns::order_triggered_message& g) { gatewaynnfdirect.on_event(g); });
 
     // The engine's events, framed onto every consumer's queue.
     auto event_emit = [&](const char* b, std::size_t n) {
         ipc_events.fetch_add(1, std::memory_order_relaxed);
         sim::write_blocking(to_clients, b, n);
+        sim::write_blocking(to_clients_gatewaynnfdirect, b, n);
         sim::write_blocking(to_mtbt, b, n);
     };
     // The engine component, built the same way the per-component binaries build it:
@@ -203,7 +247,7 @@ int main(int argc, char** argv) {
     auto makerbasic_send = [&](const char* b, std::size_t n) { sim::write_blocking(from_makerbasic, b, n); };
     sim::traders::Trader<decltype(makerbasic_send)> makerbasic("MakerBasic", "10001", "alice001", makerbasic_send);
     const std::size_t makerbasic_client = gateway.connect([&](const char* b, std::size_t n) { sim::write_blocking(to_makerbasic, b, n); });
-    sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/10000, /*spread*/10, /*size*/100, /*levels*/3, /*tick*/1);
+    sim::traders::MakerBasic<std::remove_reference_t<decltype(makerbasic.orders())>> makerbasic_strategy(/*mid*/10000, /*spread*/10, /*size*/100, /*levels*/3, /*tick*/5);
     int makerbasic_ticks = 0;
     std::chrono::steady_clock::time_point makerbasic_paced{};   // when a served trader next orders
     sim::Turn makerbasic_turn;
@@ -218,10 +262,25 @@ int main(int argc, char** argv) {
     std::chrono::steady_clock::time_point takerbasic_paced{};   // when a served trader next orders
     sim::Turn takerbasic_turn;
     takerbasic.login();
+    sim::MessageQueue to_directmaker("gatewaynnfdirect -> directmaker");
+    sim::MessageQueue from_directmaker("directmaker -> gatewaynnfdirect");
+    auto directmaker_send = [&](const char* b, std::size_t n) { sim::write_blocking(from_directmaker, b, n); };
+    sim::traders::nnfdirect::Trader<decltype(directmaker_send)> directmaker("DirectMaker", "10003", "carol001", directmaker_send);
+    directmaker.through(1001u, "12345", "SESSKEY1", "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "a0a1a2a3a4a5a6a7", 1LL, "b0b1b2b3b4b5b6b7b8b9babb");
+    auto directmaker_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_directmaker, b, n); };
+    std::size_t directmaker_client = gatewaynnfdirect.connect(directmaker_reply);
+    sim::traders::MakerBasic<std::remove_reference_t<decltype(directmaker.orders())>> directmaker_strategy(/*mid*/10000, /*spread*/10, /*size*/100, /*levels*/3, /*tick*/5);
+    int directmaker_ticks = 0;
+    std::chrono::steady_clock::time_point directmaker_paced{};   // when a served trader next orders
+    sim::Turn directmaker_turn;
+    directmaker.login();
 
     // The listening socket belongs to the gateway thread; --serve is what opens it.
     std::unique_ptr<net::TcpServer> order_entry;
     std::map<int, std::size_t> sessions;
+    std::unique_ptr<net::TcpServer> gatewaynnfdirect_order_entry;
+    std::map<int, std::size_t> gatewaynnfdirect_sessions;
+    std::unique_ptr<sim::orderentry::nnfdirect::Router<decltype(gatewaynnfdirect)>> gatewaynnfdirect_router;   // where its boxes ask for it, over Tls
     std::unique_ptr<net::TcpServer> recovery_server;
     std::map<int, std::size_t> recovery_sessions;
     std::unique_ptr<net::TcpServer> snapshot_server;
@@ -230,6 +289,8 @@ int main(int argc, char** argv) {
         std::signal(SIGPIPE, SIG_IGN);   // a client hanging up must not kill the venue
         std::signal(SIGINT, on_interrupt);
         order_entry = std::make_unique<net::TcpServer>(cfg.order_entry.host, cfg.order_entry.port);
+        gatewaynnfdirect_order_entry = std::make_unique<net::TcpServer>(cfg.order_entry_nnfdirect.host, cfg.order_entry_nnfdirect.port);
+        gatewaynnfdirect_router = std::make_unique<sim::orderentry::nnfdirect::Router<decltype(gatewaynnfdirect)>>(gatewaynnfdirect, cfg.order_entry_nnfdirect_router_address, cfg.order_entry_nnfdirect.port, cfg.order_entry_nnfdirect_router.host, cfg.order_entry_nnfdirect_router.port, cfg.order_entry_nnfdirect_router_certificate, cfg.order_entry_nnfdirect_router_key);
         recovery_server = std::make_unique<net::TcpServer>(cfg.recovery_replay_host, cfg.recovery_replay_port);
         snapshot_server = std::make_unique<net::TcpServer>(cfg.snapshot_replay_host, cfg.snapshot_replay_port);
     }
@@ -238,6 +299,7 @@ int main(int argc, char** argv) {
     // the engine its book, each feed its publisher — nothing is shared but the queues.
     sim::Component engine_thread("engine", [&] {
         bool worked = engine_component.step(to_engine);
+        worked = engine_component.step(to_engine_gatewaynnfdirect) || worked;
         return engine_component.step(from_day) || worked;
     });
     sim::Component day_thread("day", [&] { return day_component.step(); });
@@ -300,6 +362,33 @@ int main(int argc, char** argv) {
         }, [&](int fd) { sessions.emplace(fd, gateway.connect([server = order_entry.get(), fd](const char* b, std::size_t n) { server->send(fd, b, n); })); }) || worked;
         return worked;
     });
+    sim::Component gatewaynnfdirect_thread("gatewaynnfdirect", [&] {
+        bool worked = to_clients_gatewaynnfdirect.read([&](std::string_view message) { gatewaynnfdirect_events.on_message(message); });
+        worked = from_directmaker.read([&](std::string_view bytes) { gatewaynnfdirect.on_bytes(directmaker_client, bytes.data(), bytes.size()); }) || worked;
+        if (gatewaynnfdirect_order_entry) worked = gatewaynnfdirect_order_entry->poll([&](int fd, std::string_view bytes) {
+            gatewaynnfdirect.on_bytes(gatewaynnfdirect_sessions.at(fd), bytes.data(), bytes.size());
+        }, [&](int fd) {
+            if (const auto gone = gatewaynnfdirect_sessions.find(fd); gone != gatewaynnfdirect_sessions.end()) {
+                gatewaynnfdirect.disconnect(gone->second);
+                gatewaynnfdirect_sessions.erase(gone);
+            }
+        }, [&](int fd) { gatewaynnfdirect_sessions.emplace(fd, gatewaynnfdirect.connect([server = gatewaynnfdirect_order_entry.get(), fd](const char* b, std::size_t n) { server->send(fd, b, n); })); }) || worked;
+        if (gatewaynnfdirect_router) worked = gatewaynnfdirect_router->poll() || worked;
+        gatewaynnfdirect.tick();
+        if (gatewaynnfdirect.ended(directmaker_client)) {
+            gatewaynnfdirect.disconnect(directmaker_client);
+            directmaker_client = gatewaynnfdirect.connect(directmaker_reply);
+            worked = true;
+        }
+        for (auto session = gatewaynnfdirect_sessions.begin(); session != gatewaynnfdirect_sessions.end(); ) {
+            if (!gatewaynnfdirect.ended(session->second)) { ++session; continue; }
+            if (gatewaynnfdirect_order_entry) gatewaynnfdirect_order_entry->close(session->first);
+            gatewaynnfdirect.disconnect(session->second);
+            session = gatewaynnfdirect_sessions.erase(session);
+            worked = true;
+        }
+        return worked;
+    });
     sim::Component makerbasic_thread("makerbasic", [&] {
         bool worked = to_makerbasic.read([&](std::string_view bytes) { makerbasic.on_bytes(bytes.data(), bytes.size()); });
         // A served venue runs free; the startup run takes turns, so it is the same every time.
@@ -338,38 +427,62 @@ int main(int argc, char** argv) {
         takerbasic_turn.taken();
         return true;
     });
+    sim::Component directmaker_thread("directmaker", [&] {
+        bool worked = to_directmaker.read([&](std::string_view bytes) { directmaker.on_bytes(bytes.data(), bytes.size()); });
+        // A served venue runs free; the startup run takes turns, so it is the same every time.
+        // Served, the trader takes in what has arrived on every pass and orders at its own pace,
+        // twenty times a second: sleeping in the step would leave the venue's answers waiting.
+        if (serve) {
+            if (directmaker.logged_in() && std::chrono::steady_clock::now() >= directmaker_paced) {
+                directmaker_strategy.step(directmaker.orders());
+                ++directmaker_ticks;
+                directmaker_paced = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                worked = true;
+            }
+            return worked;
+        }
+        if (!directmaker_turn.asked()) return worked;
+        if (directmaker.logged_in()) { directmaker_strategy.step(directmaker.orders()); ++directmaker_ticks; }
+        directmaker_turn.taken();
+        return true;
+    });
 
     engine_thread.start();
     day_thread.start();
     mtbt_thread.start();
     gateway_thread.start();
+    gatewaynnfdirect_thread.start();
     recovery_thread.start();
     snapshot_thread.start();
     makerbasic_thread.start();
     takerbasic_thread.start();
+    directmaker_thread.start();
 
     // The startup run, taken in turns: one trader acts, the venue settles, the next acts. The
     // same orders meet in the same order every time, whatever the threads' timing.
     if (!serve) {
         // Everyone is logged in before the first turn.
-        bool settled = sim::quiesce({ &to_engine, &to_clients, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000));
+        bool settled = sim::quiesce({ &to_engine, &to_engine_gatewaynnfdirect, &to_clients, &to_clients_gatewaynnfdirect, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_directmaker, &from_directmaker, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &gatewaynnfdirect_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &directmaker_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000));
         for (int tick = 0; tick < 20; ++tick) {
             for (const auto& scheduled : decltype(day_component)::schedule) {
                 if (!(tick == scheduled.tick)) continue;
                 day_component.request(scheduled);
-                settled = sim::quiesce({ &to_engine, &to_clients, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_engine, &to_engine_gatewaynnfdirect, &to_clients, &to_clients_gatewaynnfdirect, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_directmaker, &from_directmaker, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &gatewaynnfdirect_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &directmaker_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000)) && settled;
             }
             makerbasic_turn.ask();
             settled = makerbasic_turn.wait() && settled;
-            settled = sim::quiesce({ &to_engine, &to_clients, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_engine, &to_engine_gatewaynnfdirect, &to_clients, &to_clients_gatewaynnfdirect, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_directmaker, &from_directmaker, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &gatewaynnfdirect_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &directmaker_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000)) && settled;
             takerbasic_turn.ask();
             settled = takerbasic_turn.wait() && settled;
-            settled = sim::quiesce({ &to_engine, &to_clients, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_engine, &to_engine_gatewaynnfdirect, &to_clients, &to_clients_gatewaynnfdirect, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_directmaker, &from_directmaker, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &gatewaynnfdirect_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &directmaker_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000)) && settled;
+            directmaker_turn.ask();
+            settled = directmaker_turn.wait() && settled;
+            settled = sim::quiesce({ &to_engine, &to_engine_gatewaynnfdirect, &to_clients, &to_clients_gatewaynnfdirect, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_directmaker, &from_directmaker, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &gatewaynnfdirect_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &directmaker_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000)) && settled;
         }
         for (const auto& scheduled : decltype(day_component)::schedule) {
             if (!(scheduled.tick >= 20)) continue;
             day_component.request(scheduled);
-            settled = sim::quiesce({ &to_engine, &to_clients, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000)) && settled;
+            settled = sim::quiesce({ &to_engine, &to_engine_gatewaynnfdirect, &to_clients, &to_clients_gatewaynnfdirect, &from_day, &to_mtbt, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_directmaker, &from_directmaker, &to_recovery, &to_snapshot }, { &engine_thread, &gateway_thread, &gatewaynnfdirect_thread, &day_thread, &mtbt_thread, &makerbasic_thread, &takerbasic_thread, &directmaker_thread, &recovery_thread, &snapshot_thread }, std::chrono::milliseconds(5000)) && settled;
         }
         if (!settled)
             std::puts("nse-simulator: the run did not settle between turns — see the counts below");
@@ -390,13 +503,19 @@ int main(int argc, char** argv) {
     to_makerbasic.close();
     takerbasic_thread.stop();
     to_takerbasic.close();
+    directmaker_thread.stop();
+    to_directmaker.close();
     gateway_thread.stop();
     to_clients.close();
     from_makerbasic.close();
     from_takerbasic.close();
+    gatewaynnfdirect_thread.stop();
+    to_clients_gatewaynnfdirect.close();
+    from_directmaker.close();
     day_thread.stop();
     engine_thread.stop();
     to_engine.close();
+    to_engine_gatewaynnfdirect.close();
     from_day.close();
     mtbt_thread.stop();
     to_mtbt.close();
@@ -465,22 +584,30 @@ int main(int argc, char** argv) {
                     (unsigned long long)snapshot.seen(), served.answer == 1 ? "" : " (refused)", snapshot.held());
     }
 
-    std::printf("nse-simulator: trader %s (%s) entered %llu, canceled %llu, order_confirmation=%llu, order_cancellation_confirmation_order_entry_body=%llu, order_response=%llu, order_modification_confirmation=%llu, trade_confirmation=%llu\n",
+    std::printf("nse-simulator: trader %s (%s) entered %llu, canceled %llu, order_confirmation=%llu, order_response=%llu, order_cancellation_confirmation_order_entry_body=%llu, order_modification_confirmation=%llu, trade_confirmation=%llu\n",
                 makerbasic.name().c_str(), makerbasic.logged_in() ? "signed on" : "not signed on",
                 (unsigned long long)makerbasic.entered(), (unsigned long long)makerbasic.canceled(),
             (unsigned long long)makerbasic.answers().order_confirmation_message,
-            (unsigned long long)makerbasic.answers().order_cancellation_confirmation_order_entry_body,
             (unsigned long long)makerbasic.answers().order_response_message,
+            (unsigned long long)makerbasic.answers().order_cancellation_confirmation_order_entry_body,
             (unsigned long long)makerbasic.answers().order_modification_confirmation_message,
             (unsigned long long)makerbasic.answers().trade_confirmation_message);
-    std::printf("nse-simulator: trader %s (%s) entered %llu, canceled %llu, order_confirmation=%llu, order_cancellation_confirmation_order_entry_body=%llu, order_response=%llu, order_modification_confirmation=%llu, trade_confirmation=%llu\n",
+    std::printf("nse-simulator: trader %s (%s) entered %llu, canceled %llu, order_confirmation=%llu, order_response=%llu, order_cancellation_confirmation_order_entry_body=%llu, order_modification_confirmation=%llu, trade_confirmation=%llu\n",
                 takerbasic.name().c_str(), takerbasic.logged_in() ? "signed on" : "not signed on",
                 (unsigned long long)takerbasic.entered(), (unsigned long long)takerbasic.canceled(),
             (unsigned long long)takerbasic.answers().order_confirmation_message,
-            (unsigned long long)takerbasic.answers().order_cancellation_confirmation_order_entry_body,
             (unsigned long long)takerbasic.answers().order_response_message,
+            (unsigned long long)takerbasic.answers().order_cancellation_confirmation_order_entry_body,
             (unsigned long long)takerbasic.answers().order_modification_confirmation_message,
             (unsigned long long)takerbasic.answers().trade_confirmation_message);
+    std::printf("nse-simulator: trader %s (%s) entered %llu, canceled %llu, order_confirmation=%llu, order_response=%llu, order_cancellation_confirmation_order_entry_body=%llu, order_modification_confirmation=%llu, trade_confirmation=%llu\n",
+                directmaker.name().c_str(), directmaker.logged_in() ? "signed on" : "not signed on",
+                (unsigned long long)directmaker.entered(), (unsigned long long)directmaker.canceled(),
+            (unsigned long long)directmaker.answers().order_confirmation_message,
+            (unsigned long long)directmaker.answers().order_response_message,
+            (unsigned long long)directmaker.answers().order_cancellation_confirmation_order_entry_body,
+            (unsigned long long)directmaker.answers().order_modification_confirmation_message,
+            (unsigned long long)directmaker.answers().trade_confirmation_message);
     std::printf("nse-simulator: %llu trades matched, ipc carried %llu order + %llu event messages\n",
                 (unsigned long long)trades.load(), (unsigned long long)ipc_msgs.load(), (unsigned long long)ipc_events.load());
     return 0;

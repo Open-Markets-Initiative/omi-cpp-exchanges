@@ -65,7 +65,7 @@
 namespace sim::orderentry {
 
 namespace protocol = ::nasdaq::nsmequities::orders::ouch::v5_0;
-namespace ipc_ns = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_ns = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 // The value a field is set with, for a mapped value that must be cast to it.
 template <typename Field>
@@ -639,7 +639,7 @@ inline protocol::order_executed_message to_ouch_executed_aggressor(const ipc_ns:
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'N': return 'R'; case 'A': return 'i'; case 'E': return 'n'; case 'M': return 'O'; case 'L': return 'C'; case 'I': return 'H'; default: return value; } }(static_cast<char>(m.auction.get().value()))));
-    out.fields.match_number.set(m.execution_id.get().value());
+    out.fields.match_number.set(m.aggressor_execution_id.get().value());
     return out;
 }
 
@@ -653,7 +653,7 @@ inline protocol::order_executed_message to_ouch_executed_aggressor_midpoint(cons
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'N': return 'm'; case 'A': return 'i'; case 'E': return 'n'; case 'I': return 'H'; default: return value; } }(static_cast<char>(m.auction.get().value()))));
-    out.fields.match_number.set(m.execution_id.get().value());
+    out.fields.match_number.set(m.aggressor_execution_id.get().value());
     return out;
 }
 
@@ -678,7 +678,7 @@ inline protocol::broken_trade_message to_ouch_broken_aggressor(const ipc_ns::tra
     out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
     out.fields.clordid.set((order.replaced_id != 0 ? order.replace.fields.clordid.get().value() : order.entered.clordid.get().value()));
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
-    out.fields.match_number.set(m.execution_id.get().value());
+    out.fields.match_number.set(m.aggressor_execution_id.get().value());
     out.fields.broken_trade_reason.set(static_cast<value_of<decltype(out.fields.broken_trade_reason)>>(static_cast<char>(m.break_reason.get().value())));
     return out;
 }
@@ -1663,7 +1663,7 @@ public:
     // The engine's phase_announced_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::phase_announced_message& m) {
         if (const auto heard = m.announcement.get().value(); static_cast<char>(heard) == 'O' || static_cast<char>(heard) == 'S' || static_cast<char>(heard) == 'Q' || static_cast<char>(heard) == 'M' || static_cast<char>(heard) == 'E' || static_cast<char>(heard) == 'C') heard_phase_announced_message_announcement_ = static_cast<std::int64_t>(heard);   // the latest it said of those the order entry keeps, which a client risk control reads
-        if (static_cast<char>(m.announcement.get().value()) == 'S' && m.symbol.get_trimmed().value() == "ZVZZT") respond(to_ouch_start_of_day(m));
+        if (static_cast<char>(m.announcement.get().value()) == 'S' && m.symbol.get_trimmed().value() == "ZXZZT") respond(to_ouch_start_of_day(m));
         if (static_cast<char>(m.announcement.get().value()) == 'C' && m.symbol.get_trimmed().value() == "ZXZZT") { respond(to_ouch_end_of_day(m)); for (const auto& held : clients_) held.second->session.end_of_session(); }
     }
 

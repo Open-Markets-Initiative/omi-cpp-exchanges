@@ -151,6 +151,10 @@ public:
         }
     }
 
+    // Has everything sent to a client gone to its socket? A caller ending a session it has served
+    // closes the connection only then, so nothing it served is cut short.
+    bool drained(int client) const { return pending_.find(client) == pending_.end(); }
+
     // For a caller that keeps nothing per connection.
     template <typename Handler>
     bool poll(Handler handler) { return poll(handler, [](int) {}); }

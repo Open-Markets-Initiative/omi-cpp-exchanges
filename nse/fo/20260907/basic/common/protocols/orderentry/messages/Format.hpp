@@ -43,25 +43,25 @@ inline std::ostream& operator<<(std::ostream& os, const message_header& value) {
 
 inline std::ostream& operator<<(std::ostream& os, const sign_on_request_in_message& msg) {
     os << "user_id=" << msg.fields.user_id.get().value()
-       << ",password=\"" << msg.fields.password.get_trimmed().value() << '"'
-       << ",new_password=\"" << msg.fields.new_password.get_trimmed().value() << '"'
-       << ",trader_name=\"" << msg.fields.trader_name.get_trimmed().value() << '"'
+       << ",password=\"" << (msg.fields.password.get_trimmed().has_value() ? msg.fields.password.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",new_password=\"" << (msg.fields.new_password.get_trimmed().has_value() ? msg.fields.new_password.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",trader_name=\"" << (msg.fields.trader_name.get_trimmed().has_value() ? msg.fields.trader_name.get_trimmed().value() : std::string_view("null")) << '"'
        << ",last_password_change_date=" << msg.fields.last_password_change_date.get().value()
-       << ",broker_id=\"" << msg.fields.broker_id.get_trimmed().value() << '"'
+       << ",broker_id=\"" << (msg.fields.broker_id.get_trimmed().has_value() ? msg.fields.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
        << ",branch_id=" << msg.fields.branch_id.get().value()
        << ",version_number=" << msg.fields.version_number.get().value()
        << ",batch_2_start_time=" << msg.fields.batch_2_start_time.get().value()
-       << ",host_switch_context=\"" << msg.fields.host_switch_context.get().value() << '"'
-       << ",colour=\"" << msg.fields.colour.get_trimmed().value() << '"'
+       << ",host_switch_context=\"" << (msg.fields.host_switch_context.get().has_value() ? std::string(1, msg.fields.host_switch_context.get().value()) : std::string_view("null")) << '"'
+       << ",colour=\"" << (msg.fields.colour.get_trimmed().has_value() ? msg.fields.colour.get_trimmed().value() : std::string_view("null")) << '"'
        << ",user_type=" << msg.fields.user_type.get().value()
        << ",sequence_number=" << msg.fields.sequence_number.get().value()
        << ",ws_class_name=\"" << msg.fields.ws_class_name.get_trimmed().value() << '"'
-       << ",broker_status=\"" << msg.fields.broker_status.get().value() << '"'
-       << ",show_index=\"" << msg.fields.show_index.get().value() << '"'
+       << ",broker_status=\"" << (msg.fields.broker_status.get().has_value() ? std::string(1, msg.fields.broker_status.get().value()) : std::string_view("null")) << '"'
+       << ",show_index=\"" << (msg.fields.show_index.get().has_value() ? std::string(1, msg.fields.show_index.get().value()) : std::string_view("null")) << '"'
        << ",st_broker_eligibility_per_mkt=" << static_cast<unsigned>(msg.fields.st_broker_eligibility_per_mkt.get().value())
        << ",member_type=" << msg.fields.member_type.get().value()
-       << ",clearing_status=\"" << msg.fields.clearing_status.get().value() << '"'
-       << ",broker_name=\"" << msg.fields.broker_name.get_trimmed().value() << '"'
+       << ",clearing_status=\"" << (msg.fields.clearing_status.get().has_value() ? std::string(1, msg.fields.clearing_status.get().value()) : std::string_view("null")) << '"'
+       << ",broker_name=\"" << (msg.fields.broker_name.get_trimmed().has_value() ? msg.fields.broker_name.get_trimmed().value() : std::string_view("null")) << '"'
        ;
     return os;
 }
@@ -79,11 +79,11 @@ inline std::ostream& operator<<(std::ostream& os, const order_entry_request_mess
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
        << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
-       << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
-       << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
+       << ",order_entry_body.counter_party_broker_id=\"" << (msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.closeout_flag=\"" << (msg.fields.order_entry_body.closeout_flag.get().has_value() ? std::string(1, msg.fields.order_entry_body.closeout_flag.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.order_type=" << msg.fields.order_entry_body.order_type.get().value()
        << ",order_entry_body.order_number=" << msg.fields.order_entry_body.order_number.get().value()
-       << ",order_entry_body.account_number=\"" << msg.fields.order_entry_body.account_number.get_trimmed().value() << '"'
+       << ",order_entry_body.account_number=\"" << (msg.fields.order_entry_body.account_number.get_trimmed().has_value() ? msg.fields.order_entry_body.account_number.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.book_type=\"" << nnf_orderentry::book_type::to_string(msg.fields.order_entry_body.book_type.get().value()) << '"'
        << ",order_entry_body.buy_sell_indicator=\"" << nnf_orderentry::buy_sell_indicator::to_string(msg.fields.order_entry_body.buy_sell_indicator.get().value()) << '"'
        << ",order_entry_body.disclosed_volume=" << msg.fields.order_entry_body.disclosed_volume.get().value()
@@ -100,10 +100,10 @@ inline std::ostream& operator<<(std::ostream& os, const order_entry_request_mess
        << ",order_entry_body.st_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.st_order_flags.get().value())
        << ",order_entry_body.branch_id=" << msg.fields.order_entry_body.branch_id.get().value()
        << ",order_entry_body.trader_id=" << msg.fields.order_entry_body.trader_id.get().value()
-       << ",order_entry_body.broker_id=\"" << msg.fields.order_entry_body.broker_id.get_trimmed().value() << '"'
+       << ",order_entry_body.broker_id=\"" << (msg.fields.order_entry_body.broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.c_ord_filler=\"" << msg.fields.order_entry_body.c_ord_filler.get_trimmed().value() << '"'
        << ",order_entry_body.open_close=\"" << msg.fields.order_entry_body.open_close.get().value() << '"'
-       << ",order_entry_body.settlor=\"" << msg.fields.order_entry_body.settlor.get_trimmed().value() << '"'
+       << ",order_entry_body.settlor=\"" << (msg.fields.order_entry_body.settlor.get_trimmed().has_value() ? msg.fields.order_entry_body.settlor.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.pro_client_indicator=" << msg.fields.order_entry_body.pro_client_indicator.get().value()
        << ",order_entry_body.settlement_period=" << msg.fields.order_entry_body.settlement_period.get().value()
        << ",order_entry_body.additional_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.additional_order_flags.get().value())
@@ -129,11 +129,11 @@ inline std::ostream& operator<<(std::ostream& os, const order_modification_reque
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
        << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
-       << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
-       << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
+       << ",order_entry_body.counter_party_broker_id=\"" << (msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.closeout_flag=\"" << (msg.fields.order_entry_body.closeout_flag.get().has_value() ? std::string(1, msg.fields.order_entry_body.closeout_flag.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.order_type=" << msg.fields.order_entry_body.order_type.get().value()
        << ",order_entry_body.order_number=" << msg.fields.order_entry_body.order_number.get().value()
-       << ",order_entry_body.account_number=\"" << msg.fields.order_entry_body.account_number.get_trimmed().value() << '"'
+       << ",order_entry_body.account_number=\"" << (msg.fields.order_entry_body.account_number.get_trimmed().has_value() ? msg.fields.order_entry_body.account_number.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.book_type=\"" << nnf_orderentry::book_type::to_string(msg.fields.order_entry_body.book_type.get().value()) << '"'
        << ",order_entry_body.buy_sell_indicator=\"" << nnf_orderentry::buy_sell_indicator::to_string(msg.fields.order_entry_body.buy_sell_indicator.get().value()) << '"'
        << ",order_entry_body.disclosed_volume=" << msg.fields.order_entry_body.disclosed_volume.get().value()
@@ -150,10 +150,10 @@ inline std::ostream& operator<<(std::ostream& os, const order_modification_reque
        << ",order_entry_body.st_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.st_order_flags.get().value())
        << ",order_entry_body.branch_id=" << msg.fields.order_entry_body.branch_id.get().value()
        << ",order_entry_body.trader_id=" << msg.fields.order_entry_body.trader_id.get().value()
-       << ",order_entry_body.broker_id=\"" << msg.fields.order_entry_body.broker_id.get_trimmed().value() << '"'
+       << ",order_entry_body.broker_id=\"" << (msg.fields.order_entry_body.broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.c_ord_filler=\"" << msg.fields.order_entry_body.c_ord_filler.get_trimmed().value() << '"'
        << ",order_entry_body.open_close=\"" << msg.fields.order_entry_body.open_close.get().value() << '"'
-       << ",order_entry_body.settlor=\"" << msg.fields.order_entry_body.settlor.get_trimmed().value() << '"'
+       << ",order_entry_body.settlor=\"" << (msg.fields.order_entry_body.settlor.get_trimmed().has_value() ? msg.fields.order_entry_body.settlor.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.pro_client_indicator=" << msg.fields.order_entry_body.pro_client_indicator.get().value()
        << ",order_entry_body.settlement_period=" << msg.fields.order_entry_body.settlement_period.get().value()
        << ",order_entry_body.additional_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.additional_order_flags.get().value())
@@ -179,11 +179,11 @@ inline std::ostream& operator<<(std::ostream& os, const order_cancellation_reque
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
        << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
-       << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
-       << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
+       << ",order_entry_body.counter_party_broker_id=\"" << (msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.closeout_flag=\"" << (msg.fields.order_entry_body.closeout_flag.get().has_value() ? std::string(1, msg.fields.order_entry_body.closeout_flag.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.order_type=" << msg.fields.order_entry_body.order_type.get().value()
        << ",order_entry_body.order_number=" << msg.fields.order_entry_body.order_number.get().value()
-       << ",order_entry_body.account_number=\"" << msg.fields.order_entry_body.account_number.get_trimmed().value() << '"'
+       << ",order_entry_body.account_number=\"" << (msg.fields.order_entry_body.account_number.get_trimmed().has_value() ? msg.fields.order_entry_body.account_number.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.book_type=\"" << nnf_orderentry::book_type::to_string(msg.fields.order_entry_body.book_type.get().value()) << '"'
        << ",order_entry_body.buy_sell_indicator=\"" << nnf_orderentry::buy_sell_indicator::to_string(msg.fields.order_entry_body.buy_sell_indicator.get().value()) << '"'
        << ",order_entry_body.disclosed_volume=" << msg.fields.order_entry_body.disclosed_volume.get().value()
@@ -200,10 +200,10 @@ inline std::ostream& operator<<(std::ostream& os, const order_cancellation_reque
        << ",order_entry_body.st_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.st_order_flags.get().value())
        << ",order_entry_body.branch_id=" << msg.fields.order_entry_body.branch_id.get().value()
        << ",order_entry_body.trader_id=" << msg.fields.order_entry_body.trader_id.get().value()
-       << ",order_entry_body.broker_id=\"" << msg.fields.order_entry_body.broker_id.get_trimmed().value() << '"'
+       << ",order_entry_body.broker_id=\"" << (msg.fields.order_entry_body.broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.c_ord_filler=\"" << msg.fields.order_entry_body.c_ord_filler.get_trimmed().value() << '"'
        << ",order_entry_body.open_close=\"" << msg.fields.order_entry_body.open_close.get().value() << '"'
-       << ",order_entry_body.settlor=\"" << msg.fields.order_entry_body.settlor.get_trimmed().value() << '"'
+       << ",order_entry_body.settlor=\"" << (msg.fields.order_entry_body.settlor.get_trimmed().has_value() ? msg.fields.order_entry_body.settlor.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.pro_client_indicator=" << msg.fields.order_entry_body.pro_client_indicator.get().value()
        << ",order_entry_body.settlement_period=" << msg.fields.order_entry_body.settlement_period.get().value()
        << ",order_entry_body.additional_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.additional_order_flags.get().value())
@@ -224,23 +224,23 @@ inline std::ostream& operator<<(std::ostream& os, const exchange_portfolio_reque
 
 inline std::ostream& operator<<(std::ostream& os, const sign_on_request_out_message& msg) {
     os << "user_id=" << msg.fields.user_id.get().value()
-       << ",password=\"" << msg.fields.password.get_trimmed().value() << '"'
-       << ",new_password=\"" << msg.fields.new_password.get_trimmed().value() << '"'
-       << ",trader_name=\"" << msg.fields.trader_name.get_trimmed().value() << '"'
+       << ",password=\"" << (msg.fields.password.get_trimmed().has_value() ? msg.fields.password.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",new_password=\"" << (msg.fields.new_password.get_trimmed().has_value() ? msg.fields.new_password.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",trader_name=\"" << (msg.fields.trader_name.get_trimmed().has_value() ? msg.fields.trader_name.get_trimmed().value() : std::string_view("null")) << '"'
        << ",last_password_change_date=" << msg.fields.last_password_change_date.get().value()
-       << ",broker_id=\"" << msg.fields.broker_id.get_trimmed().value() << '"'
+       << ",broker_id=\"" << (msg.fields.broker_id.get_trimmed().has_value() ? msg.fields.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
        << ",branch_id=" << msg.fields.branch_id.get().value()
        << ",version_number=" << msg.fields.version_number.get().value()
        << ",end_time=" << msg.fields.end_time.get().value()
-       << ",colour=\"" << msg.fields.colour.get_trimmed().value() << '"'
+       << ",colour=\"" << (msg.fields.colour.get_trimmed().has_value() ? msg.fields.colour.get_trimmed().value() : std::string_view("null")) << '"'
        << ",user_type=" << msg.fields.user_type.get().value()
        << ",sequence_number=" << msg.fields.sequence_number.get().value()
-       << ",broker_status=\"" << msg.fields.broker_status.get().value() << '"'
-       << ",show_index=\"" << msg.fields.show_index.get().value() << '"'
+       << ",broker_status=\"" << (msg.fields.broker_status.get().has_value() ? std::string(1, msg.fields.broker_status.get().value()) : std::string_view("null")) << '"'
+       << ",show_index=\"" << (msg.fields.show_index.get().has_value() ? std::string(1, msg.fields.show_index.get().value()) : std::string_view("null")) << '"'
        << ",st_broker_eligibility_per_mkt=" << static_cast<unsigned>(msg.fields.st_broker_eligibility_per_mkt.get().value())
        << ",member_type=" << msg.fields.member_type.get().value()
-       << ",clearing_status=\"" << msg.fields.clearing_status.get().value() << '"'
-       << ",broker_name=\"" << msg.fields.broker_name.get_trimmed().value() << '"'
+       << ",clearing_status=\"" << (msg.fields.clearing_status.get().has_value() ? std::string(1, msg.fields.clearing_status.get().value()) : std::string_view("null")) << '"'
+       << ",broker_name=\"" << (msg.fields.broker_name.get_trimmed().has_value() ? msg.fields.broker_name.get_trimmed().value() : std::string_view("null")) << '"'
        ;
     return os;
 }
@@ -264,11 +264,11 @@ inline std::ostream& operator<<(std::ostream& os, const order_confirmation_messa
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
        << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
-       << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
-       << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
+       << ",order_entry_body.counter_party_broker_id=\"" << (msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.closeout_flag=\"" << (msg.fields.order_entry_body.closeout_flag.get().has_value() ? std::string(1, msg.fields.order_entry_body.closeout_flag.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.order_type=" << msg.fields.order_entry_body.order_type.get().value()
        << ",order_entry_body.order_number=" << msg.fields.order_entry_body.order_number.get().value()
-       << ",order_entry_body.account_number=\"" << msg.fields.order_entry_body.account_number.get_trimmed().value() << '"'
+       << ",order_entry_body.account_number=\"" << (msg.fields.order_entry_body.account_number.get_trimmed().has_value() ? msg.fields.order_entry_body.account_number.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.book_type=\"" << nnf_orderentry::book_type::to_string(msg.fields.order_entry_body.book_type.get().value()) << '"'
        << ",order_entry_body.buy_sell_indicator=\"" << nnf_orderentry::buy_sell_indicator::to_string(msg.fields.order_entry_body.buy_sell_indicator.get().value()) << '"'
        << ",order_entry_body.disclosed_volume=" << msg.fields.order_entry_body.disclosed_volume.get().value()
@@ -285,10 +285,10 @@ inline std::ostream& operator<<(std::ostream& os, const order_confirmation_messa
        << ",order_entry_body.st_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.st_order_flags.get().value())
        << ",order_entry_body.branch_id=" << msg.fields.order_entry_body.branch_id.get().value()
        << ",order_entry_body.trader_id=" << msg.fields.order_entry_body.trader_id.get().value()
-       << ",order_entry_body.broker_id=\"" << msg.fields.order_entry_body.broker_id.get_trimmed().value() << '"'
+       << ",order_entry_body.broker_id=\"" << (msg.fields.order_entry_body.broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.c_ord_filler=\"" << msg.fields.order_entry_body.c_ord_filler.get_trimmed().value() << '"'
        << ",order_entry_body.open_close=\"" << msg.fields.order_entry_body.open_close.get().value() << '"'
-       << ",order_entry_body.settlor=\"" << msg.fields.order_entry_body.settlor.get_trimmed().value() << '"'
+       << ",order_entry_body.settlor=\"" << (msg.fields.order_entry_body.settlor.get_trimmed().has_value() ? msg.fields.order_entry_body.settlor.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.pro_client_indicator=" << msg.fields.order_entry_body.pro_client_indicator.get().value()
        << ",order_entry_body.settlement_period=" << msg.fields.order_entry_body.settlement_period.get().value()
        << ",order_entry_body.additional_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.additional_order_flags.get().value())
@@ -314,11 +314,11 @@ inline std::ostream& operator<<(std::ostream& os, const order_modification_confi
        << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
        << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
-       << ",order_entry_body.counter_party_broker_id=\"" << msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() << '"'
-       << ",order_entry_body.closeout_flag=\"" << msg.fields.order_entry_body.closeout_flag.get().value() << '"'
+       << ",order_entry_body.counter_party_broker_id=\"" << (msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.closeout_flag=\"" << (msg.fields.order_entry_body.closeout_flag.get().has_value() ? std::string(1, msg.fields.order_entry_body.closeout_flag.get().value()) : std::string_view("null")) << '"'
        << ",order_entry_body.order_type=" << msg.fields.order_entry_body.order_type.get().value()
        << ",order_entry_body.order_number=" << msg.fields.order_entry_body.order_number.get().value()
-       << ",order_entry_body.account_number=\"" << msg.fields.order_entry_body.account_number.get_trimmed().value() << '"'
+       << ",order_entry_body.account_number=\"" << (msg.fields.order_entry_body.account_number.get_trimmed().has_value() ? msg.fields.order_entry_body.account_number.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.book_type=\"" << nnf_orderentry::book_type::to_string(msg.fields.order_entry_body.book_type.get().value()) << '"'
        << ",order_entry_body.buy_sell_indicator=\"" << nnf_orderentry::buy_sell_indicator::to_string(msg.fields.order_entry_body.buy_sell_indicator.get().value()) << '"'
        << ",order_entry_body.disclosed_volume=" << msg.fields.order_entry_body.disclosed_volume.get().value()
@@ -335,10 +335,10 @@ inline std::ostream& operator<<(std::ostream& os, const order_modification_confi
        << ",order_entry_body.st_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.st_order_flags.get().value())
        << ",order_entry_body.branch_id=" << msg.fields.order_entry_body.branch_id.get().value()
        << ",order_entry_body.trader_id=" << msg.fields.order_entry_body.trader_id.get().value()
-       << ",order_entry_body.broker_id=\"" << msg.fields.order_entry_body.broker_id.get_trimmed().value() << '"'
+       << ",order_entry_body.broker_id=\"" << (msg.fields.order_entry_body.broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.c_ord_filler=\"" << msg.fields.order_entry_body.c_ord_filler.get_trimmed().value() << '"'
        << ",order_entry_body.open_close=\"" << msg.fields.order_entry_body.open_close.get().value() << '"'
-       << ",order_entry_body.settlor=\"" << msg.fields.order_entry_body.settlor.get_trimmed().value() << '"'
+       << ",order_entry_body.settlor=\"" << (msg.fields.order_entry_body.settlor.get_trimmed().has_value() ? msg.fields.order_entry_body.settlor.get_trimmed().value() : std::string_view("null")) << '"'
        << ",order_entry_body.pro_client_indicator=" << msg.fields.order_entry_body.pro_client_indicator.get().value()
        << ",order_entry_body.settlement_period=" << msg.fields.order_entry_body.settlement_period.get().value()
        << ",order_entry_body.additional_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.additional_order_flags.get().value())
@@ -369,7 +369,7 @@ inline std::ostream& operator<<(std::ostream& os, const spread_order_response_me
        << ",spread_order_body.op_broker_id_1=\"" << msg.fields.spread_order_body.op_broker_id_1.get_trimmed().value() << '"'
        << ",spread_order_body.order_type_1=" << msg.fields.spread_order_body.order_type_1.get().value()
        << ",spread_order_body.order_number_1=" << msg.fields.spread_order_body.order_number_1.get().value()
-       << ",spread_order_body.account_number_1=\"" << msg.fields.spread_order_body.account_number_1.get_trimmed().value() << '"'
+       << ",spread_order_body.account_number_1=\"" << (msg.fields.spread_order_body.account_number_1.get_trimmed().has_value() ? msg.fields.spread_order_body.account_number_1.get_trimmed().value() : std::string_view("null")) << '"'
        << ",spread_order_body.book_type_1=\"" << nnf_orderentry::book_type_1::to_string(msg.fields.spread_order_body.book_type_1.get().value()) << '"'
        << ",spread_order_body.buy_sell_1=" << msg.fields.spread_order_body.buy_sell_1.get().value()
        << ",spread_order_body.disclosed_vol_1=" << msg.fields.spread_order_body.disclosed_vol_1.get().value()
@@ -389,7 +389,7 @@ inline std::ostream& operator<<(std::ostream& os, const spread_order_response_me
        << ",spread_order_body.broker_id_1=\"" << msg.fields.spread_order_body.broker_id_1.get_trimmed().value() << '"'
        << ",spread_order_body.c_ord_filler=\"" << msg.fields.spread_order_body.c_ord_filler.get_trimmed().value() << '"'
        << ",spread_order_body.open_close_1=\"" << msg.fields.spread_order_body.open_close_1.get().value() << '"'
-       << ",spread_order_body.settlor_1=\"" << msg.fields.spread_order_body.settlor_1.get_trimmed().value() << '"'
+       << ",spread_order_body.settlor_1=\"" << (msg.fields.spread_order_body.settlor_1.get_trimmed().has_value() ? msg.fields.spread_order_body.settlor_1.get_trimmed().value() : std::string_view("null")) << '"'
        << ",spread_order_body.pro_client_1=" << msg.fields.spread_order_body.pro_client_1.get().value()
        << ",spread_order_body.settlement_period_1=" << msg.fields.spread_order_body.settlement_period_1.get().value()
        << ",spread_order_body.additional_order_flags=" << static_cast<unsigned>(msg.fields.spread_order_body.additional_order_flags.get().value())
@@ -426,9 +426,9 @@ inline std::ostream& operator<<(std::ostream& os, const spread_order_response_me
 
 inline std::ostream& operator<<(std::ostream& os, const trade_confirmation_message& msg) {
     os << "response_order_number=" << msg.fields.response_order_number.get().value()
-       << ",broker_id=\"" << msg.fields.broker_id.get_trimmed().value() << '"'
+       << ",broker_id=\"" << (msg.fields.broker_id.get_trimmed().has_value() ? msg.fields.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
        << ",trader_number=" << msg.fields.trader_number.get().value()
-       << ",account_number=\"" << msg.fields.account_number.get_trimmed().value() << '"'
+       << ",account_number=\"" << (msg.fields.account_number.get_trimmed().has_value() ? msg.fields.account_number.get_trimmed().value() : std::string_view("null")) << '"'
        << ",buy_sell_indicator=\"" << nnf_orderentry::buy_sell_indicator::to_string(msg.fields.buy_sell_indicator.get().value()) << '"'
        << ",original_volume=" << msg.fields.original_volume.get().value()
        << ",disclosed_volume=" << msg.fields.disclosed_volume.get().value()
@@ -460,7 +460,7 @@ inline std::ostream& operator<<(std::ostream& os, const trade_confirmation_messa
        << ",old_participant=\"" << msg.fields.old_participant.get_trimmed().value() << '"'
        << ",additional_order_flags=" << static_cast<unsigned>(msg.fields.additional_order_flags.get().value())
        << ",pan=\"" << msg.fields.pan.get_trimmed().value() << '"'
-       << ",old_pan=\"" << msg.fields.old_pan.get_trimmed().value() << '"'
+       << ",old_pan=\"" << (msg.fields.old_pan.get_trimmed().has_value() ? msg.fields.old_pan.get_trimmed().value() : std::string_view("null")) << '"'
        << ",algo_id=" << msg.fields.algo_id.get().value()
        << ",last_activity_reference=" << msg.fields.last_activity_reference.get().value()
        ;
@@ -479,7 +479,7 @@ inline std::ostream& operator<<(std::ostream& os, const exchange_portfolio_respo
        << ",portfolio_data.portfolio=\"" << msg.fields.portfolio_data.portfolio.get_trimmed().value() << '"'
        << ",portfolio_data.token=" << msg.fields.portfolio_data.token.get().value()
        << ",portfolio_data.last_update_dt_time=" << msg.fields.portfolio_data.last_update_dt_time.get().value()
-       << ",portfolio_data.delete_flag=\"" << nnf_orderentry::delete_flag::to_string(msg.fields.portfolio_data.delete_flag.get().value()) << '"'
+       << ",portfolio_data.delete_flag=\"" << (msg.fields.portfolio_data.delete_flag.get().has_value() ? nnf_orderentry::delete_flag::to_string(msg.fields.portfolio_data.delete_flag.get().value()) : std::string_view("null")) << '"'
        ;
     return os;
 }
@@ -492,7 +492,7 @@ inline std::ostream& operator<<(std::ostream& os, const error_response_message& 
 }
 
 inline std::ostream& operator<<(std::ostream& os, const branch_order_value_limit_update_response_message& msg) {
-    os << "broker_id=\"" << msg.fields.broker_id.get_trimmed().value() << '"'
+    os << "broker_id=\"" << (msg.fields.broker_id.get_trimmed().has_value() ? msg.fields.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
        << ",branch_id=" << msg.fields.branch_id.get().value()
        << ",branch_limits.branch_buy_value_limit=" << msg.fields.branch_limits.branch_buy_value_limit.get().value()
        << ",branch_limits.branch_sell_value_limit=" << msg.fields.branch_limits.branch_sell_value_limit.get().value()

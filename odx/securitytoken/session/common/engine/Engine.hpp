@@ -57,11 +57,18 @@ class Engine {
         Engine* self;
         void operator()(const matching::Order& order) const { sim::emit_refused(self->emit_, order, sim::Refusal::Phase); }
         void operator()(const matching::Order& order, sim::Refusal reason) const { sim::emit_refused(self->emit_, order, reason); }
+                  void cancel(std::uint64_t id) const { sim::emit_cancel_refused(self->emit_, id); }
+        // why the phase refused it, as its chart says
+        void operator()(const matching::Order& order, matching::Reason reason) const {
+            switch (reason) {
+                case matching::Reason::Limit: sim::emit_refused(self->emit_, order, sim::Refusal::Limit); return;
+            }
+        }
     };
 
     struct OnAnnounced {
         Engine* self;
-        void operator()(matching::Announcement announcement) const { sim::emit_announced(self->emit_, announcement); }
+        void operator()(matching::Announcement announcement) const { sim::emit_announced(self->emit_, announcement, self->book_.daily_upper(), self->book_.daily_lower()); }
     };
 
     struct OnCrossed {
@@ -80,7 +87,7 @@ public:
           trades_(trades),
           book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnEliminated{this}, OnAccepted{this}),
           day_(book_, OnRefused{this}, OnAnnounced{this}, OnCrossed{this}, OnIndicated{this}),
-          server_(day_, OnRefused{ this }) { day_.reference(sim::instrument_reference); }
+          server_(day_, OnRefused{ this }) { day_.reference(sim::instrument_reference);  book_.ticked(matching::Ticks{ { { 0, 100 }, { 3000000, 500 }, { 5000000, 1000 }, { 30000000, 5000 }, { 50000000, 10000 } } });  book_.referenced(sim::instrument_reference); }
 
     // The callbacks hold the component itself, so it stays where it was built.
     Engine(const Engine&)            = delete;

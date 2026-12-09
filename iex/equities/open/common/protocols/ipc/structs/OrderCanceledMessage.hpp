@@ -11,6 +11,8 @@
 #include "../types/PreventedQuantity.hpp"
 #include "../types/PreventedPrice.hpp"
 #include "../types/PreventedAgainst.hpp"
+#include "../types/EndsEvent.hpp"
+#include "../types/MarketSession.hpp"
 
 namespace iex::iexequities::matchingengine::ipc::v2026 {
 
@@ -30,6 +32,8 @@ struct order_canceled_message {
     ipc_matchingengine::prevented_quantity prevented_quantity;
     ipc_matchingengine::prevented_price prevented_price;
     ipc_matchingengine::prevented_against prevented_against;
+    ipc_matchingengine::ends_event ends_event;
+    ipc_matchingengine::market_session market_session;
 
     // parse method
     static order_canceled_message* parse(std::byte* buffer) {
@@ -53,7 +57,9 @@ static_assert(offsetof(order_canceled_message, prevented_display) == 27, "unexpe
 static_assert(offsetof(order_canceled_message, prevented_quantity) == 28, "unexpected offset of order_canceled_message::prevented_quantity");
 static_assert(offsetof(order_canceled_message, prevented_price) == 32, "unexpected offset of order_canceled_message::prevented_price");
 static_assert(offsetof(order_canceled_message, prevented_against) == 40, "unexpected offset of order_canceled_message::prevented_against");
-static_assert(sizeof(order_canceled_message) == 48, "unexpected sizeof order_canceled_message");
+static_assert(offsetof(order_canceled_message, ends_event) == 48, "unexpected offset of order_canceled_message::ends_event");
+static_assert(offsetof(order_canceled_message, market_session) == 49, "unexpected offset of order_canceled_message::market_session");
+static_assert(sizeof(order_canceled_message) == 50, "unexpected sizeof order_canceled_message");
 
 #pragma pack(pop)
 }

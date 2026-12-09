@@ -9,6 +9,8 @@
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
 #include "../types/TimeInForce.hpp"
+#include "../types/DisclosedQuantity.hpp"
+#include "../types/TriggerPrice.hpp"
 
 namespace nse::nsefo::matchingengine::ipc::v2026_open {
 
@@ -26,6 +28,8 @@ struct new_order_message {
     ipc_matchingengine::price price;
     ipc_matchingengine::quantity quantity;
     ipc_matchingengine::time_in_force time_in_force;
+    ipc_matchingengine::disclosed_quantity disclosed_quantity;
+    ipc_matchingengine::trigger_price trigger_price;
 
     // parse method
     static new_order_message* parse(std::byte* buffer) {
@@ -47,7 +51,9 @@ static_assert(offsetof(new_order_message, side) == 28, "unexpected offset of new
 static_assert(offsetof(new_order_message, price) == 29, "unexpected offset of new_order_message::price");
 static_assert(offsetof(new_order_message, quantity) == 37, "unexpected offset of new_order_message::quantity");
 static_assert(offsetof(new_order_message, time_in_force) == 41, "unexpected offset of new_order_message::time_in_force");
-static_assert(sizeof(new_order_message) == 42, "unexpected sizeof new_order_message");
+static_assert(offsetof(new_order_message, disclosed_quantity) == 42, "unexpected offset of new_order_message::disclosed_quantity");
+static_assert(offsetof(new_order_message, trigger_price) == 50, "unexpected offset of new_order_message::trigger_price");
+static_assert(sizeof(new_order_message) == 58, "unexpected sizeof new_order_message");
 
 #pragma pack(pop)
 }

@@ -8,6 +8,7 @@
 #include "../marketdata/itch/messages/PriceTickSizeMessage.hpp"
 #include "../marketdata/itch/messages/OrderbookDirectoryMessage.hpp"
 #include "../marketdata/itch/messages/TradingStateMessage.hpp"
+#include "../marketdata/itch/messages/OrderBookStateMessage.hpp"
 #include "../marketdata/itch/messages/SecondsMessage.hpp"
 #include "structs/OrderRestedMessage.hpp"
 #include "structs/TradeMessage.hpp"
@@ -55,18 +56,6 @@ inline std::int64_t listing_ticktable_number(std::string_view instrument) {
 // Each instrument's Decimals, as its listing states it.
 inline std::int64_t listing_decimals_number(std::string_view instrument) {
     if (instrument == "ST01") return std::int64_t{2};
-    return {};
-}
-
-// Each instrument's UpperLimit, as its listing states it.
-inline std::int64_t listing_upperlimit_number(std::string_view instrument) {
-    if (instrument == "ST01") return std::int64_t{250000};
-    return {};
-}
-
-// Each instrument's LowerLimit, as its listing states it.
-inline std::int64_t listing_lowerlimit_number(std::string_view instrument) {
-    if (instrument == "ST01") return std::int64_t{100};
     return {};
 }
 
@@ -247,14 +236,14 @@ inline odx::odxsecuritytoken::pts::itch::v1_2::orderbook_directory_message to_it
     out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listing_roundlot_number(m.orderbook.get_trimmed().value())));
     out.fields.price_tick_size_table_id.set(static_cast<std::remove_cvref_t<decltype(out.fields.price_tick_size_table_id.get().value())>>(listing_ticktable_number(m.orderbook.get_trimmed().value())));
     out.fields.price_decimals.set(static_cast<std::remove_cvref_t<decltype(out.fields.price_decimals.get().value())>>(listing_decimals_number(m.orderbook.get_trimmed().value())));
-    out.fields.upper_price_limit.set(static_cast<std::remove_cvref_t<decltype(out.fields.upper_price_limit.get().value())>>(listing_upperlimit_number(m.orderbook.get_trimmed().value())));
-    out.fields.lower_price_limit.set(static_cast<std::remove_cvref_t<decltype(out.fields.lower_price_limit.get().value())>>(listing_lowerlimit_number(m.orderbook.get_trimmed().value())));
     out.fields.restriction_of_market_order.set(static_cast<value_of<decltype(out.fields.restriction_of_market_order)>>('N'));
     out.fields.attention_flag.set(static_cast<value_of<decltype(out.fields.attention_flag)>>('N'));
     out.fields.termination_flag.set(static_cast<value_of<decltype(out.fields.termination_flag)>>('N'));
     out.fields.nanoseconds.set(static_cast<value_of<decltype(out.fields.nanoseconds)>>(((m.timestamp.get().value()) % 1000000000ULL)));
     out.fields.orderbook_id.set(m.orderbook.get().value());
     out.fields.exchange_symbol.set(m.orderbook.get().value());
+    out.fields.upper_price_limit.set(static_cast<value_of<decltype(out.fields.upper_price_limit)>>(m.upper_price_limit.get().value()));
+    out.fields.lower_price_limit.set(static_cast<value_of<decltype(out.fields.lower_price_limit)>>(m.lower_price_limit.get().value()));
     return out;
 }
 
@@ -265,6 +254,15 @@ inline odx::odxsecuritytoken::pts::itch::v1_2::trading_state_message to_itch_tra
     out.fields.nanoseconds.set(static_cast<value_of<decltype(out.fields.nanoseconds)>>(((m.timestamp.get().value()) % 1000000000ULL)));
     out.fields.orderbook_id.set(m.orderbook.get().value());
     out.fields.trading_state.set(static_cast<value_of<decltype(out.fields.trading_state)>>(static_cast<char>(m.announcement.get().value())));
+    return out;
+}
+
+// phase_announced_message -> itch:order_book_state_message  (OdxSecurityToken.Ipc.Transforms.xml: itch_order_book_state)
+inline odx::odxsecuritytoken::pts::itch::v1_2::order_book_state_message to_itch_order_book_state(const ipc_ns::phase_announced_message& m) {
+    odx::odxsecuritytoken::pts::itch::v1_2::order_book_state_message out{};
+    out.fields.nanoseconds.set(static_cast<value_of<decltype(out.fields.nanoseconds)>>(((m.timestamp.get().value()) % 1000000000ULL)));
+    out.fields.orderbook_id.set(m.orderbook.get().value());
+    out.fields.state_name.set(static_cast<value_of<decltype(out.fields.state_name)>>([](auto value) { switch (static_cast<long long>(value)) { case '1': return "PreOpen"; case '2': return "PreOpenNCP"; case '3': return "OpeningAuction"; case '4': return "Break"; case '5': return "PreClose"; case '6': return "PreCloseNCP"; case '7': return "ClosingAuction"; case '8': return "Closed"; default: return "PreOpen"; } }(m.announcement.get().value())));
     return out;
 }
 

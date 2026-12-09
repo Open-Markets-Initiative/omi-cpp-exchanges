@@ -66,10 +66,12 @@ start gatewaytakerbasic "$@"
 start engine "$@"
 start sequencer "$@"
 start store "$@"
-start day "$@"
 start tops "$@"
 start deep "$@"
 start deepplus "$@"
+start topssnap "$@"
+start deepsnap "$@"
+start deepplussnap "$@"
 start makerbasic "$@"
 start takerbasic "$@"
 
@@ -83,7 +85,7 @@ start takerbasic "$@"
 down() {
     trap - INT TERM
 
-    for index in 5 4 10 9 3 2 1 0 8 7 6; do
+    for index in 4 12 11 3 2 1 0 7 10 6 9 5 8; do
         pid="${pids[$index]}"
         name="${names[$index]}"
         if kill -0 "$pid" 2>/dev/null; then
@@ -112,7 +114,7 @@ down() {
 
 trap down INT TERM
 
-echo "launch: 11 components up — Ctrl-C to stop"
+echo "launch: 13 components up — Ctrl-C to stop"
 
 while :; do
     # A component that dies on its own takes the venue with it: a venue missing one of its parts

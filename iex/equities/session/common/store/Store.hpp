@@ -141,12 +141,12 @@ inline ipc_ns::instrument_message message_of(const Stated& s) {
             refuse(s, "it states no Flags, which its Instrument Message holds in Flags (a field marked Instrument = Flags) and cannot leave unstated");
         }
     }
-    {   // Round Lot: Instrument = RoundLot
+    {   // Round Lot: Instrument = Rules/RoundLot
         using held = std::remove_cvref_t<decltype(m.round_lot.get().value())>;
-        if (const std::string* text = stated(s, "RoundLot")) {
-            m.round_lot.set(whole<held>(s, "RoundLot", *text));
+        if (const std::string* text = stated(s, "Rules/RoundLot")) {
+            m.round_lot.set(whole<held>(s, "Rules/RoundLot", *text));
         } else {
-            refuse(s, "it states no RoundLot, which its Instrument Message holds in Round Lot (a field marked Instrument = RoundLot) and cannot leave unstated");
+            refuse(s, "it states no Rules/RoundLot, which its Instrument Message holds in Round Lot (a field marked Instrument = Rules/RoundLot) and cannot leave unstated");
         }
     }
     {   // Luld Tier: Instrument = LuldTier
@@ -169,6 +169,68 @@ inline ipc_ns::instrument_message message_of(const Stated& s) {
             }
         } else {
             refuse(s, "it states no LuldTier, which its Instrument Message holds in Luld Tier (a field marked Instrument = LuldTier) and cannot leave unstated");
+        }
+    }
+    {   // Short Sale Test: Instrument = State/ShortSaleTest
+        using held = std::remove_cvref_t<decltype(m.short_sale_test.get().value())>;
+        if (const std::string* text = stated(s, "State/ShortSaleTest")) {
+            if (*text == "False") {
+                m.short_sale_test.set(ipc_ns::short_sale_test::enum_type::not_in_effect);
+            } else if (*text == "True") {
+                m.short_sale_test.set(ipc_ns::short_sale_test::enum_type::in_effect);
+            } else {
+                refuse(s, "its State/ShortSaleTest is '" + *text + "', and no value of the Instrument Message's Short Sale Test is marked State/ShortSaleTest = it (they are marked False, True)");
+            }
+        } else {
+            refuse(s, "it states no State/ShortSaleTest, which its Instrument Message holds in Short Sale Test (a field marked Instrument = State/ShortSaleTest) and cannot leave unstated");
+        }
+    }
+    {   // Halted: Instrument = State/Halted
+        using held = std::remove_cvref_t<decltype(m.halted.get().value())>;
+        if (const std::string* text = stated(s, "State/Halted")) {
+            if (*text == "False") {
+                m.halted.set(ipc_ns::halted::enum_type::trading_on_iex);
+            } else if (*text == "True") {
+                m.halted.set(ipc_ns::halted::enum_type::trading_halted_across_all_us_equity_markets);
+            } else {
+                refuse(s, "its State/Halted is '" + *text + "', and no value of the Instrument Message's Halted is marked State/Halted = it (they are marked False, True)");
+            }
+        } else {
+            refuse(s, "it states no State/Halted, which its Instrument Message holds in Halted (a field marked Instrument = State/Halted) and cannot leave unstated");
+        }
+    }
+    {   // Operational Halt: Instrument = State/OperationalHalt
+        using held = std::remove_cvref_t<decltype(m.operational_halt.get().value())>;
+        if (const std::string* text = stated(s, "State/OperationalHalt")) {
+            if (*text == "False") {
+                m.operational_halt.set(ipc_ns::operational_halt::enum_type::not_operationally_halted_on_iex);
+            } else if (*text == "True") {
+                m.operational_halt.set(ipc_ns::operational_halt::enum_type::iex_specific_operational_trading_halt);
+            } else {
+                refuse(s, "its State/OperationalHalt is '" + *text + "', and no value of the Instrument Message's Operational Halt is marked State/OperationalHalt = it (they are marked False, True)");
+            }
+        } else {
+            refuse(s, "it states no State/OperationalHalt, which its Instrument Message holds in Operational Halt (a field marked Instrument = State/OperationalHalt) and cannot leave unstated");
+        }
+    }
+    {   // Retail Liquidity: Instrument = State/RetailLiquidity
+        using held = std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>;
+        if (const std::string* text = stated(s, "State/RetailLiquidity")) {
+            if (*text == "False") {
+                m.retail_liquidity.set(ipc_ns::retail_liquidity::enum_type::not_applicable);
+            } else {
+                refuse(s, "its State/RetailLiquidity is '" + *text + "', and no value of the Instrument Message's Retail Liquidity is marked State/RetailLiquidity = it (they are marked False)");
+            }
+        } else {
+            refuse(s, "it states no State/RetailLiquidity, which its Instrument Message holds in Retail Liquidity (a field marked Instrument = State/RetailLiquidity) and cannot leave unstated");
+        }
+    }
+    {   // Number Prefix: Instrument = NumberPrefix
+        using held = std::remove_cvref_t<decltype(m.number_prefix.get().value())>;
+        if (const std::string* text = stated(s, "NumberPrefix")) {
+            m.number_prefix.set(whole<held>(s, "NumberPrefix", *text));
+        } else {
+            refuse(s, "it states no NumberPrefix, which its Instrument Message holds in Number Prefix (a field marked Instrument = NumberPrefix) and cannot leave unstated");
         }
     }
     return m;
@@ -211,7 +273,7 @@ inline std::vector<Listed> listed(const std::string& given, const std::array<std
             }
             if (std::find(taken.begin(), taken.end(), std::pair{ selecting[at].board, symbol }) != taken.end()) refuse(*found, "[instruments] selects it twice");
             taken.emplace_back(selecting[at].board, symbol);
-            if (std::string_view{(*found).symbol} != sim::instrument_symbol) {
+            if (std::find(sim::instruments.begin(), sim::instruments.end(), std::string_view{(*found).symbol}) == sim::instruments.end()) {
                 refuse(*found, "it is selected, and the engine keeps no book of it: its books are the instruments its declaration lists, and the store lists none other");
             }
             listing.push_back(Listed{ selecting[at].engine, message_of(*found) });

@@ -2,7 +2,10 @@
 
 #include "../marketdata/deepplus/messages/SystemEventMessage.hpp"
 #include "../marketdata/deepplus/messages/SecurityDirectoryMessage.hpp"
+#include "../marketdata/deepplus/messages/ShortSalePriceTestStatusMessage.hpp"
+#include "../marketdata/deepplus/messages/OperationalHaltStatusMessage.hpp"
 #include "../marketdata/deepplus/messages/TradingStatusMessage.hpp"
+#include "../marketdata/deepplus/messages/RetailLiquidityIndicatorMessage.hpp"
 #include "../marketdata/deepplus/messages/AddOrderMessage.hpp"
 #include "../marketdata/deepplus/messages/OrderDeleteMessage.hpp"
 #include "../marketdata/deepplus/messages/OrderExecutedMessage.hpp"
@@ -27,8 +30,8 @@ inline std::int64_t listing_flags_number(std::string_view instrument) {
     return {};
 }
 
-// Each instrument's RoundLot, as its listing states it.
-inline std::int64_t listing_roundlot_number(std::string_view instrument) {
+// Each instrument's Rules/RoundLot, as its listing states it.
+inline std::int64_t listing_rulesroundlot_number(std::string_view instrument) {
     if (instrument == "ZIEXT") return std::int64_t{100};
     return {};
 }
@@ -69,9 +72,28 @@ inline iex::iexequities::deepplus::iextp::v1_05::security_directory_message to_d
     iex::iexequities::deepplus::iextp::v1_05::security_directory_message out{};
     out.fields.security_directory_flags.set(static_cast<std::remove_cvref_t<decltype(out.fields.security_directory_flags.get().value())>>(listing_flags_number(instrument)));
     out.fields.symbol.set(instrument);
-    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listing_roundlot_number(instrument)));
+    out.fields.round_lot_size.set(static_cast<std::remove_cvref_t<decltype(out.fields.round_lot_size.get().value())>>(listing_rulesroundlot_number(instrument)));
     out.fields.adjusted_poc_price.set(static_cast<std::remove_cvref_t<decltype(out.fields.adjusted_poc_price.get().value())>>(listing_reference_number(instrument)));
     out.fields.luld_tier.set(static_cast<std::remove_cvref_t<decltype(out.fields.luld_tier.get().value())>>(listing_luldtier_number(instrument)));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    return out;
+}
+
+// phase_announced_message -> deepplus:short_sale_price_test_status_message  (IexEquities.Basic.Ipc.Transforms.xml: deepplus_short_sale_price_test_spin)
+inline iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_message to_deepplus_short_sale_price_test_spin(const ipc_ns::phase_announced_message& m, std::string_view instrument) {
+    iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_message out{};
+    out.fields.short_sale_price_test_status.set(static_cast<value_of<decltype(out.fields.short_sale_price_test_status)>>(0));
+    out.fields.symbol.set(instrument);
+    out.fields.detail.set(static_cast<value_of<decltype(out.fields.detail)>>(' '));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    return out;
+}
+
+// phase_announced_message -> deepplus:operational_halt_status_message  (IexEquities.Basic.Ipc.Transforms.xml: deepplus_operational_halt_spin)
+inline iex::iexequities::deepplus::iextp::v1_05::operational_halt_status_message to_deepplus_operational_halt_spin(const ipc_ns::phase_announced_message& m, std::string_view instrument) {
+    iex::iexequities::deepplus::iextp::v1_05::operational_halt_status_message out{};
+    out.fields.operational_halt_status.set(static_cast<value_of<decltype(out.fields.operational_halt_status)>>('N'));
+    out.fields.symbol.set(instrument);
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     return out;
 }
@@ -80,6 +102,15 @@ inline iex::iexequities::deepplus::iextp::v1_05::security_directory_message to_d
 inline iex::iexequities::deepplus::iextp::v1_05::trading_status_message to_deepplus_trading_status(const ipc_ns::phase_announced_message& m, std::string_view instrument) {
     iex::iexequities::deepplus::iextp::v1_05::trading_status_message out{};
     out.fields.trading_status.set(static_cast<value_of<decltype(out.fields.trading_status)>>('T'));
+    out.fields.symbol.set(instrument);
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    return out;
+}
+
+// phase_announced_message -> deepplus:retail_liquidity_indicator_message  (IexEquities.Basic.Ipc.Transforms.xml: deepplus_retail_liquidity_spin)
+inline iex::iexequities::deepplus::iextp::v1_05::retail_liquidity_indicator_message to_deepplus_retail_liquidity_spin(const ipc_ns::phase_announced_message& m, std::string_view instrument) {
+    iex::iexequities::deepplus::iextp::v1_05::retail_liquidity_indicator_message out{};
+    out.fields.retail_liquidity_indicator.set(static_cast<value_of<decltype(out.fields.retail_liquidity_indicator)>>(' '));
     out.fields.symbol.set(instrument);
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     return out;
@@ -116,6 +147,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::add_order_message to_deepplus_a
 // trade_message -> deepplus:order_delete_message  (IexEquities.Basic.Ipc.Transforms.xml: deepplus_replaced_traded)
 inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplus_replaced_traded(const ipc_ns::trade_message& m) {
     iex::iexequities::deepplus::iextp::v1_05::order_delete_message out{};
+    out.fields.reserved_1.set(std::span<const std::uint8_t>(std::array<std::uint8_t, 1>{ 0x20 }));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.order_id_reference.set(static_cast<value_of<decltype(out.fields.order_id_reference)>>(m.replaced_order_id.get().value()));
@@ -138,6 +170,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_executed_message to_deepp
 // order_canceled_message -> deepplus:order_delete_message  (IexEquities.Basic.Ipc.Transforms.xml: deepplus_order_delete)
 inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplus_order_delete(const ipc_ns::order_canceled_message& m) {
     iex::iexequities::deepplus::iextp::v1_05::order_delete_message out{};
+    out.fields.reserved_1.set(std::span<const std::uint8_t>(std::array<std::uint8_t, 1>{ 0x20 }));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.order_id_reference.set(static_cast<value_of<decltype(out.fields.order_id_reference)>>(m.order_id.get().value()));
@@ -147,6 +180,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplu
 // order_replaced_message -> deepplus:order_delete_message  (IexEquities.Basic.Ipc.Transforms.xml: deepplus_replaced_delete)
 inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplus_replaced_delete(const ipc_ns::order_replaced_message& m) {
     iex::iexequities::deepplus::iextp::v1_05::order_delete_message out{};
+    out.fields.reserved_1.set(std::span<const std::uint8_t>(std::array<std::uint8_t, 1>{ 0x20 }));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.order_id_reference.set(static_cast<value_of<decltype(out.fields.order_id_reference)>>(m.order_id.get().value()));

@@ -50,9 +50,9 @@ int main(int argc, char** argv) {
             sim::write_blocking(to_sequencer_gatewaytakerbasic, b, n);
         };
         sim::orderentry::Gateway<decltype(gatewaytakerbasic_emit)> gatewaytakerbasic(gatewaytakerbasic_emit, 2, 2);
-        gatewaytakerbasic.allow("ALICE1", "alice00001");
-        gatewaytakerbasic.allow("BOB001", "bob0000001");
-        gatewaytakerbasic.allow("GUEST1", "guest00001");
+        gatewaytakerbasic.allow("MAKER1", "maker10000");
+        gatewaytakerbasic.allow("TAKER1", "taker10000");
+        gatewaytakerbasic.allow("TESTER", "tester0000");
 
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer gatewaytakerbasic_events(
@@ -64,7 +64,8 @@ int main(int argc, char** argv) {
             [&](const sim::ipc_ns::order_refused_message& j) { gatewaytakerbasic.on_event(j); },
             [](const sim::ipc_ns::phase_announced_message&) {},
             [](const sim::ipc_ns::cross_completed_message&) {},
-            [](const sim::ipc_ns::imbalance_indicated_message&) {});
+            [](const sim::ipc_ns::imbalance_indicated_message&) {},
+            [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaytakerbasic.on_event(k); });
 
         // A session per trader process, against the link that carries it. To the gateway a
         // trader on a link is what a client on a socket is: somewhere to write bytes.

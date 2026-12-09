@@ -21,6 +21,7 @@
 #include "protocols/ipc/structs/OrderCanceledMessage.hpp"
 #include "protocols/ipc/structs/TradeMessage.hpp"
 #include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
+#include "protocols/ipc/structs/CancelRefusedMessage.hpp"
 #include "protocols/ipc/structs/OrderRefusedMessage.hpp"
 #include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
 #include "protocols/ipc/structs/PhaseAnnouncedMessage.hpp"
@@ -261,6 +262,13 @@ BOOST_AUTO_TEST_CASE(ipc_order_accepted_message_compiles_and_parses) {
     BOOST_CHECK(sizeof m > 0u);
 }
 
+BOOST_AUTO_TEST_CASE(ipc_cancel_refused_message_compiles_and_parses) {
+    ipc_ns::cancel_refused_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::cancel_refused_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
 BOOST_AUTO_TEST_CASE(ipc_order_refused_message_compiles_and_parses) {
     ipc_ns::order_refused_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
@@ -333,4 +341,31 @@ BOOST_AUTO_TEST_CASE(ipc_bus_round_trip_matches_and_cancels) {
     BOOST_CHECK_EQUAL(frames, 3u);
     BOOST_CHECK_EQUAL(trades, 1);
     BOOST_CHECK_EQUAL(rests, 1);
+}// A sequenced engine applies nothing past a gap in its sequencer's order: the order put in order first rests, the
+// third - the second lost - is not applied, and nothing after it is, the second arriving late included. INTERIM, with
+// the stop it checks: superseded by Omi.IpcStream stage H's gap handling.
+BOOST_AUTO_TEST_CASE(ipc_engine_stops_at_a_sequence_gap) {
+    int trades = 0, rests = 0;
+    matching::MatchingEngine engine(
+        [&](const matching::Trade&) { ++trades; },
+        [&](const matching::Order&) { ++rests; });
+
+    sim::IpcEngineServer server(engine);
+    std::vector<std::vector<char>> frames;
+    auto keep = [&](const char* b, std::size_t n) { frames.emplace_back(b, b + n); };
+    sim::IpcEngineClient client(keep);
+
+    client.on_new_order({1, matching::Side::Sell, 100, 50});
+    client.on_new_order({2, matching::Side::Buy,  100, 50});
+    client.on_new_order({3, matching::Side::Buy,  100, 50});
+    BOOST_REQUIRE_EQUAL(frames.size(), 3u);
+    for (std::size_t at = 0; at < frames.size(); ++at)
+        BOOST_REQUIRE(sim::stamp_sequence(frames[at].data(), frames[at].size(), at + 1, static_cast<std::int64_t>(at + 1)));
+    const auto frame = [&](std::size_t at) { return std::string_view(frames[at].data(), frames[at].size()); };
+
+    BOOST_CHECK(server.on_message(frame(0)));    // first in order: rests
+    BOOST_CHECK(!server.on_message(frame(2)));   // third, the second lost: the engine stops
+    BOOST_CHECK(!server.on_message(frame(1)));   // the second, late: nothing after the gap is applied
+    BOOST_CHECK_EQUAL(rests, 1);
+    BOOST_CHECK_EQUAL(trades, 0);
 }

@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace sim::components {
 
@@ -31,17 +32,17 @@ class Engine {
 
     struct OnRested {
         Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_rested(self->emit_, order); }
+        void operator()(const matching::Order& order) const { sim::emit_rested(self->emit_, order, self->session()); }
     };
 
     struct OnCanceled {
         Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_canceled(self->emit_, order); }
+        void operator()(const matching::Order& order) const { sim::emit_canceled(self->emit_, order, self->session()); }
     };
 
     struct OnEliminated {
         Engine* self;
-        void operator()(const matching::Order& order) const { sim::emit_eliminated(self->emit_, order); }
+        void operator()(const matching::Order& order) const { sim::emit_eliminated(self->emit_, order, self->session()); }
     };
 
     struct OnAccepted {
@@ -51,7 +52,7 @@ class Engine {
 
     struct OnReplaced {
         Engine* self;
-        void operator()(std::uint64_t replaced, const matching::Order& order) const { sim::emit_replaced(self->emit_, replaced, order); }
+        void operator()(std::uint64_t replaced, const matching::Order& order) const { sim::emit_replaced(self->emit_, replaced, order, self->session()); }
     };
 
     using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnEliminated, OnAccepted, OnReplaced>;
@@ -92,7 +93,7 @@ public:
     // was nothing there, which is what tells a component thread to back off.
     template <typename Inbound>
     bool step(Inbound& inbound) {
-        return inbound.read([this](std::string_view message) { server_.on_message(message); listed(message); if (server_.book_asked()) told(server_.book_sequence()); });
+        return inbound.read([this](std::string_view message) { emit_.begin(); server_.on_message(message); listed(message); if (server_.book_asked()) told(server_.book_sequence()); emit_.ended(); });
     }
 
     // The book itself, for a test that puts an order in without going through a link.
@@ -155,10 +156,67 @@ private:
         std::printf("TRADE aggressor=%llu resting=%llu px=%lld qty=%llu\n",
                     (unsigned long long)trade.aggressor_id, (unsigned long long)trade.resting_id,
                     (long long)trade.price, (unsigned long long)trade.qty);
-        sim::emit_trade(emit_, trade);
+        sim::emit_trade(emit_, trade, session());
     }
 
-    Emit                        emit_;
+    // All one message sent the engine makes is one event, as the venue's Ipc marks where one ends (Ends Event):
+    // what the engine says while it is on the message is held, and handed on once it is done with it - each frame
+    // of a kind carrying the mark stamped with the time the first of them was said, the last of them marked as
+    // ending the event. A frame said outside any message - a test's call straight into a book - is an event of
+    // its own.
+    struct Evented {
+        explicit Evented(Emit to) : emit(std::move(to)) {}
+
+        void operator()(const char* bytes, std::size_t length) {
+            if (!open) {
+                frame.assign(bytes, length);
+                sim::stamp_event(frame.data(), frame.size(), sim::event_time(frame.data(), frame.size()), true);
+                emit(frame.data(), frame.size());
+                return;
+            }
+            held.append(bytes, length);
+            ends.push_back(held.size());
+        }
+
+        // The engine begins on a message: what it says is held until it is done with it.
+        void begin() { open = true; }
+
+        // The engine is done with the message: what it said handed on, in order, as one event.
+        void ended() {
+            open = false;
+            std::size_t last = ends.size();
+            std::int64_t began = 0;
+            std::size_t from = 0;
+            for (std::size_t at = 0; at < ends.size(); from = ends[at++]) {
+                if (!sim::in_event(held.data() + from, ends[at] - from)) continue;
+                if (last == ends.size()) began = sim::event_time(held.data() + from, ends[at] - from);
+                last = at;
+            }
+            from = 0;
+            for (std::size_t at = 0; at < ends.size(); from = ends[at++]) {
+                if (sim::in_event(held.data() + from, ends[at] - from)) sim::stamp_event(held.data() + from, ends[at] - from, began, at == last);
+                emit(held.data() + from, ends[at] - from);
+            }
+            held.clear();
+            ends.clear();
+        }
+
+        Emit                     emit;
+        bool                     open = false;
+        std::string              held;    // what was said since the engine began on the message, one frame after another
+        std::vector<std::size_t> ends;    // where each frame ends
+        std::string              frame;   // one said outside any message, kept so it costs no allocation once grown
+    };
+
+    // The market session the day of a book is in, as the Ipc codes it: the value it marks with each phase.
+    std::int64_t session() {
+        switch (day_.phase()) {
+            case matching::Phase::Continuous: return 'R';
+        }
+        return 'R';
+    }
+
+    Evented                     emit_;
     std::atomic<std::uint64_t>& trades_;
     Book                        book_;
     Day                         day_;

@@ -29,7 +29,7 @@
 namespace sim::orderentry::fix {
 
 namespace protocol = ::nasdaqnsmequities::order_entry;
-namespace ipc_ns = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_ns = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 // The value a field is set with, for a mapped value that must be cast to it.
 template <typename Field>

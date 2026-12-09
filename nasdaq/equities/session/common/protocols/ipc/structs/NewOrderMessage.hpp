@@ -34,46 +34,46 @@
 #include "../types/ExtendedClose.hpp"
 #include "../types/ExtendedLifeBook.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct new_order_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::sequence sequence;
-    ipc_matchingengine::order_id order_id;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::side side;
-    ipc_matchingengine::price price;
-    ipc_matchingengine::quantity quantity;
-    ipc_matchingengine::time_in_force time_in_force;
-    ipc_matchingengine::display display;
-    ipc_matchingengine::attribution attribution;
-    ipc_matchingengine::cross_type cross_type;
-    ipc_matchingengine::peg peg;
-    ipc_matchingengine::min_qty min_qty;
-    ipc_matchingengine::peg_offset peg_offset;
-    ipc_matchingengine::post_only post_only;
-    ipc_matchingengine::trade_now trade_now;
-    ipc_matchingengine::short_sale short_sale;
-    ipc_matchingengine::max_floor max_floor;
-    ipc_matchingengine::random_reserve random_reserve;
-    ipc_matchingengine::discretion_price discretion_price;
-    ipc_matchingengine::discretion_type discretion_type;
-    ipc_matchingengine::self_match_group self_match_group;
-    ipc_matchingengine::self_match_level self_match_level;
-    ipc_matchingengine::self_match_strategy self_match_strategy;
-    ipc_matchingengine::aiq_strategy aiq_strategy;
-    ipc_matchingengine::expire_time expire_time;
-    ipc_matchingengine::imbalance_only imbalance_only;
-    ipc_matchingengine::late_limit late_limit;
-    ipc_matchingengine::protection_percent protection_percent;
-    ipc_matchingengine::protection_amount protection_amount;
-    ipc_matchingengine::extended_close extended_close;
-    ipc_matchingengine::extended_life_book extended_life_book;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::sequence sequence;
+    ipc_sessionmatchingengine::order_id order_id;
+    ipc_sessionmatchingengine::symbol symbol;
+    ipc_sessionmatchingengine::side side;
+    ipc_sessionmatchingengine::price price;
+    ipc_sessionmatchingengine::quantity quantity;
+    ipc_sessionmatchingengine::time_in_force time_in_force;
+    ipc_sessionmatchingengine::display display;
+    ipc_sessionmatchingengine::attribution attribution;
+    ipc_sessionmatchingengine::cross_type cross_type;
+    ipc_sessionmatchingengine::peg peg;
+    ipc_sessionmatchingengine::min_qty min_qty;
+    ipc_sessionmatchingengine::peg_offset peg_offset;
+    ipc_sessionmatchingengine::post_only post_only;
+    ipc_sessionmatchingengine::trade_now trade_now;
+    ipc_sessionmatchingengine::short_sale short_sale;
+    ipc_sessionmatchingengine::max_floor max_floor;
+    ipc_sessionmatchingengine::random_reserve random_reserve;
+    ipc_sessionmatchingengine::discretion_price discretion_price;
+    ipc_sessionmatchingengine::discretion_type discretion_type;
+    ipc_sessionmatchingengine::self_match_group self_match_group;
+    ipc_sessionmatchingengine::self_match_level self_match_level;
+    ipc_sessionmatchingengine::self_match_strategy self_match_strategy;
+    ipc_sessionmatchingengine::aiq_strategy aiq_strategy;
+    ipc_sessionmatchingengine::expire_time expire_time;
+    ipc_sessionmatchingengine::imbalance_only imbalance_only;
+    ipc_sessionmatchingengine::late_limit late_limit;
+    ipc_sessionmatchingengine::protection_percent protection_percent;
+    ipc_sessionmatchingengine::protection_amount protection_amount;
+    ipc_sessionmatchingengine::extended_close extended_close;
+    ipc_sessionmatchingengine::extended_life_book extended_life_book;
 
     // parse method
     static new_order_message* parse(std::byte* buffer) {

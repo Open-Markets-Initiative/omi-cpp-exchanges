@@ -1,0 +1,166 @@
+# The Investors Exchange Equities Production venue across containers: one per component, one image, one network.
+#
+# Generated from the venue's own declaration — the services are its components, the ports are
+# the ones it serves on, and a link's host is the name of the service that reads it, which is
+# what Docker's resolver turns into wherever that container is. Nothing here knows an address.
+#
+#   docker compose -f compose.yaml up --build
+#   docker compose -f compose.yaml stop engine     # a tier fails
+#   docker compose -f compose.yaml down
+
+name: iex-distributed
+
+# What every component shares: the image, built once from the venue's own tree, and how it is
+# stopped. SIGINT rather than SIGKILL because a component asked to stop drains what it is
+# holding and says what it saw, and that is most of what a run is read from.
+x-component: &component
+    build:
+        context: ..
+        dockerfile: Dockerfile
+    image: iex-venue:latest
+    init: true
+    # The image's own CMD is the single binary's; a service names its component instead.
+    command: []
+    stop_signal: SIGINT
+    stop_grace_period: 10s
+    networks: [venue]
+
+services:
+
+    # MakerBasic's order entry: a gateway for each trader, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewaymakerbasic:
+        <<: *component
+        entrypoint: ["./iex_distributed_gatewaymakerbasic"]
+        labels:
+            iex.tier: "entry"
+        ports:
+            - "9211:9211"   # MakerBasic's order entry
+
+    # TakerBasic's order entry: a gateway for each trader, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewaytakerbasic:
+        <<: *component
+        entrypoint: ["./iex_distributed_gatewaytakerbasic"]
+        labels:
+            iex.tier: "entry"
+        ports:
+            - "9212:9212"   # TakerBasic's order entry
+
+    # The book, on its own: what the venue matches should fail by itself.
+    engine:
+        <<: *component
+        entrypoint: ["./iex_distributed_engine"]
+        labels:
+            iex.tier: "matching"
+
+    # The sequencer of engine: everything bound for it, from every gateway, and the venue's schedule, put
+    # in one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer:
+        <<: *component
+        entrypoint: ["./iex_distributed_sequencer"]
+        labels:
+            iex.tier: "matching"
+
+    # The instrument store: each instrument the venue lists, said once to the sequencer of the engine
+    # that trades it, which reads nothing else until every one is in order. It serves no one outside.
+    store:
+        <<: *component
+        entrypoint: ["./iex_distributed_store"]
+        labels:
+            iex.tier: "matching"
+
+    # The venue's market operations: it takes the supervisor's requests on a port of its own and puts
+    # each in order with the orders bound for the engines, through their sequencers. It keeps no book.
+    operations:
+        <<: *component
+        entrypoint: ["./iex_distributed_operations"]
+        labels:
+            iex.tier: "operations"
+
+    # The market listing a security the venue trades and does not list: it says each trading action of
+    # its timeline, and an operator's from a port of its own, and asks the engines each as a change of
+    # phase, through their sequencers. It keeps no book.
+    listing:
+        <<: *component
+        entrypoint: ["./iex_distributed_listing"]
+        labels:
+            iex.tier: "listing"
+
+    # The Tops feed: engine events through its transforms and out as multicast on
+    # line A 233.54.12.21:10201 and line B 233.54.12.31:10211, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    tops:
+        <<: *component
+        entrypoint: ["./iex_distributed_tops"]
+        labels:
+            iex.tier: "data"
+
+    # The Deep feed: engine events through its transforms and out as multicast on
+    # line A 233.54.12.22:10202 and line B 233.54.12.32:10212, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    deep:
+        <<: *component
+        entrypoint: ["./iex_distributed_deep"]
+        labels:
+            iex.tier: "data"
+
+    # The DeepPlus feed: engine events through its transforms and out as multicast on
+    # line A 233.54.12.23:10203 and line B 233.54.12.33:10213, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    deepplus:
+        <<: *component
+        entrypoint: ["./iex_distributed_deepplus"]
+        labels:
+            iex.tier: "data"
+
+    # Recovery: the snapshot of Tops. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    topssnap:
+        <<: *component
+        entrypoint: ["./iex_distributed_topssnap"]
+        labels:
+            iex.tier: "recovery"
+        ports:
+            - "11580:11580"   # TopsSnap, over Tcp
+
+    # Recovery: the snapshot of Deep. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    deepsnap:
+        <<: *component
+        entrypoint: ["./iex_distributed_deepsnap"]
+        labels:
+            iex.tier: "recovery"
+        ports:
+            - "11579:11579"   # DeepSnap, over Tcp
+
+    # Recovery: the snapshot of DeepPlus. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    deepplussnap:
+        <<: *component
+        entrypoint: ["./iex_distributed_deepplussnap"]
+        labels:
+            iex.tier: "recovery"
+        ports:
+            - "11581:11581"   # DeepPlusSnap, over Tcp
+
+    # A trader of the venue's own: MakerBasic, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic:
+        <<: *component
+        entrypoint: ["./iex_distributed_makerbasic"]
+        labels:
+            iex.tier: "clients"
+
+    # A trader of the venue's own: TakerBasic, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic:
+        <<: *component
+        entrypoint: ["./iex_distributed_takerbasic"]
+        labels:
+            iex.tier: "clients"
+
+networks:
+    # A network of their own, so the only thing a component can reach is another component.
+    venue:
+        driver: bridge

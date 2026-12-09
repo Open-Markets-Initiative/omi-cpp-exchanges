@@ -14,26 +14,26 @@
 #include "../types/PriceVariation.hpp"
 #include "../types/Early.hpp"
 
-namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
+namespace nasdaq::nsmequities::sessionmatchingengine::ipc::v2026 {
 
-namespace ipc_matchingengine = ::nasdaq::nsmequities::matchingengine::ipc::v2026;
+namespace ipc_sessionmatchingengine = ::nasdaq::nsmequities::sessionmatchingengine::ipc::v2026;
 
 #pragma pack(push, 1)
 
 struct imbalance_indicated_message {
 
-    ipc_matchingengine::timestamp timestamp;
-    ipc_matchingengine::symbol symbol;
-    ipc_matchingengine::cross cross;
-    ipc_matchingengine::price price;
-    ipc_matchingengine::paired_quantity paired_quantity;
-    ipc_matchingengine::imbalance_quantity imbalance_quantity;
-    ipc_matchingengine::imbalance_direction imbalance_direction;
-    ipc_matchingengine::far_price far_price;
-    ipc_matchingengine::near_price near_price;
-    ipc_matchingengine::reference_price reference_price;
-    ipc_matchingengine::price_variation price_variation;
-    ipc_matchingengine::early early;
+    ipc_sessionmatchingengine::timestamp timestamp;
+    ipc_sessionmatchingengine::symbol symbol;
+    ipc_sessionmatchingengine::cross cross;
+    ipc_sessionmatchingengine::price price;
+    ipc_sessionmatchingengine::paired_quantity paired_quantity;
+    ipc_sessionmatchingengine::imbalance_quantity imbalance_quantity;
+    ipc_sessionmatchingengine::imbalance_direction imbalance_direction;
+    ipc_sessionmatchingengine::far_price far_price;
+    ipc_sessionmatchingengine::near_price near_price;
+    ipc_sessionmatchingengine::reference_price reference_price;
+    ipc_sessionmatchingengine::price_variation price_variation;
+    ipc_sessionmatchingengine::early early;
 
     // parse method
     static imbalance_indicated_message* parse(std::byte* buffer) {

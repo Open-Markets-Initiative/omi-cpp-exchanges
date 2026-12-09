@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# The Investors Exchange Equities Complete venue as separate processes: one per component, joined by sockets, all on this machine.
+#
+# Which makes it a smoke test of the distributed venue rather than the distributed venue:
+# nothing is on its own machine, so nothing can fail on its own. compose.yaml is the one
+# where the tiers are really apart.
+#
+# Generated — the components it starts, and the order it stops them in, come from the venue itself.
+#
+# Usage: bash launch.sh [build-directory] [component arguments...]
+#
+# Runs until interrupted. Ctrl-C stops the components in producer order, so that nothing is left
+# on a link whose reader has already gone.
+set -u
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+build="${1:-../build}"
+[ $# -gt 0 ] && shift
+
+if [ ! -x "$build/iex_distributed_gatewaymakerbasic" ]; then
+    echo "launch: no iex_distributed_* in $build — build the tree first:" >&2
+    echo "        cmake -S .. -B $build -DCMAKE_BUILD_TYPE=Release && cmake --build $build --parallel" >&2
+    exit 1
+fi
+
+cd "$build" || exit 1
+
+# Nothing to create: a socket is made by the component that listens on it, and a writer whose
+# reader is not up yet keeps trying rather than failing.
+
+# One moment the venue's day began, for every component: what a simulated day counts its time from,
+# so the processes' clocks agree. One already set - a restart carrying the day on - is kept.
+export SIM_CLOCK_ANCHOR="${SIM_CLOCK_ANCHOR:-$(date +%s%N)}"
+
+# Where each component says it has begun reading its links: one file each, named for it.
+reading="$(mktemp -d)" || exit 1
+
+pids=()
+names=()
+
+start() {
+    echo "launch: starting $1"
+    SIM_READING="$reading/$1" "./iex_distributed_$1" --config "$here/../simulator.ini" "${@:2}" &
+    pids+=($!)
+    names+=("$1")
+    # Said, so a check asks after this component by its own process rather than by its name, which
+    # anything else running - a build of the same venue - may carry too.
+    echo "launch: $1 is pid $!"
+
+    # It reads its links before the next one starts.
+    for _ in $(seq 1 1200); do
+        [ -e "$reading/$1" ] && return 0
+        kill -0 "${pids[-1]}" 2>/dev/null || return 0
+        sleep 0.1
+    done
+    echo "launch: $1 is not reading its links after 120 s - starting the rest anyway" >&2
+}
+
+# Consumers before producers, so nothing writes to a link nobody is reading yet.
+start gatewaymakerbasic "$@"
+start gatewaytakerbasic "$@"
+start engine "$@"
+start sequencer "$@"
+start store "$@"
+start operations "$@"
+start listing "$@"
+start tops "$@"
+start deep "$@"
+start deepplus "$@"
+start topssnap "$@"
+start deepsnap "$@"
+start deepplussnap "$@"
+start deepgapfill "$@"
+start topsgapfill "$@"
+start deepplusgapfill "$@"
+start makerbasic "$@"
+start takerbasic "$@"
+
+# Taking it down. Writers before readers, by the venue's links: each one gone before whoever reads
+# from it is asked to stop, so that nothing is still being written to a component that has stopped.
+# Each is waited on until it has exited - a loaded machine can take seconds - and only after a
+# minute killed, which is said: a component killed did not stop cleanly, whatever it managed to say.
+#
+# This runs from the signal handler rather than setting a flag for the loop to notice, because a
+# flag is only read between sleeps and a venue should come down when it is asked to.
+down() {
+    trap - INT TERM
+
+    for index in 6 5 4 17 16 3 2 1 0 9 15 12 8 13 11 7 14 10; do
+        pid="${pids[$index]}"
+        name="${names[$index]}"
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "launch: stopping $name"
+            kill -INT "$pid" 2>/dev/null
+            for _ in $(seq 1 600); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+            if kill -0 "$pid" 2>/dev/null; then
+                echo "launch: killed $name, still running 60 s after it was asked to stop" >&2
+                kill -9 "$pid" 2>/dev/null
+            fi
+        fi
+    done
+
+    wait 2>/dev/null
+
+    # What the components said, each file by its own name, then the directory made for them.
+    for name in "${names[@]}"; do rm -f -- "$reading/$name"; done
+    rmdir -- "$reading" 2>/dev/null
+
+    echo "launch: down"
+    exit 0
+}
+
+trap down INT TERM
+
+echo "launch: 18 components up — Ctrl-C to stop"
+
+while :; do
+    # A component that dies on its own takes the venue with it: a venue missing one of its parts
+    # is not a venue, and carrying on would hide the failure.
+    for index in "${!pids[@]}"; do
+        if ! kill -0 "${pids[$index]}" 2>/dev/null; then
+            wait "${pids[$index]}" 2>/dev/null
+            echo "launch: ${names[$index]} stopped on its own (exit $?) — bringing the venue down" >&2
+            down
+        fi
+    done
+    sleep 1
+done

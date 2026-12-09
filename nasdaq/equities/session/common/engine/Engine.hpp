@@ -79,9 +79,14 @@ class Engine {
     class Books {
     public:
         explicit Books(Engine* self) : books_(made(self, std::make_index_sequence<Traded.size()>{})) {
-            books_[0].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } });
-            books_[1].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } });
-            books_[2].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } });
+            for (std::size_t at = 0; at < Traded.size(); ++at) {
+                switch (sim::venue_at(Traded[at])) {
+                    case 0: books_[at].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } }); books_[at].restricted(true); break;
+                    case 1: books_[at].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } }); break;
+                    case 2: books_[at].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } }); break;
+                    default: break;
+                }
+            }
         }
 
         void on_new_order(const matching::Order& order, std::string_view instrument) {
@@ -251,7 +256,7 @@ public:
           trades_(trades),
           books_(this),
           days_(this, books_),
-          server_(days_, OnRefused{ this, 0 }) { for (std::size_t at = 0; at < Traded.size(); ++at) days_[at].reference(sim::reference_of(Traded[at]));  days_[0].collar(10000, 9500, 10500, 1500); days_[1].collar(10000, 9500, 10500, 1500); days_[2].collar(10000, 9500, 10500, 1500);}
+          server_(days_, OnRefused{ this, 0 }) { for (std::size_t at = 0; at < Traded.size(); ++at) days_[at].reference(sim::reference_of(Traded[at]));  for (std::size_t at = 0; at < Traded.size(); ++at) { switch (sim::venue_at(Traded[at])) { case 0: days_[at].collar(10000, 9500, 10500, 1500); break; case 1: days_[at].collar(10000, 9500, 10500, 1500); break; case 2: days_[at].collar(10000, 9500, 10500, 1500); break; default: break; } }}
 
     // The callbacks hold the component itself, so it stays where it was built.
     Engine(const Engine&)            = delete;
@@ -293,7 +298,7 @@ public:
     // Its own book, said as of the message that asked: every order it holds, then the end of them.
     void told(std::uint64_t sequence) {
         std::uint64_t orders = 0;
-        for (std::size_t book = 0; book < 3; ++book) books_[book].each([&](const matching::Order& order, char where) { said(order, where, sequence, book); ++orders; });
+        for (std::size_t book = 0; book < Traded.size(); ++book) books_[book].each([&](const matching::Order& order, char where) { said(order, where, sequence, book); ++orders; });
         sim::emit_book_end(emit_, orders, sequence);
         if (dump_ == nullptr) return;
         std::fprintf(dump_, "# %llu,%llu\n", static_cast<unsigned long long>(sequence), static_cast<unsigned long long>(orders));
@@ -316,7 +321,7 @@ public:
         bool kept = false;
         for (const auto& traded : Traded) kept = kept || traded == instrument;
         if (!kept) {
-            std::printf("INSTRUMENT %.*s is none this engine trades: not said on\n", static_cast<int>(instrument.size()), instrument.data());
+            // another engine's: every engine hears every instrument the venue lists, and says on only its own
             return;
         }
         emit_(message.data(), message.size());
@@ -334,36 +339,52 @@ private:
                   // over all its orderbooks, so a number names one match venue-wide.
                   matching::Trade numbered = trade;
                   numbered.match_id = ++matched_;
-                  sim::emit_trade(emit_, numbered, Traded[book]);
-                  remember(numbered, book);
+                  // Each order a cross fills is numbered apart, as the venue declares: the sell side by the
+                  // match's number, the buy side, which the trade names its aggressor, by the next.
+                  const std::uint64_t aggressor = uncrossed(trade.cross) ? ++matched_ : numbered.match_id;
+                  sim::emit_trade(emit_, numbered, Traded[book], aggressor);
+                  remember(numbered, book, aggressor);
     }
 
-    // Each match the engine made today, by the number its fills were told under: its two orders and
-    // its book. A match is broken once, and forgotten then; one never broken is kept the day.
+    // Each match the engine made today, by the numbers its fills were told under - the match's own and its
+    // aggressor's, one number but for a cross fill - its two orders and its book. A match is broken once, by either
+    // number, and forgotten then by both; one never broken is kept the day.
     struct Made {
         std::uint64_t aggressor;
         std::uint64_t resting;
         std::size_t   book;
+        std::uint64_t match;             // the match's own number
+        std::uint64_t aggressor_match;   // its aggressor's: the match's own, but where the venue numbered it apart
     };
 
-    void remember(const matching::Trade& trade, std::size_t book) {
-        made_[trade.match_id] = Made{ trade.aggressor_id, trade.resting_id, book };
+    void remember(const matching::Trade& trade, std::size_t book, std::uint64_t aggressor) {
+        const Made made{ trade.aggressor_id, trade.resting_id, book, trade.match_id, aggressor };
+        made_[trade.match_id] = made;
+        made_[aggressor] = made;
     }
 
-    // A match broken, as a supervisor asked: told with its two orders, the book unchanged. A number
-    // the engine gave no match - or one already broken - is refused, and nothing is said.
+    // A match broken, as a supervisor asked by either of its numbers: told with its two orders and both numbers, the
+    // book unchanged. A number the engine gave no match - or one already broken - is refused, and nothing is said.
     void broke(std::uint64_t match, char reason) {
         const auto found = made_.find(match);
         if (found == made_.end()) {
             std::printf("BREAK refused: no match %llu\n", static_cast<unsigned long long>(match));
             return;
         }
-        std::printf("BREAK match=%llu reason=%c\n", static_cast<unsigned long long>(match), reason);
-        sim::emit_trade_broken(emit_, match, found->second.aggressor, found->second.resting, reason, Traded[found->second.book]);
-        made_.erase(found);
+        const Made made = found->second;
+        std::printf("BREAK match=%llu reason=%c\n", static_cast<unsigned long long>(made.match), reason);
+        sim::emit_trade_broken(emit_, made.match, made.aggressor, made.resting, reason, Traded[made.book], made.aggressor_match);
+        made_.erase(made.match);
+        made_.erase(made.aggressor_match);
     }
 
     std::unordered_map<std::uint64_t, Made> made_;
+
+    // Is a trade a fill of an uncross, whose two orders both waited for it: one of the crosses the day runs, not a
+    // trade of continuous trading or of a book trading orders as they arrive (Cross::Extended, Cross::ExtendedLife).
+    static bool uncrossed(matching::Cross cross) {
+        return cross == matching::Cross::Opening || cross == matching::Cross::Intraday || cross == matching::Cross::Closing;
+    }
 
     // What the engine says, held from an order's acknowledgement until the order's arrival is done,
     // each event as it was framed, and handed on then in the order it was said.
@@ -480,7 +501,7 @@ private:
     void tested(std::int64_t price, std::size_t book) {
         static constexpr std::array<std::int64_t, 3> triggers{ 90000000LL, 90000000LL, 90000000LL };
         auto& traded = books_[book];
-        if (traded.restricted() || price * 10000 > triggers[book]) return;
+        if (traded.restricted() || price * 10000 > triggers[sim::venue_at(Traded[book])]) return;
         traded.restricted(true);
         sim::emit_price_test(emit_, Traded[book]);
     }
@@ -500,7 +521,7 @@ private:
         if constexpr (requires { order.shown; }) shown = order.shown ? 1 : 0;
         unsigned long long showing = shown ? static_cast<unsigned long long>(order.qty) : 0;
         if (shown) showing = static_cast<unsigned long long>(matching::showing(order));   // a reserve order shows its floor's worth
-        std::fprintf(dump_, "%llu,%zu,%c,%c,%lld,%llu,%llu,%d,%llu\n", static_cast<unsigned long long>(sequence), book, where,
+        std::fprintf(dump_, "%llu,%zu,%c,%c,%lld,%llu,%llu,%d,%llu\n", static_cast<unsigned long long>(sequence), sim::venue_at(Traded[book]), where,
                      order.side == matching::Side::Buy ? 'B' : 'S', static_cast<long long>(order.price),
                      static_cast<unsigned long long>(order.qty), static_cast<unsigned long long>(order.id), shown, showing);
     }

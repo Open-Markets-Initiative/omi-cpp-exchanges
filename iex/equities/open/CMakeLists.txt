@@ -20,7 +20,7 @@ add_executable(iex_simulator process/main.cpp)
 target_include_directories(iex_simulator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 
 # Runtime endpoint configuration (config/SimulatorConfiguration.hpp) parses simulator.ini at process start.
-find_package(Boost REQUIRED COMPONENTS program_options)
+find_package(Boost CONFIG REQUIRED COMPONENTS program_options)
 target_link_libraries(iex_simulator PRIVATE Boost::program_options)
 
 # One thread per component (run/Components.hpp): the gateway, the engine and each feed.
@@ -30,7 +30,8 @@ target_link_libraries(iex_simulator PRIVATE Threads::Threads)
 # Boost.Test suite over the generated components (matching / wire / session replay / feeds).
 # Header-only variant (boost/test/included/unit_test.hpp provides main + framework), so we
 # only need the Boost headers on the include path — no unit_test_framework lib to link.
-find_package(Boost REQUIRED)
+# Boost is found by its own BoostConfig.cmake: CMake's FindBoost module is deprecated (policy CMP0167).
+find_package(Boost CONFIG REQUIRED)
 enable_testing()
 add_executable(simulator_tests common/tests/SimulatorTests.cpp)
 target_include_directories(simulator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
@@ -83,6 +84,18 @@ add_executable(iex_system_deepplus system/deepplus/Main.cpp)
 target_include_directories(iex_system_deepplus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_system_deepplus PRIVATE Boost::program_options Threads::Threads)
 
+add_executable(iex_system_topssnap system/topssnap/Main.cpp)
+target_include_directories(iex_system_topssnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_system_topssnap PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_system_deepsnap system/deepsnap/Main.cpp)
+target_include_directories(iex_system_deepsnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_system_deepsnap PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_system_deepplussnap system/deepplussnap/Main.cpp)
+target_include_directories(iex_system_deepplussnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_system_deepplussnap PRIVATE Boost::program_options Threads::Threads)
+
 add_executable(iex_system_makerbasic system/makerbasic/Main.cpp)
 target_include_directories(iex_system_makerbasic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_system_makerbasic PRIVATE Boost::program_options Threads::Threads)
@@ -122,6 +135,18 @@ target_link_libraries(iex_distributed_deep PRIVATE Boost::program_options Thread
 add_executable(iex_distributed_deepplus distributed/deepplus/Main.cpp)
 target_include_directories(iex_distributed_deepplus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_distributed_deepplus PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_distributed_topssnap distributed/topssnap/Main.cpp)
+target_include_directories(iex_distributed_topssnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_distributed_topssnap PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_distributed_deepsnap distributed/deepsnap/Main.cpp)
+target_include_directories(iex_distributed_deepsnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_distributed_deepsnap PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_distributed_deepplussnap distributed/deepplussnap/Main.cpp)
+target_include_directories(iex_distributed_deepplussnap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_distributed_deepplussnap PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(iex_distributed_makerbasic distributed/makerbasic/Main.cpp)
 target_include_directories(iex_distributed_makerbasic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
