@@ -41,7 +41,7 @@ digraph odx {
         label = "recovery";
         style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
         glimpse [label = "glimpse\nreplay"];
-        itchtcp [label = "itchtcp\nreplay"];
+        itchtcp [label = "itchtcp\ngateway"];
     }
 
     // From outside, each line its protocol and transport, whichever version is running.

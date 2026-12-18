@@ -126,7 +126,7 @@ add_executable(nasdaq_system_glimpse system/operations/glimpse/Main.cpp)
 target_include_directories(nasdaq_system_glimpse PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_system_glimpse PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(nasdaq_system_totalviewtcp system/operations/totalviewtcp/Main.cpp)
+add_executable(nasdaq_system_totalviewtcp system/gateways/totalviewtcp/Main.cpp)
 target_include_directories(nasdaq_system_totalviewtcp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_system_totalviewtcp PRIVATE Boost::program_options Threads::Threads)
 
@@ -182,7 +182,7 @@ add_executable(nasdaq_distributed_glimpse distributed/operations/glimpse/Main.cp
 target_include_directories(nasdaq_distributed_glimpse PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_distributed_glimpse PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(nasdaq_distributed_totalviewtcp distributed/operations/totalviewtcp/Main.cpp)
+add_executable(nasdaq_distributed_totalviewtcp distributed/gateways/totalviewtcp/Main.cpp)
 target_include_directories(nasdaq_distributed_totalviewtcp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_distributed_totalviewtcp PRIVATE Boost::program_options Threads::Threads)
 

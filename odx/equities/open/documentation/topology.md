@@ -35,7 +35,7 @@ flowchart TD
     scheduler["scheduler<br/><small>trading day</small>"]
     itch["itch<br/><small>feed</small>"]
     glimpse["glimpse<br/><small>replay</small>"]
-    itchtcp["itchtcp<br/><small>replay</small>"]
+    itchtcp["itchtcp<br/><small>gateway</small>"]
     marketdata(["participants<br/><small>market data</small>"])
     participants <-->|Pts Ouch v2.0 Tcp| gateways1
     itch -->|Pts Itch v2.2 Udp| marketdata

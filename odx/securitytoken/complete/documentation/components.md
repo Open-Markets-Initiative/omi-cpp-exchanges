@@ -42,6 +42,22 @@ Writes:
 
 In [`system/gateways/gatewaytakerbasic/`](../system/gateways/gatewaytakerbasic) and [`distributed/gateways/gatewaytakerbasic/`](../distributed/gateways/gatewaytakerbasic), on machine `entry`.
 
+### [`itchtcp`](../system/gateways/itchtcp)
+
+ITCH 1.2 over SoupBinTCP: the ITCH feed's sequenced stream, replayed from the sequence number a client logs in with, then live, under the feed's own session and numbering.
+
+Part: `Odx.OdxSecurityToken.SecurityToken.Complete.ItchTcp.Recovery`
+
+Reads:
+
+- `Odx.OdxSecurityToken.Pts.Itch.v1.2`: order_added_message, order_executed_with_price_message, order_deleted_message, equilibrium_price_update_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message, order_book_state_message
+
+Writes:
+
+- `Odx.OdxSecurityToken.Pts.Itch.v1.2`: order_added_message, order_executed_with_price_message, order_deleted_message, equilibrium_price_update_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message, order_book_state_message
+
+In [`system/gateways/itchtcp/`](../system/gateways/itchtcp) and [`distributed/gateways/itchtcp/`](../distributed/gateways/itchtcp), on machine `recovery`.
+
 ## Boards
 
 ### [`engine`](../system/boards/engine)
@@ -89,22 +105,6 @@ Writes:
 - `Odx.OdxSecurityToken.Pts.Itch.v1.2`: order_added_message, order_executed_with_price_message, order_deleted_message, equilibrium_price_update_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message, order_book_state_message
 
 In [`system/operations/itch/`](../system/operations/itch) and [`distributed/operations/itch/`](../distributed/operations/itch), on machine `data`.
-
-### [`itchtcp`](../system/operations/itchtcp)
-
-ITCH 1.2 over SoupBinTCP: the ITCH feed's sequenced stream, replayed from the sequence number a client logs in with, then live, under the feed's own session and numbering.
-
-Part: `Odx.OdxSecurityToken.SecurityToken.Complete.ItchTcp.Recovery`
-
-Reads:
-
-- `Odx.OdxSecurityToken.Pts.Itch.v1.2`: order_added_message, order_executed_with_price_message, order_deleted_message, equilibrium_price_update_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message, order_book_state_message
-
-Writes:
-
-- `Odx.OdxSecurityToken.Pts.Itch.v1.2`: order_added_message, order_executed_with_price_message, order_deleted_message, equilibrium_price_update_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message, order_book_state_message
-
-In [`system/operations/itchtcp/`](../system/operations/itchtcp) and [`distributed/operations/itchtcp/`](../distributed/operations/itchtcp), on machine `recovery`.
 
 ### [`rings`](../system/operations/rings)
 

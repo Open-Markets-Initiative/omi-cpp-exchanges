@@ -32,7 +32,7 @@ digraph nasdaq {
     operations [label = "operations\nmarket operations"];
     totalview [label = "totalview\nfeed"];
     glimpse [label = "glimpse\nreplay"];
-    totalviewtcp [label = "totalviewtcp\nreplay"];
+    totalviewtcp [label = "totalviewtcp\ngateway"];
 
     // The boards, one layer, whichever machines they are on.
     { rank = same; boarda; boardb; }

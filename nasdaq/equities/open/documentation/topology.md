@@ -35,7 +35,7 @@ flowchart TD
     store["store<br/><small>instrument store</small>"]
     totalview["totalview<br/><small>feed</small>"]
     glimpse["glimpse<br/><small>replay</small>"]
-    totalviewtcp["totalviewtcp<br/><small>replay</small>"]
+    totalviewtcp["totalviewtcp<br/><small>gateway</small>"]
     marketdata(["participants<br/><small>market data</small>"])
     participants <-->|Orders Ouch v5.0 Tcp| gateways1
     totalview -->|TotalView Itch v5.0.2026 Udp| marketdata

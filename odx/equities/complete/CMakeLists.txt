@@ -133,7 +133,7 @@ add_executable(odx_system_glimpse system/operations/glimpse/Main.cpp)
 target_include_directories(odx_system_glimpse PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(odx_system_glimpse PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(odx_system_itchtcp system/operations/itchtcp/Main.cpp)
+add_executable(odx_system_itchtcp system/gateways/itchtcp/Main.cpp)
 target_include_directories(odx_system_itchtcp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(odx_system_itchtcp PRIVATE Boost::program_options Threads::Threads)
 
@@ -181,7 +181,7 @@ add_executable(odx_distributed_glimpse distributed/operations/glimpse/Main.cpp)
 target_include_directories(odx_distributed_glimpse PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(odx_distributed_glimpse PRIVATE Boost::program_options Threads::Threads)
 
-add_executable(odx_distributed_itchtcp distributed/operations/itchtcp/Main.cpp)
+add_executable(odx_distributed_itchtcp distributed/gateways/itchtcp/Main.cpp)
 target_include_directories(odx_distributed_itchtcp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(odx_distributed_itchtcp PRIVATE Boost::program_options Threads::Threads)
 

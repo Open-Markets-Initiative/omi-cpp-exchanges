@@ -20,7 +20,7 @@ digraph odx {
     sequencer [label = "sequencer\nsequencer"];
     scheduler [label = "scheduler\ntrading day"];
     itch [label = "itch\nfeed"];
-    itchtcp [label = "itchtcp\nreplay"];
+    itchtcp [label = "itchtcp\ngateway"];
 
     // From outside, each line its protocol and transport, whichever version is running.
     participants -> gatewaymakerbasic [label = "OrderEntry Fix v1.1 Tcp", dir = both];

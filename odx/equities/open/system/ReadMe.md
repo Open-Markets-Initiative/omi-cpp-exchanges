@@ -15,6 +15,7 @@ Each component's link leads to its full description, and to what it reads and wr
 | [`gateways/gatewaymakerbasic/`](../documentation/components.md#gatewaymakerbasic) | Takes MakerBasic's orders, and answers each from what the engine does with it. |
 | [`gateways/gatewaytakerbasic/`](../documentation/components.md#gatewaytakerbasic) | Takes TakerBasic's orders, and answers each from what the engine does with it. |
 | [`gateways/gatewayreplay/`](../documentation/components.md#gatewayreplay) | Takes Replay's orders, and answers each from what the engine does with it. |
+| [`gateways/itchtcp/`](../documentation/components.md#itchtcp) | Serves the Itch feed to each client in its own session, from the sequence it logs in with, then live. |
 
 ## Boards
 
@@ -30,7 +31,6 @@ Each component's link leads to its full description, and to what it reads and wr
 | [`operations/scheduler/`](../documentation/components.md#scheduler) | Asks the engine for its changes of phase, on time. |
 | [`operations/itch/`](../documentation/components.md#itch) | Publishes the Itch market data feed. |
 | [`operations/glimpse/`](../documentation/components.md#glimpse) | Serves a client the Itch feed's picture as it stands. |
-| [`operations/itchtcp/`](../documentation/components.md#itchtcp) | Replays the Itch feed from where a client asks, then follows it live. |
 | [`operations/rings/`](../documentation/components.md#rings) | Makes the links in shared memory and removes them; `launch.sh` runs it. |
 
 ## Participants

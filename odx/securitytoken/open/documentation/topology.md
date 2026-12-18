@@ -34,7 +34,7 @@ flowchart TD
     sequencer["sequencer<br/><small>sequencer</small>"]
     scheduler["scheduler<br/><small>trading day</small>"]
     itch["itch<br/><small>feed</small>"]
-    itchtcp["itchtcp<br/><small>replay</small>"]
+    itchtcp["itchtcp<br/><small>gateway</small>"]
     marketdata(["participants<br/><small>market data</small>"])
     participants <-->|OrderEntry Fix v1.1 Tcp| gateways1
     itchtcp -->|Pts Itch v1.2 Tcp| marketdata

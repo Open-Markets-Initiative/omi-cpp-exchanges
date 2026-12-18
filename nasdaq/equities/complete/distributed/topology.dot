@@ -51,7 +51,7 @@ digraph nasdaq {
         label = "recovery";
         style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
         glimpse [label = "glimpse\nreplay"];
-        totalviewtcp [label = "totalviewtcp\nreplay"];
+        totalviewtcp [label = "totalviewtcp\ngateway"];
     }
 
     // The boards, one layer, whichever machines they are on.

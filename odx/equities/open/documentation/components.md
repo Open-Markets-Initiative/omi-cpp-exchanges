@@ -60,6 +60,22 @@ Writes:
 
 In [`system/gateways/gatewayreplay/`](../system/gateways/gatewayreplay) and [`distributed/gateways/gatewayreplay/`](../distributed/gateways/gatewayreplay), on machine `entry`.
 
+### [`itchtcp`](../system/gateways/itchtcp)
+
+ITCH 2.2 over SoupBinTCP: the ITCH feed's sequenced stream, replayed from the sequence number a client logs in with, then live, under the feed's own session and numbering.
+
+Part: `Odx.OdxEquities.Equities.Open.ItchTcp.Recovery`
+
+Reads:
+
+- `Odx.OdxEquities.Pts.Itch.v2.2`: order_added_message, order_executed_message, order_deleted_message, order_replaced_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message
+
+Writes:
+
+- `Odx.OdxEquities.TcpPts.Itch.v2.2`: order_added_message, order_executed_message, order_deleted_message, order_replaced_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message
+
+In [`system/gateways/itchtcp/`](../system/gateways/itchtcp) and [`distributed/gateways/itchtcp/`](../distributed/gateways/itchtcp), on machine `recovery`.
+
 ## Boards
 
 ### [`engine`](../system/boards/engine)
@@ -123,22 +139,6 @@ Writes:
 - `Odx.OdxEquities.Pts.Glimpse.v2.0`: system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message, end_of_snapshot_message, order_added_message
 
 In [`system/operations/glimpse/`](../system/operations/glimpse) and [`distributed/operations/glimpse/`](../distributed/operations/glimpse), on machine `recovery`.
-
-### [`itchtcp`](../system/operations/itchtcp)
-
-ITCH 2.2 over SoupBinTCP: the ITCH feed's sequenced stream, replayed from the sequence number a client logs in with, then live, under the feed's own session and numbering.
-
-Part: `Odx.OdxEquities.Equities.Open.ItchTcp.Recovery`
-
-Reads:
-
-- `Odx.OdxEquities.Pts.Itch.v2.2`: order_added_message, order_executed_message, order_deleted_message, order_replaced_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message
-
-Writes:
-
-- `Odx.OdxEquities.TcpPts.Itch.v2.2`: order_added_message, order_executed_message, order_deleted_message, order_replaced_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message
-
-In [`system/operations/itchtcp/`](../system/operations/itchtcp) and [`distributed/operations/itchtcp/`](../distributed/operations/itchtcp), on machine `recovery`.
 
 ### [`rings`](../system/operations/rings)
 

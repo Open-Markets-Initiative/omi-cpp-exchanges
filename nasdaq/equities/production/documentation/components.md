@@ -150,6 +150,22 @@ Writes:
 
 In [`system/gateways/gatewayfixtaker/`](../system/gateways/gatewayfixtaker) and [`distributed/gateways/gatewayfixtaker/`](../distributed/gateways/gatewayfixtaker), on machine `entry`.
 
+### [`totalviewtcp`](../system/gateways/totalviewtcp)
+
+TotalView-ITCH 5.0 over SoupBinTCP: the TotalView feed's sequenced stream, replayed from the sequence number a client logs in with, then live.
+
+Part: `Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery`
+
+Reads:
+
+- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_executed_with_price_message, order_cancel_message, non_cross_trade_message, order_replace_message, system_event_message, ipo_quoting_period_update, stock_trading_action_message, operational_halt_message, luld_auction_collar_message, broken_trade_message, mwcb_status_level_message, mwcb_decline_level_message, stock_directory_message, reg_sho_short_sale_price_test_restricted_indicator_message, market_participant_position_message, cross_trade_message, net_order_imbalance_indicator_message
+
+Writes:
+
+- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_executed_with_price_message, order_cancel_message, non_cross_trade_message, order_replace_message, system_event_message, ipo_quoting_period_update, stock_trading_action_message, operational_halt_message, luld_auction_collar_message, broken_trade_message, mwcb_status_level_message, mwcb_decline_level_message, stock_directory_message, reg_sho_short_sale_price_test_restricted_indicator_message, market_participant_position_message, cross_trade_message, net_order_imbalance_indicator_message
+
+In [`system/gateways/totalviewtcp/`](../system/gateways/totalviewtcp) and [`distributed/gateways/totalviewtcp/`](../distributed/gateways/totalviewtcp), on machine `recovery`.
+
 ## Boards
 
 ### [`boarda`](../system/boards/a)
@@ -331,22 +347,6 @@ Writes:
 - `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: reg_sho_short_sale_price_test_restricted_indicator_message, add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message
 
 In [`system/operations/glimpse/`](../system/operations/glimpse) and [`distributed/operations/glimpse/`](../distributed/operations/glimpse), on machine `recovery`.
-
-### [`totalviewtcp`](../system/operations/totalviewtcp)
-
-TotalView-ITCH 5.0 over SoupBinTCP: the TotalView feed's sequenced stream, replayed from the sequence number a client logs in with, then live.
-
-Part: `Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery`
-
-Reads:
-
-- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_executed_with_price_message, order_cancel_message, non_cross_trade_message, order_replace_message, system_event_message, ipo_quoting_period_update, stock_trading_action_message, operational_halt_message, luld_auction_collar_message, broken_trade_message, mwcb_status_level_message, mwcb_decline_level_message, stock_directory_message, reg_sho_short_sale_price_test_restricted_indicator_message, market_participant_position_message, cross_trade_message, net_order_imbalance_indicator_message
-
-Writes:
-
-- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_executed_with_price_message, order_cancel_message, non_cross_trade_message, order_replace_message, system_event_message, ipo_quoting_period_update, stock_trading_action_message, operational_halt_message, luld_auction_collar_message, broken_trade_message, mwcb_status_level_message, mwcb_decline_level_message, stock_directory_message, reg_sho_short_sale_price_test_restricted_indicator_message, market_participant_position_message, cross_trade_message, net_order_imbalance_indicator_message
-
-In [`system/operations/totalviewtcp/`](../system/operations/totalviewtcp) and [`distributed/operations/totalviewtcp/`](../distributed/operations/totalviewtcp), on machine `recovery`.
 
 ### [`rings`](../system/operations/rings)
 

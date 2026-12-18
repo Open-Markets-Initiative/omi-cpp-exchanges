@@ -78,6 +78,22 @@ Writes:
 
 In [`system/gateways/gatewayrequests/`](../system/gateways/gatewayrequests) and [`distributed/gateways/gatewayrequests/`](../distributed/gateways/gatewayrequests), on machine `entry`.
 
+### [`totalviewtcp`](../system/gateways/totalviewtcp)
+
+TotalView-ITCH 5.0 over SoupBinTCP: the TotalView feed's sequenced stream, replayed from the sequence number a client logs in with, then live.
+
+Part: `Nasdaq.NsmEquities.Equities.Open.TotalViewTcp.Recovery`
+
+Reads:
+
+- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_cancel_message, non_cross_trade_message, order_replace_message
+
+Writes:
+
+- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_cancel_message, non_cross_trade_message, order_replace_message
+
+In [`system/gateways/totalviewtcp/`](../system/gateways/totalviewtcp) and [`distributed/gateways/totalviewtcp/`](../distributed/gateways/totalviewtcp), on machine `recovery`.
+
 ## Boards
 
 ### [`engine`](../system/boards/engine)
@@ -161,22 +177,6 @@ Writes:
 - `Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026`: end_of_snapshot_message
 
 In [`system/operations/glimpse/`](../system/operations/glimpse) and [`distributed/operations/glimpse/`](../distributed/operations/glimpse), on machine `recovery`.
-
-### [`totalviewtcp`](../system/operations/totalviewtcp)
-
-TotalView-ITCH 5.0 over SoupBinTCP: the TotalView feed's sequenced stream, replayed from the sequence number a client logs in with, then live.
-
-Part: `Nasdaq.NsmEquities.Equities.Open.TotalViewTcp.Recovery`
-
-Reads:
-
-- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_cancel_message, non_cross_trade_message, order_replace_message
-
-Writes:
-
-- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_cancel_message, non_cross_trade_message, order_replace_message
-
-In [`system/operations/totalviewtcp/`](../system/operations/totalviewtcp) and [`distributed/operations/totalviewtcp/`](../distributed/operations/totalviewtcp), on machine `recovery`.
 
 ### [`rings`](../system/operations/rings)
 

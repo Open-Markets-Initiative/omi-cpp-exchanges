@@ -51,7 +51,7 @@ flowchart TD
     operations["operations<br/><small>market operations</small>"]
     totalview["totalview<br/><small>feed</small>"]
     glimpse["glimpse<br/><small>replay</small>"]
-    totalviewtcp["totalviewtcp<br/><small>replay</small>"]
+    totalviewtcp["totalviewtcp<br/><small>gateway</small>"]
     marketdata(["participants<br/><small>market data</small>"])
     participants <-->|Orders Ouch v5.0 Tcp| gateways1
     participants <-->|OrderEntry Fix v4.2 Tcp| gateways2

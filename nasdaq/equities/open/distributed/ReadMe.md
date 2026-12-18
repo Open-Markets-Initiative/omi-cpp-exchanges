@@ -26,6 +26,7 @@ Each component's link leads to its full description, and to what it reads and wr
 | [`gateways/gatewaytakerbasic/`](../documentation/components.md#gatewaytakerbasic) | Takes TakerBasic's orders, and answers each from what the engine does with it. |
 | [`gateways/gatewayreplay/`](../documentation/components.md#gatewayreplay) | Takes Replay's orders, and answers each from what the engine does with it. |
 | [`gateways/gatewayrequests/`](../documentation/components.md#gatewayrequests) | Takes Requests' orders, and answers each from what the engine does with it. |
+| [`gateways/totalviewtcp/`](../documentation/components.md#totalviewtcp) | Serves the TotalView feed to each client in its own session, from the sequence it logs in with, then live. |
 
 ## Boards
 
@@ -41,7 +42,6 @@ Each component's link leads to its full description, and to what it reads and wr
 | [`operations/store/`](../documentation/components.md#store) | Tells the engine the instruments it lists, as the exchange starts. |
 | [`operations/totalview/`](../documentation/components.md#totalview) | Publishes the TotalView market data feed. |
 | [`operations/glimpse/`](../documentation/components.md#glimpse) | Serves a client the TotalView feed's picture as it stands. |
-| [`operations/totalviewtcp/`](../documentation/components.md#totalviewtcp) | Replays the TotalView feed from where a client asks, then follows it live. |
 
 ## Participants
 

@@ -30,6 +30,7 @@ Each component's link leads to its full description, and to what it reads and wr
 | [`gateways/gatewaytakersecond/`](../documentation/components.md#gatewaytakersecond) | Takes TakerSecond's orders, and answers each from what the board does with it. |
 | [`gateways/gatewayfixmaker/`](../documentation/components.md#gatewayfixmaker) | Takes FixMaker's orders, and answers each from what the board does with it. |
 | [`gateways/gatewayfixtaker/`](../documentation/components.md#gatewayfixtaker) | Takes FixTaker's orders, and answers each from what the board does with it. |
+| [`gateways/totalviewtcp/`](../documentation/components.md#totalviewtcp) | Serves the TotalView feed to each client in its own session, from the sequence it logs in with, then live. |
 
 ## Boards
 
@@ -54,7 +55,6 @@ Each board's sequencer is listed with it, under [Boards](#boards).
 | [`operations/control/`](../documentation/components.md#control) | Takes the supervisor's requests, and puts each in order with the orders. |
 | [`operations/totalview/`](../documentation/components.md#totalview) | Publishes the TotalView market data feed. |
 | [`operations/glimpse/`](../documentation/components.md#glimpse) | Serves a client the TotalView feed's picture as it stands. |
-| [`operations/totalviewtcp/`](../documentation/components.md#totalviewtcp) | Replays the TotalView feed from where a client asks, then follows it live. |
 
 ## Participants
 

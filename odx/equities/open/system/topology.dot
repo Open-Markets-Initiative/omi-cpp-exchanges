@@ -22,7 +22,7 @@ digraph odx {
     scheduler [label = "scheduler\ntrading day"];
     itch [label = "itch\nfeed"];
     glimpse [label = "glimpse\nreplay"];
-    itchtcp [label = "itchtcp\nreplay"];
+    itchtcp [label = "itchtcp\ngateway"];
 
     // From outside, each line its protocol and transport, whichever version is running.
     participants -> gatewaymakerbasic [label = "Pts Ouch v2.0 Tcp", dir = both];
