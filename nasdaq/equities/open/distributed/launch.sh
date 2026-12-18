@@ -56,22 +56,6 @@ start() {
     echo "launch: $1 is not reading its links after 120 s - starting the rest anyway" >&2
 }
 
-# Consumers before producers, so nothing writes to a link nobody is reading yet.
-start gatewaymakerbasic "$@"
-start gatewaytakerbasic "$@"
-start gatewayreplay "$@"
-start gatewayrequests "$@"
-start engine "$@"
-start sequencer "$@"
-start store "$@"
-start totalview "$@"
-start glimpse "$@"
-start totalviewtcp "$@"
-start makerbasic "$@"
-start takerbasic "$@"
-start replay "$@"
-start requests "$@"
-
 # Taking it down. Writers before readers, by the venue's links: each one gone before whoever reads
 # from it is asked to stop, so that nothing is still being written to a component that has stopped.
 # Each is waited on until it has exited - a loaded machine can take seconds - and only after a
@@ -80,9 +64,12 @@ start requests "$@"
 # This runs from the signal handler rather than setting a flag for the loop to notice, because a
 # flag is only read between sleeps and a venue should come down when it is asked to.
 down() {
-    trap - INT TERM
+    # Asked again while it stops them - a second Ctrl-C, a service manager that will not wait - it goes on: a
+    # launcher ended here would leave running every component it had not come to yet.
+    trap '' INT TERM
 
     for index in 6 13 12 11 10 5 4 3 2 1 0 7 9 8; do
+        [ "$index" -lt "${#pids[@]}" ] || continue   # asked to stop before it was started
         pid="${pids[$index]}"
         name="${names[$index]}"
         if kill -0 "$pid" 2>/dev/null; then
@@ -106,7 +93,24 @@ down() {
     exit 0
 }
 
+# From before the first is started, so that one asked to stop while it starts them stops those it has.
 trap down INT TERM
+
+# Consumers before producers, so nothing writes to a link nobody is reading yet.
+start gatewaymakerbasic "$@"
+start gatewaytakerbasic "$@"
+start gatewayreplay "$@"
+start gatewayrequests "$@"
+start engine "$@"
+start sequencer "$@"
+start store "$@"
+start totalview "$@"
+start glimpse "$@"
+start totalviewtcp "$@"
+start makerbasic "$@"
+start takerbasic "$@"
+start replay "$@"
+start requests "$@"
 
 echo "launch: 14 components up — Ctrl-C to stop"
 

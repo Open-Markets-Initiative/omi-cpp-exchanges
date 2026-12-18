@@ -14,23 +14,23 @@
 #include <utility>
 #include <vector>
 #include "../../../run/Clock.hpp"
-#include "structs/MessageHeader.hpp"
-#include "messages/SnapshotRequestMessage.hpp"
-#include "messages/SnapshotStartMessage.hpp"
-#include "messages/ErrorResponseMessage.hpp"
-#include "messages/SnapshotDataMessage.hpp"
-#include "messages/SnapshotEndMessage.hpp"
-#include "../../marketdata/deepplus/structs/IextpHeader.hpp"
-#include "../../marketdata/deepplus/messages/AddOrderMessage.hpp"
-#include "../../marketdata/deepplus/messages/OrderDeleteMessage.hpp"
-#include "../../marketdata/deepplus/messages/OrderExecutedMessage.hpp"
-#include "../../marketdata/deepplus/messages/SecurityDirectoryMessage.hpp"
-#include "../../marketdata/deepplus/messages/SystemEventMessage.hpp"
-#include "../../marketdata/deepplus/messages/TradingStatusMessage.hpp"
-#include "../../marketdata/deepplus/messages/SecurityEventMessage.hpp"
-#include "../../marketdata/deepplus/messages/OperationalHaltStatusMessage.hpp"
-#include "../../marketdata/deepplus/messages/ShortSalePriceTestStatusMessage.hpp"
-#include "../../marketdata/deepplus/messages/RetailLiquidityIndicatorMessage.hpp"
+#include "external/deepplus-snap/v1.06/structs/MessageHeader.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/SnapshotRequestMessage.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/SnapshotStartMessage.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/ErrorResponseMessage.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/SnapshotDataMessage.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/SnapshotEndMessage.hpp"
+#include "external/deepplus-iextp/v1.05/structs/IextpHeader.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/AddOrderMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OrderDeleteMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OrderExecutedMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SystemEventMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/TradingStatusMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SecurityEventMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OperationalHaltStatusMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/ShortSalePriceTestStatusMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/RetailLiquidityIndicatorMessage.hpp"
 
 namespace sim::replay::deepplussnap {
 
@@ -174,7 +174,7 @@ public:
     // The time: the loop calls it.
     // A connection that has asked nothing 10 second(s) after it opened is let go, answered nothing.
     void tick() {
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = sim::clock::paced();
         for (auto& [number, client] : clients_) if (client->state == State::waiting && now >= client->due) client->state = State::ended;
     }
 
@@ -216,7 +216,7 @@ private:
     // Waiting to ask.
     void wait(Client& client) {
         client.state = State::waiting;
-        client.due = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        client.due = sim::clock::paced() + std::chrono::seconds(10);
     }
 
     // Is the request one this service serves? None where it is; the reason it is refused where it is not.

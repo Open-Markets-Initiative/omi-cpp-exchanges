@@ -9,9 +9,9 @@ digraph odx {
     node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
     edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
 
-    // The outside world: what reaches the venue and what leaves it.
-    clients [label = "clients", shape = note, fillcolor = "#fdf6e3"];
-    itch_out [label = "Itch\nUdp multicast", shape = note, fillcolor = "#fdf6e3"];
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
 
     // The components, each its own process in the separated versions and its own thread in the single binary.
     subgraph cluster_entry {
@@ -27,10 +27,10 @@ digraph odx {
         engine [label = "engine\nmatching"];
         sequencer [label = "sequencer\nsequencer"];
     }
-    subgraph cluster_day {
-        label = "day";
+    subgraph cluster_scheduler {
+        label = "scheduler";
         style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        day [label = "day\ntrading day"];
+        scheduler [label = "scheduler\ntrading day"];
     }
     subgraph cluster_data {
         label = "data";
@@ -43,38 +43,25 @@ digraph odx {
         glimpse [label = "glimpse\nreplay"];
         itchtcp [label = "itchtcp\nreplay"];
     }
-    subgraph cluster_clients {
-        label = "clients";
-        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        makerbasic [label = "makerbasic\ntrader"];
-        takerbasic [label = "takerbasic\ntrader"];
-        replay [label = "replay\ntrader"];
-    }
 
-    // Order entry arrives over Tcp, whichever version is running.
-    clients -> gatewaymakerbasic [label = "SoupBin Tcp"];
-    clients -> gatewaytakerbasic [label = "SoupBin Tcp"];
-    clients -> gatewayreplay [label = "SoupBin Tcp"];
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gatewaymakerbasic [label = "Pts Ouch v2.0 Tcp", dir = both];
+    participants -> gatewaytakerbasic [label = "Pts Ouch v2.0 Tcp", dir = both];
+    participants -> gatewayreplay [label = "Pts Ouch v2.0 Tcp", dir = both];
+    itch -> marketdata [label = "Pts Itch v2.2 Udp"];
+    glimpse -> marketdata [label = "Pts Glimpse v2.0 Tcp"];
+    itchtcp -> marketdata [label = "TcpPts Itch v2.2 Tcp"];
 
-    // Between the components: a queue in one process, a ring across several, a socket across machines.
-    gatewaymakerbasic -> sequencer [label = "ipc Tcp"];
-    gatewaytakerbasic -> sequencer [label = "ipc Tcp"];
-    gatewayreplay -> sequencer [label = "ipc Tcp"];
-    day -> sequencer [label = "ipc Tcp"];
-    sequencer -> engine [label = "ipc Tcp"];
-    engine -> gatewaymakerbasic [label = "ipc Tcp"];
-    engine -> gatewaytakerbasic [label = "ipc Tcp"];
-    engine -> gatewayreplay [label = "ipc Tcp"];
-    engine -> itch [label = "ipc Tcp"];
-    itch -> glimpse [label = "messages Tcp"];
-    itch -> itchtcp [label = "messages Tcp"];
-    gatewaymakerbasic -> makerbasic [label = "messages Tcp"];
-    makerbasic -> gatewaymakerbasic [label = "messages Tcp"];
-    gatewaytakerbasic -> takerbasic [label = "messages Tcp"];
-    takerbasic -> gatewaytakerbasic [label = "messages Tcp"];
-    gatewayreplay -> replay [label = "messages Tcp"];
-    replay -> gatewayreplay [label = "messages Tcp"];
-
-    // And out: each feed publishes and records what it is given.
-    itch -> itch_out [style = dashed];
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gatewaymakerbasic -> sequencer [label = "OpenOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewaytakerbasic -> sequencer [label = "OpenOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayreplay -> sequencer [label = "OpenOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    scheduler -> sequencer [label = "OpenTradingDayInboundSequencer Ipc v2026 Tcp"];
+    sequencer -> engine [label = "OpenInboundSequencerMatchingEngine Ipc v2026 Tcp"];
+    engine -> gatewaymakerbasic [label = "OpenMatchingEngineOuchGateway Ipc v2026 Tcp"];
+    engine -> gatewaytakerbasic [label = "OpenMatchingEngineOuchGateway Ipc v2026 Tcp"];
+    engine -> gatewayreplay [label = "OpenMatchingEngineOuchGateway Ipc v2026 Tcp"];
+    engine -> itch [label = "OpenMatchingEngineItchFeed Ipc v2026 Tcp"];
+    itch -> glimpse [label = "Pts Itch v2.2 Tcp"];
+    itch -> itchtcp [label = "Pts Itch v2.2 Tcp"];
 }

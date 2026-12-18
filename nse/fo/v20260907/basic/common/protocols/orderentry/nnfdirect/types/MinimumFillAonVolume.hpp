@@ -4,7 +4,7 @@
 #include <cstdint>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
 // minimum_fill_aon_volume
 struct minimum_fill_aon_volume {

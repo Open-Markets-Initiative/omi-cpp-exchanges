@@ -1,0 +1,65 @@
+#pragma once
+
+// Generated Investors Exchange Equities Complete instrument store — one component, one process.
+// 
+// It says each instrument the venue lists, once, to the sequencer of the engine that trades it, as the
+// single binary's does; only the links differ, and those are rings in shared memory that the venue's launcher created.
+
+#include "store/Store.hpp"
+#include "run/SharedRing.hpp"
+#include "SimulatorConfiguration.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <csignal>
+#include <cstddef>
+#include <cstdio>
+#include <thread>
+
+#include "Settings.hpp"
+
+namespace program {
+
+// Interrupted by the launcher stopping the venue; the handler only asks.
+inline std::atomic<bool> running{true};
+inline void on_interrupt(int) { running.store(false, std::memory_order_release); }
+
+// Called by main.cpp before anything else: a signal only asks the run to stop.
+inline void stop_on_signals() {
+    std::signal(SIGINT, on_interrupt);
+    std::signal(SIGTERM, on_interrupt);
+}
+
+// The instrument store's run, from its options: main.cpp says what it throws.
+struct Runner {
+    const Options options;
+
+    int run() const {
+        const sim::RuntimeConfig& cfg = options.config;
+
+        // The links, attached the way their names say.
+        sim::IpcRing from_store("store -> sequencer", sim::IpcRing::End::Writes);
+
+        auto emit = [&](std::size_t, const char* b, std::size_t n) { sim::write_blocking(from_store, b, n); };
+        sim::components::Store<decltype(emit)> store(emit, sim::components::listed_or_stop(cfg.instruments_file, cfg.instruments_select));
+        std::printf("iex-store: listing %zu instrument(s)\n", store.listed());
+
+        // Everything said on the first pass; after it, only what a link still owes its reader is handed on.
+        sim::Stopping stopping("iex-store");
+        auto finished = [&] {
+            return from_store.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
+            const bool worked = store.step();
+            from_store.deliver();
+            if (!worked) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        std::printf("iex-store: stopped — said %zu of %zu instrument(s)\n", store.said(), store.listed());
+
+        return 0;
+    }
+};
+
+}  // namespace program

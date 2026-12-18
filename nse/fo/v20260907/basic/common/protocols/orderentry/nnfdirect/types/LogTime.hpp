@@ -5,7 +5,7 @@
 #include <optional>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
 // log_time
 struct log_time {

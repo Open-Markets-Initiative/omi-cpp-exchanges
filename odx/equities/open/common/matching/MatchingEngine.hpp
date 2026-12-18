@@ -87,11 +87,8 @@ struct Ticks {
     // The price midway between two, given their sum, rounded twice: to a price, then to the tick, an
     // even split down: 154.90 and 155.00 cross at 154.90 where the tick is 0.10. Half a price goes up
     // where the two leave nothing over, and down where buyers are over at one and sellers at the
-    // other (`both`). Saudi Exchange's Procedures round 1.055 to 1.06 in their Table 4, which is the
-    // second case; its feed says otherwise. Of the 32 auctions an average decided on its 2026-06-22,
-    // 10-29, 11-03 and 11-05 ITCH days whose whole book the feed showed, four fell on half a price:
-    // 15.715 said 15.72 and 22.445 said 22.45 with nothing over, 9.075 said 9.07 and 9.825 said 9.82
-    // with both. Two each way: measured, and to be measured again on every day captured.
+    // other (`both`), as the venue's feed rounds it, where a written example may round the second
+    // case up.
     std::int64_t midway(std::int64_t sum, bool both) const {
         const std::int64_t middle = sum >= 0 ? (sum + (both ? 0 : 1)) / 2 : sum / 2;
         const auto [start, size] = at(middle);
@@ -324,12 +321,9 @@ public:
     //   sellers are,
     //   then the nearest the reference price,
     //   then the higher price.
-    // Checked against a venue's feed rather than assumed. Over one captured trading day, wherever the
-    // book its feed showed was all the auction held, this is the price and quantity it published in
-    // 9,481 of 9,484 indicatives (opening, intraday and closing; band 10% of the reference, rounded
-    // in to a tick). Two that differ balance exactly, with no surplus to press either way, and the
-    // venue's choice between those prices is not this rule's; the third is not explained. One day
-    // was not enough to say more.
+    // Held to the venue's published indicatives rather than assumed (opening, intraday and closing;
+    // band 10% of the reference, rounded in to a tick). Where two prices balance exactly, with no
+    // surplus to press either way, the venue's choice between them is not this rule's.
     Indicative indicative(std::int64_t reference,
                           std::int64_t floor   = std::numeric_limits<std::int64_t>::min(),
                           std::int64_t ceiling = std::numeric_limits<std::int64_t>::max()) const {

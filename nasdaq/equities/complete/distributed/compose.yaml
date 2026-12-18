@@ -1,0 +1,264 @@
+# The Nasdaq Stock Market Complete venue across containers: one per component, one image, one network.
+#
+# Generated from the venue's own declaration — the services are its components, the ports are
+# the ones it serves on, and a link's host is the name of the service that reads it, which is
+# what Docker's resolver turns into wherever that container is. Nothing here knows an address.
+#
+#   docker compose -f compose.yaml up --build
+#   docker compose -f compose.yaml stop boarda     # a tier fails
+#   docker compose -f compose.yaml down
+
+name: nasdaq-distributed
+
+# What every component shares: the image, built once from the venue's own tree, and how it is
+# stopped. SIGINT rather than SIGKILL because a component asked to stop drains what it is
+# holding and says what it saw, and that is most of what a run is read from.
+x-component: &component
+    build:
+        context: ..
+        dockerfile: Dockerfile
+        additional_contexts:
+            protocols: ../../protocols
+    image: nasdaq-venue:latest
+    init: true
+    # The image's own CMD is the single binary's; a service names its component instead.
+    command: []
+    stop_signal: SIGINT
+    stop_grace_period: 10s
+    networks: [venue]
+
+services:
+
+    # MakerBasic's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewaymakerbasic:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewaymakerbasic"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15111:15111"   # MakerBasic's order entry
+
+    # TakerBasic's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewaytakerbasic:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewaytakerbasic"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15112:15112"   # TakerBasic's order entry
+
+    # Replay's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewayreplay:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewayreplay"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15113:15113"   # Replay's order entry
+
+    # Requests's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewayrequests:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewayrequests"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15114:15114"   # Requests's order entry
+
+    # MakerSecond's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewaymakersecond:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewaymakersecond"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15115:15115"   # MakerSecond's order entry
+
+    # TakerSecond's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewaytakersecond:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewaytakersecond"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15116:15116"   # TakerSecond's order entry
+
+    # FixMaker's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewayfixmaker:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewayfixmaker"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15117:15117"   # FixMaker's order entry
+
+    # FixTaker's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewayfixtaker:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewayfixtaker"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15118:15118"   # FixTaker's order entry
+
+    # Board A's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    boarda:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_boarda"]
+        labels:
+            nasdaq.tier: "matching"
+
+    # Board B's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    boardb:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_boardb"]
+        labels:
+            nasdaq.tier: "matching"
+
+    # The outbound sequencer: every engine's events put in one order, the venue's matches numbered once,
+    # on their way to the gateways and the feeds. It keeps no book.
+    outbound:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_outbound"]
+        labels:
+            nasdaq.tier: "matching"
+
+    # The sequencer of boarda: everything bound for it, from every gateway, and the venue's schedule, put
+    # in one order and stamped. It sits beside its engine, and keeps no book.
+    sequencera:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_sequencera"]
+        labels:
+            nasdaq.tier: "matching"
+
+    # The sequencer of boardb: everything bound for it, from every gateway, and the venue's schedule, put
+    # in one order and stamped. It sits beside its engine, and keeps no book.
+    sequencerb:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_sequencerb"]
+        labels:
+            nasdaq.tier: "matching"
+
+    # The instrument store: each instrument the venue lists, said once to the sequencer of the engine
+    # that trades it, which reads nothing else until every one is in order. It serves no one outside.
+    store:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_store"]
+        labels:
+            nasdaq.tier: "matching"
+
+    # The venue's market operations: it takes the supervisor's requests on a port of its own and puts
+    # each in order with the orders bound for the engines, through their sequencers. It keeps no book.
+    operations:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_operations"]
+        labels:
+            nasdaq.tier: "operations"
+
+    # The TotalView feed: engine events through its transforms and out as multicast on
+    # 233.54.12.112:26478, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    totalview:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_totalview"]
+        labels:
+            nasdaq.tier: "data"
+
+    # Recovery: the snapshot of TotalView. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    glimpse:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_glimpse"]
+        labels:
+            nasdaq.tier: "recovery"
+        ports:
+            - "15102:15102"   # Glimpse, over Tcp
+
+    # Recovery: the stream of TotalView. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    totalviewtcp:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_totalviewtcp"]
+        labels:
+            nasdaq.tier: "recovery"
+        ports:
+            - "15103:15103"   # TotalViewTcp, over Tcp
+
+    # A trader of the venue's own: MakerBasic, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_makerbasic"]
+        labels:
+            nasdaq.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_takerbasic"]
+        labels:
+            nasdaq.tier: "participants"
+
+    # A trader of the venue's own: Replay, a capture. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    replay:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_replay"]
+        labels:
+            nasdaq.tier: "participants"
+
+    # A trader of the venue's own: Requests, a capture. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    requests:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_requests"]
+        labels:
+            nasdaq.tier: "participants"
+
+    # A trader of the venue's own: MakerSecond, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makersecond:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_makersecond"]
+        labels:
+            nasdaq.tier: "participants"
+
+    # A trader of the venue's own: TakerSecond, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takersecond:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_takersecond"]
+        labels:
+            nasdaq.tier: "participants"
+
+    # A trader of the venue's own: FixMaker, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    fixmaker:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_fixmaker"]
+        labels:
+            nasdaq.tier: "participants"
+
+    # A trader of the venue's own: FixTaker, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    fixtaker:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_fixtaker"]
+        labels:
+            nasdaq.tier: "participants"
+
+networks:
+    # A network of their own, so the only thing a component can reach is another component.
+    venue:
+        driver: bridge

@@ -7,7 +7,7 @@
 #include <string_view>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
 // participant_type
 struct participant_type {

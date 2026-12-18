@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 #include "MatchingEngine.hpp"
-#include "protocols/orderentry/FixWire.hpp"
+#include "external/orderentry-fix/v3.12/FixWire.hpp"
 #include "protocols/orderentry/FixAcceptor.hpp"
 #include <algorithm>
 #include <functional>
@@ -20,46 +20,48 @@
 #include "protocols/replay/topssnap/SnapClient.hpp"
 #include "protocols/replay/deepplussnap/ReplayServer.hpp"
 #include "protocols/replay/deepplussnap/SnapClient.hpp"
-#include "protocols/marketdata/tops/messages/SystemEventMessage.hpp"
-#include "protocols/marketdata/tops/messages/SecurityDirectoryMessage.hpp"
-#include "protocols/marketdata/tops/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/tops/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "protocols/marketdata/deep/messages/SystemEventMessage.hpp"
-#include "protocols/marketdata/deep/messages/SecurityDirectoryMessage.hpp"
-#include "protocols/marketdata/deep/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/deep/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/SystemEventMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/SecurityDirectoryMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "protocols/ipc/structs/BookRequestMessage.hpp"
-#include "protocols/ipc/structs/BookOrderMessage.hpp"
-#include "protocols/ipc/structs/BookEndMessage.hpp"
-#include "protocols/ipc/structs/HeartbeatMessage.hpp"
-#include "protocols/ipc/structs/NewOrderMessage.hpp"
-#include "protocols/ipc/structs/CancelOrderMessage.hpp"
-#include "protocols/ipc/structs/OrderRestedMessage.hpp"
-#include "protocols/ipc/structs/OrderCanceledMessage.hpp"
-#include "protocols/ipc/structs/TradeMessage.hpp"
-#include "protocols/ipc/structs/BreakTradeMessage.hpp"
-#include "protocols/ipc/structs/AdjustScheduleMessage.hpp"
-#include "protocols/ipc/structs/TradeBrokenMessage.hpp"
-#include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
-#include "protocols/ipc/structs/OrderRefusedMessage.hpp"
-#include "protocols/ipc/structs/CancelRefusedMessage.hpp"
-#include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
-#include "protocols/ipc/structs/PhaseRequestMessage.hpp"
-#include "protocols/ipc/structs/PhaseAnnouncedMessage.hpp"
-#include "protocols/ipc/structs/CrossCompletedMessage.hpp"
-#include "protocols/ipc/structs/ImbalanceRequestMessage.hpp"
-#include "protocols/ipc/structs/ImbalanceIndicatedMessage.hpp"
-#include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
-#include "protocols/ipc/structs/OrderReplacedMessage.hpp"
-#include "protocols/ipc/structs/ClockMessage.hpp"
-#include "protocols/ipc/structs/InstrumentMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/SystemEventMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/TradingStatusMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/RetailLiquidityIndicatorMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SystemEventMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/TradingStatusMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/RetailLiquidityIndicatorMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SystemEventMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/TradingStatusMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/RetailLiquidityIndicatorMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PriceTestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BookRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BookOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BookEndMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/HeartbeatMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/NewOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CancelOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRestedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BreakTradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/AdjustScheduleMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/MakeChangeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeBrokenMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderAcceptedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRefusedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CancelRefusedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderEliminatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PhaseRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PhaseAnnouncedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CrossCompletedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ImbalanceRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ImbalanceIndicatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ReplaceOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderReplacedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ClockMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/InstrumentMessage.hpp"
 #include "protocols/ipc/IpcBus.hpp"
 
-using namespace iexiexequities::order_entry;
+using namespace iexequities::order_entry;
 
 // --- Matching engine ---
 
@@ -105,20 +107,20 @@ BOOST_AUTO_TEST_CASE(matching_cancel_removes_resting_order) {
 
 BOOST_AUTO_TEST_CASE(fix_wire_new_order_round_trip) {
     NewOrderSingle out{};
-    out.side      = '1';
-    out.price     = 100.25;
-    out.order_qty = 25;
-    { auto r = std::to_chars(out.cl_ord_id, out.cl_ord_id + sizeof out.cl_ord_id - 1, 42); *r.ptr = '\0'; }
+    out.side      = Side{'1'};
+    out.price     = Price{100.25};
+    out.order_qty = OrderQty{25.0};
+    out.cl_ord_id = ClOrdID{std::string_view{"42"}};
 
     char body[512];
     std::size_t n = encode(out, body);
 
     NewOrderSingle in{};
     BOOST_REQUIRE(decode(std::string_view(body, n), in));
-    BOOST_CHECK_EQUAL(in.side, '1');
-    BOOST_CHECK_CLOSE(in.price, 100.25, 1e-6);
-    BOOST_CHECK_CLOSE(in.order_qty, 25.0, 1e-6);
-    BOOST_CHECK_EQUAL(std::string_view(in.cl_ord_id, 2), "42");
+    BOOST_CHECK_EQUAL(in.side.get(), '1');
+    BOOST_CHECK_CLOSE(in.price.get(), 100.25, 1e-6);
+    BOOST_CHECK_CLOSE(in.order_qty.get(), 25.0, 1e-6);
+    BOOST_CHECK_EQUAL(in.cl_ord_id.get(), std::string_view{"42"});
 }
 // --- FIX session replay (ResendRequest -> PossDup replay), as the acceptor's chart has it ---
 
@@ -128,6 +130,15 @@ struct ResendHandler {
     void message(std::string_view, std::string_view) {}
     void logout() {}
 };
+}
+
+// A stream that is not FIX, or whose BodyLength is none a frame can have: the session says so, and its owner closes it.
+BOOST_AUTO_TEST_CASE(VerifyStreamThatCannotBeFramedEndsItsConnection) {
+    auto transport = [](const char*, std::size_t) {};
+    for (const std::string& unread : { std::string(64, '\0'), std::string("8=FIX.4.2\x01" "9=-1\x01" "35=A\x01"), std::string("8=FIX.4.2\x01" "9=4294967295\x01" "35=A\x01") }) {
+        Acceptor<decltype(transport), ResendHandler> session(AcceptorConfig{ "FIX.4.2", "SIM" }, transport, ResendHandler{});
+        BOOST_CHECK(!session.on_bytes(unread.data(), unread.size(), 0));
+    }
 }
 
 BOOST_AUTO_TEST_CASE(fix_acceptor_replays_on_resend_request) {
@@ -570,6 +581,13 @@ BOOST_AUTO_TEST_CASE(deepplus_retail_liquidity_indicator_message_encodes_type) {
 // --- Exchange-internal Ipc messages ---
 namespace ipc_ns = iex::iexequities::matchingengine::ipc::v2026;
 
+BOOST_AUTO_TEST_CASE(ipc_price_test_message_compiles_and_parses) {
+    ipc_ns::price_test_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::price_test_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
 BOOST_AUTO_TEST_CASE(ipc_book_request_message_compiles_and_parses) {
     ipc_ns::book_request_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
@@ -644,6 +662,13 @@ BOOST_AUTO_TEST_CASE(ipc_adjust_schedule_message_compiles_and_parses) {
     ipc_ns::adjust_schedule_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
     BOOST_CHECK(ipc_ns::adjust_schedule_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_make_change_message_compiles_and_parses) {
+    ipc_ns::make_change_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::make_change_message::parse(buffer) == &m);
     BOOST_CHECK(sizeof m > 0u);
 }
 

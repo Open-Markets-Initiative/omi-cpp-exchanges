@@ -15,7 +15,7 @@ jobs:
         run: sudo apt-get update
 
       - name: Install Dependencies
-        run: sudo apt-get install -y cmake g++ libboost-all-dev g++-14 tzdata
+        run: sudo apt-get install -y cmake g++ libboost-all-dev tzdata
 
       - name: Configure Investors Exchange Equities Basic Simulator
         run: cmake -S iex/equities/basic -B build/iex/equities/basic -DCMAKE_BUILD_TYPE=Release
@@ -47,6 +47,9 @@ jobs:
 
       - name: Test Investors Exchange Equities Complete Exchange
         run: ./build/iex/equities/complete/exchange_tests
+
+      - name: Test Investors Exchange Equities Complete Session
+        run: ./build/iex/equities/complete/session_tests
 
       - name: Run Investors Exchange Equities Complete Simulator
         working-directory: iex/equities/complete
@@ -102,6 +105,9 @@ jobs:
       - name: Test Investors Exchange Equities Production Simulator
         run: ./build/iex/equities/production/simulator_tests
 
+      - name: Test Investors Exchange Equities Production Session
+        run: ./build/iex/equities/production/session_tests
+
       - name: Run Investors Exchange Equities Production Simulator
         working-directory: iex/equities/production
         run: ../../../build/iex/equities/production/iex_simulator
@@ -121,7 +127,7 @@ jobs:
         run: python3 common/tests/Connections.py
 
       - name: Configure Nasdaq Stock Market Basic Simulator
-        run: cmake -S nasdaq/equities/basic -B build/nasdaq/equities/basic -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
+        run: cmake -S nasdaq/equities/basic -B build/nasdaq/equities/basic -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Nasdaq Stock Market Basic Simulator
         run: cmake --build build/nasdaq/equities/basic --parallel $(nproc)
@@ -129,9 +135,90 @@ jobs:
       - name: Test Nasdaq Stock Market Basic Simulator
         run: ./build/nasdaq/equities/basic/simulator_tests
 
+      - name: Test Nasdaq Stock Market Basic Exchange
+        run: ./build/nasdaq/equities/basic/exchange_tests
+
       - name: Run Nasdaq Stock Market Basic Simulator
         working-directory: nasdaq/equities/basic
         run: ../../../build/nasdaq/equities/basic/nasdaq_simulator
+
+      - name: Configure Nasdaq Stock Market Complete Simulator
+        run: cmake -S nasdaq/equities/complete -B build/nasdaq/equities/complete -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Nasdaq Stock Market Complete Simulator
+        run: cmake --build build/nasdaq/equities/complete --parallel $(nproc)
+
+      - name: Test Nasdaq Stock Market Complete Simulator
+        run: ./build/nasdaq/equities/complete/simulator_tests
+
+      - name: Test Nasdaq Stock Market Complete Exchange
+        run: ./build/nasdaq/equities/complete/exchange_tests
+
+      - name: Test Nasdaq Stock Market Complete Session
+        run: ./build/nasdaq/equities/complete/session_tests
+
+      - name: Test Nasdaq Stock Market Complete Fix Order Entry
+        run: ./build/nasdaq/equities/complete/simulator_tests_fix
+
+      - name: Run Nasdaq Stock Market Complete Simulator
+        working-directory: nasdaq/equities/complete
+        run: ../../../build/nasdaq/equities/complete/nasdaq_simulator
+
+      - name: Verify Nasdaq Stock Market Complete Components (system)
+        working-directory: nasdaq/equities/complete/system
+        run: bash verify.sh ../../../../build/nasdaq/equities/complete 8
+
+      - name: Verify Nasdaq Stock Market Complete Components (distributed)
+        working-directory: nasdaq/equities/complete/distributed
+        run: bash verify.sh ../../../../build/nasdaq/equities/complete 8
+
+      - name: Configure Nasdaq Stock Market Open Simulator
+        run: cmake -S nasdaq/equities/open -B build/nasdaq/equities/open -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Nasdaq Stock Market Open Simulator
+        run: cmake --build build/nasdaq/equities/open --parallel $(nproc)
+
+      - name: Test Nasdaq Stock Market Open Simulator
+        run: ./build/nasdaq/equities/open/simulator_tests
+
+      - name: Run Nasdaq Stock Market Open Simulator
+        working-directory: nasdaq/equities/open
+        run: ../../../build/nasdaq/equities/open/nasdaq_simulator
+
+      - name: Verify Nasdaq Stock Market Open Components (system)
+        working-directory: nasdaq/equities/open/system
+        run: bash verify.sh ../../../../build/nasdaq/equities/open 8
+
+      - name: Verify Nasdaq Stock Market Open Components (distributed)
+        working-directory: nasdaq/equities/open/distributed
+        run: bash verify.sh ../../../../build/nasdaq/equities/open 8
+
+      - name: Configure Nasdaq Stock Market Production Simulator
+        run: cmake -S nasdaq/equities/production -B build/nasdaq/equities/production -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Nasdaq Stock Market Production Simulator
+        run: cmake --build build/nasdaq/equities/production --parallel $(nproc)
+
+      - name: Test Nasdaq Stock Market Production Simulator
+        run: ./build/nasdaq/equities/production/simulator_tests
+
+      - name: Test Nasdaq Stock Market Production Session
+        run: ./build/nasdaq/equities/production/session_tests
+
+      - name: Test Nasdaq Stock Market Production Fix Order Entry
+        run: ./build/nasdaq/equities/production/simulator_tests_fix
+
+      - name: Run Nasdaq Stock Market Production Simulator
+        working-directory: nasdaq/equities/production
+        run: ../../../build/nasdaq/equities/production/nasdaq_simulator
+
+      - name: Verify Nasdaq Stock Market Production Components (system)
+        working-directory: nasdaq/equities/production/system
+        run: bash verify.sh ../../../../build/nasdaq/equities/production 8
+
+      - name: Verify Nasdaq Stock Market Production Components (distributed)
+        working-directory: nasdaq/equities/production/distributed
+        run: bash verify.sh ../../../../build/nasdaq/equities/production 8
 
       - name: Configure Nse Futures and Options Basic Simulator
         run: cmake -S nse/fo/v20260907/basic -B build/nse/fo/v20260907/basic -DCMAKE_BUILD_TYPE=Release
@@ -191,8 +278,32 @@ jobs:
         working-directory: nse/fo/v20260907/open/distributed
         run: bash verify.sh ../../../../../build/nse/fo/v20260907/open 8
 
+      - name: Configure Odx Equities Complete Simulator
+        run: cmake -S odx/equities/complete -B build/odx/equities/complete -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Odx Equities Complete Simulator
+        run: cmake --build build/odx/equities/complete --parallel $(nproc)
+
+      - name: Test Odx Equities Complete Simulator
+        run: ./build/odx/equities/complete/simulator_tests
+
+      - name: Test Odx Equities Complete Exchange
+        run: ./build/odx/equities/complete/exchange_tests
+
+      - name: Run Odx Equities Complete Simulator
+        working-directory: odx/equities/complete
+        run: ../../../build/odx/equities/complete/odx_simulator
+
+      - name: Verify Odx Equities Complete Components (system)
+        working-directory: odx/equities/complete/system
+        run: bash verify.sh ../../../../build/odx/equities/complete 8
+
+      - name: Verify Odx Equities Complete Components (distributed)
+        working-directory: odx/equities/complete/distributed
+        run: bash verify.sh ../../../../build/odx/equities/complete 8
+
       - name: Configure Odx Equities Open Simulator
-        run: cmake -S odx/equities/open -B build/odx/equities/open -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
+        run: cmake -S odx/equities/open -B build/odx/equities/open -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Odx Equities Open Simulator
         run: cmake --build build/odx/equities/open --parallel $(nproc)
@@ -215,32 +326,38 @@ jobs:
         working-directory: odx/equities/open/distributed
         run: bash verify.sh ../../../../build/odx/equities/open 8
 
-      - name: Configure Odx Equities Session Simulator
-        run: cmake -S odx/equities/session -B build/odx/equities/session -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
+      - name: Configure Odx Security Token Complete Simulator
+        run: cmake -S odx/securitytoken/complete -B build/odx/securitytoken/complete -DCMAKE_BUILD_TYPE=Release
 
-      - name: Build Odx Equities Session Simulator
-        run: cmake --build build/odx/equities/session --parallel $(nproc)
+      - name: Build Odx Security Token Complete Simulator
+        run: cmake --build build/odx/securitytoken/complete --parallel $(nproc)
 
-      - name: Test Odx Equities Session Simulator
-        run: ./build/odx/equities/session/simulator_tests
+      - name: Test Odx Security Token Complete Simulator
+        run: ./build/odx/securitytoken/complete/simulator_tests
 
-      - name: Test Odx Equities Session Exchange
-        run: ./build/odx/equities/session/exchange_tests
+      - name: Test Odx Security Token Complete Exchange
+        run: ./build/odx/securitytoken/complete/exchange_tests
 
-      - name: Run Odx Equities Session Simulator
-        working-directory: odx/equities/session
-        run: ../../../build/odx/equities/session/odx_simulator
+      - name: Run Odx Security Token Complete Simulator
+        working-directory: odx/securitytoken/complete
+        run: ../../../build/odx/securitytoken/complete/odx_simulator
 
-      - name: Verify Odx Equities Session Components (system)
-        working-directory: odx/equities/session/system
-        run: bash verify.sh ../../../../build/odx/equities/session 8
+      - name: Verify Odx Security Token Complete Components (system)
+        working-directory: odx/securitytoken/complete/system
+        run: bash verify.sh ../../../../build/odx/securitytoken/complete 8
 
-      - name: Verify Odx Equities Session Components (distributed)
-        working-directory: odx/equities/session/distributed
-        run: bash verify.sh ../../../../build/odx/equities/session 8
+      - name: Verify Odx Security Token Complete Components (distributed)
+        working-directory: odx/securitytoken/complete/distributed
+        run: bash verify.sh ../../../../build/odx/securitytoken/complete 8
+
+      - name: Test Odx Security Token Complete Connections
+        working-directory: odx/securitytoken/complete
+        env:
+          ODX_SIMULATOR: ../../../build/odx/securitytoken/complete/odx_simulator
+        run: python3 common/tests/Connections.py
 
       - name: Configure Odx Security Token Open Simulator
-        run: cmake -S odx/securitytoken/open -B build/odx/securitytoken/open -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
+        run: cmake -S odx/securitytoken/open -B build/odx/securitytoken/open -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Odx Security Token Open Simulator
         run: cmake --build build/odx/securitytoken/open --parallel $(nproc)
@@ -267,34 +384,4 @@ jobs:
         working-directory: odx/securitytoken/open
         env:
           ODX_SIMULATOR: ../../../build/odx/securitytoken/open/odx_simulator
-        run: python3 common/tests/Connections.py
-
-      - name: Configure Odx Security Token Session Simulator
-        run: cmake -S odx/securitytoken/session -B build/odx/securitytoken/session -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14
-
-      - name: Build Odx Security Token Session Simulator
-        run: cmake --build build/odx/securitytoken/session --parallel $(nproc)
-
-      - name: Test Odx Security Token Session Simulator
-        run: ./build/odx/securitytoken/session/simulator_tests
-
-      - name: Test Odx Security Token Session Exchange
-        run: ./build/odx/securitytoken/session/exchange_tests
-
-      - name: Run Odx Security Token Session Simulator
-        working-directory: odx/securitytoken/session
-        run: ../../../build/odx/securitytoken/session/odx_simulator
-
-      - name: Verify Odx Security Token Session Components (system)
-        working-directory: odx/securitytoken/session/system
-        run: bash verify.sh ../../../../build/odx/securitytoken/session 8
-
-      - name: Verify Odx Security Token Session Components (distributed)
-        working-directory: odx/securitytoken/session/distributed
-        run: bash verify.sh ../../../../build/odx/securitytoken/session 8
-
-      - name: Test Odx Security Token Session Connections
-        working-directory: odx/securitytoken/session
-        env:
-          ODX_SIMULATOR: ../../../build/odx/securitytoken/session/odx_simulator
         run: python3 common/tests/Connections.py

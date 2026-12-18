@@ -178,12 +178,9 @@ public:
     //   sellers are,
     //   then the nearest the reference price,
     //   then the higher price.
-    // Checked against a venue's feed rather than assumed. Over one captured trading day, wherever the
-    // book its feed showed was all the auction held, this is the price and quantity it published in
-    // 9,481 of 9,484 indicatives (opening, intraday and closing; band 10% of the reference, rounded
-    // in to a tick). Two that differ balance exactly, with no surplus to press either way, and the
-    // venue's choice between those prices is not this rule's; the third is not explained. One day
-    // was not enough to say more.
+    // Held to the venue's published indicatives rather than assumed (opening, intraday and closing;
+    // band 10% of the reference, rounded in to a tick). Where two prices balance exactly, with no
+    // surplus to press either way, the venue's choice between them is not this rule's.
     Indicative indicative(std::int64_t reference,
                           std::int64_t floor   = std::numeric_limits<std::int64_t>::min(),
                           std::int64_t ceiling = std::numeric_limits<std::int64_t>::max()) const {

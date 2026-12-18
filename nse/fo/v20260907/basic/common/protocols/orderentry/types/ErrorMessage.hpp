@@ -6,7 +6,7 @@
 #include <algorithm>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
 // error_message
 struct error_message {

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 #include "MatchingEngine.hpp"
-#include "protocols/orderentry/FixWire.hpp"
+#include "external/orderentry-fix/v3.12/FixWire.hpp"
 #include "protocols/orderentry/FixAcceptor.hpp"
 #include <algorithm>
 #include <functional>
@@ -20,46 +20,63 @@
 #include "protocols/replay/topssnap/SnapClient.hpp"
 #include "protocols/replay/deepplussnap/ReplayServer.hpp"
 #include "protocols/replay/deepplussnap/SnapClient.hpp"
-#include "protocols/marketdata/tops/messages/SystemEventMessage.hpp"
-#include "protocols/marketdata/tops/messages/SecurityDirectoryMessage.hpp"
-#include "protocols/marketdata/tops/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/tops/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "protocols/marketdata/deep/messages/SystemEventMessage.hpp"
-#include "protocols/marketdata/deep/messages/SecurityDirectoryMessage.hpp"
-#include "protocols/marketdata/deep/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/deep/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/SystemEventMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/SecurityDirectoryMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/TradingStatusMessage.hpp"
-#include "protocols/marketdata/deepplus/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "protocols/ipc/structs/BookRequestMessage.hpp"
-#include "protocols/ipc/structs/BookOrderMessage.hpp"
-#include "protocols/ipc/structs/BookEndMessage.hpp"
-#include "protocols/ipc/structs/HeartbeatMessage.hpp"
-#include "protocols/ipc/structs/NewOrderMessage.hpp"
-#include "protocols/ipc/structs/CancelOrderMessage.hpp"
-#include "protocols/ipc/structs/OrderRestedMessage.hpp"
-#include "protocols/ipc/structs/OrderCanceledMessage.hpp"
-#include "protocols/ipc/structs/TradeMessage.hpp"
-#include "protocols/ipc/structs/BreakTradeMessage.hpp"
-#include "protocols/ipc/structs/AdjustScheduleMessage.hpp"
-#include "protocols/ipc/structs/TradeBrokenMessage.hpp"
-#include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
-#include "protocols/ipc/structs/OrderRefusedMessage.hpp"
-#include "protocols/ipc/structs/CancelRefusedMessage.hpp"
-#include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
-#include "protocols/ipc/structs/PhaseRequestMessage.hpp"
-#include "protocols/ipc/structs/PhaseAnnouncedMessage.hpp"
-#include "protocols/ipc/structs/CrossCompletedMessage.hpp"
-#include "protocols/ipc/structs/ImbalanceRequestMessage.hpp"
-#include "protocols/ipc/structs/ImbalanceIndicatedMessage.hpp"
-#include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
-#include "protocols/ipc/structs/OrderReplacedMessage.hpp"
-#include "protocols/ipc/structs/ClockMessage.hpp"
-#include "protocols/ipc/structs/InstrumentMessage.hpp"
+#include <chrono>
+#include <functional>
+#include <string>
+#include <thread>
+#include <type_traits>
+#include <utility>
+#include <vector>
+#include "protocols/replay/deepgapfill/ReplayServer.hpp"
+#include "protocols/replay/deepgapfill/GapFillClient.hpp"
+#include "protocols/replay/topsgapfill/ReplayServer.hpp"
+#include "protocols/replay/topsgapfill/GapFillClient.hpp"
+#include "protocols/replay/deepplusgapfill/ReplayServer.hpp"
+#include "protocols/replay/deepplusgapfill/GapFillClient.hpp"
+#include <chrono>
+#include "schedule/Schedule.hpp"
+#include "external/tops-iextp/v1.66/messages/application/SystemEventMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/TradingStatusMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/RetailLiquidityIndicatorMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SystemEventMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/TradingStatusMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/RetailLiquidityIndicatorMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SystemEventMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/TradingStatusMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/RetailLiquidityIndicatorMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PriceTestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BookRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BookOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BookEndMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/HeartbeatMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/NewOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CancelOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRestedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BreakTradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/AdjustScheduleMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/MakeChangeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeBrokenMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderAcceptedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRefusedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CancelRefusedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderEliminatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PhaseRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PhaseAnnouncedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CrossCompletedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ImbalanceRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ImbalanceIndicatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ReplaceOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderReplacedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ClockMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/InstrumentMessage.hpp"
 #include "protocols/ipc/IpcBus.hpp"
 
-using namespace iexiexequities::order_entry;
+using namespace iexequities::order_entry;
 
 // --- Matching engine ---
 
@@ -105,20 +122,20 @@ BOOST_AUTO_TEST_CASE(matching_cancel_removes_resting_order) {
 
 BOOST_AUTO_TEST_CASE(fix_wire_new_order_round_trip) {
     NewOrderSingle out{};
-    out.side      = '1';
-    out.price     = 100.25;
-    out.order_qty = 25;
-    { auto r = std::to_chars(out.cl_ord_id, out.cl_ord_id + sizeof out.cl_ord_id - 1, 42); *r.ptr = '\0'; }
+    out.side      = Side{'1'};
+    out.price     = Price{100.25};
+    out.order_qty = OrderQty{25.0};
+    out.cl_ord_id = ClOrdID{std::string_view{"42"}};
 
     char body[512];
     std::size_t n = encode(out, body);
 
     NewOrderSingle in{};
     BOOST_REQUIRE(decode(std::string_view(body, n), in));
-    BOOST_CHECK_EQUAL(in.side, '1');
-    BOOST_CHECK_CLOSE(in.price, 100.25, 1e-6);
-    BOOST_CHECK_CLOSE(in.order_qty, 25.0, 1e-6);
-    BOOST_CHECK_EQUAL(std::string_view(in.cl_ord_id, 2), "42");
+    BOOST_CHECK_EQUAL(in.side.get(), '1');
+    BOOST_CHECK_CLOSE(in.price.get(), 100.25, 1e-6);
+    BOOST_CHECK_CLOSE(in.order_qty.get(), 25.0, 1e-6);
+    BOOST_CHECK_EQUAL(in.cl_ord_id.get(), std::string_view{"42"});
 }
 // --- FIX session replay (ResendRequest -> PossDup replay), as the acceptor's chart has it ---
 
@@ -128,6 +145,15 @@ struct ResendHandler {
     void message(std::string_view, std::string_view) {}
     void logout() {}
 };
+}
+
+// A stream that is not FIX, or whose BodyLength is none a frame can have: the session says so, and its owner closes it.
+BOOST_AUTO_TEST_CASE(VerifyStreamThatCannotBeFramedEndsItsConnection) {
+    auto transport = [](const char*, std::size_t) {};
+    for (const std::string& unread : { std::string(64, '\0'), std::string("8=FIX.4.2\x01" "9=-1\x01" "35=A\x01"), std::string("8=FIX.4.2\x01" "9=4294967295\x01" "35=A\x01") }) {
+        Acceptor<decltype(transport), ResendHandler> session(AcceptorConfig{ "FIX.4.2", "SIM" }, transport, ResendHandler{});
+        BOOST_CHECK(!session.on_bytes(unread.data(), unread.size(), 0));
+    }
 }
 
 BOOST_AUTO_TEST_CASE(fix_acceptor_replays_on_resend_request) {
@@ -470,6 +496,571 @@ BOOST_AUTO_TEST_CASE(VerifyDeepPlusSnapRefusesWhatItDoesNotServe) {
     refused(ask(service.stream(), service.seen() + 1, true), 'R');
 }
 
+// --- Retransmissions: the runs of a feed's messages a client asks for, sent again in the feed's packets ---
+
+namespace {
+// A field written as its type holds it.
+template <typename Field, typename Value>
+void retransmitted_put(Field& field, Value value) { field.set(static_cast<std::remove_cvref_t<decltype(field.get().value())>>(value)); }
+
+// What a client is sent, packet by packet: each packet's first number, count and offset, and the messages it carries.
+struct retransmitted_watcher {
+    struct packet_seen { std::uint64_t first = 0, count = 0, offset = 0; std::string frame; };
+    std::vector<packet_seen> packets;
+    void packet(std::uint64_t first, std::uint64_t count, std::uint64_t offset, std::string_view frame) { packets.push_back({ first, count, offset, std::string(frame) }); }
+};
+
+// A message as a feed would publish one: bytes whose length and content say which it is.
+std::string retransmitted_message(std::uint64_t number) { return std::string(9 + number % 13, static_cast<char>('a' + number % 26)); }
+}
+
+// DeepGapFill: the runs a request names, each served whole and in order in the Deep feed's packets, numbered, counted
+// and offset as published, a further request on the connection served after them; then the session is over.
+BOOST_AUTO_TEST_CASE(VerifyDeepGapFillServesTheRunsAskedAsPublished) {
+    sim::replay::deepgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(300);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.stream(), { { 5, 20 }, { 100, 250 } });
+    reader.request(service.stream(), { { 260, 280 } });
+    while (service.pump()) {}
+    std::vector<std::uint64_t> served;
+    for (const auto& packet : watched.packets) {
+        BOOST_REQUIRE_GT(packet.count, 0u);
+        BOOST_REQUIRE_LE(packet.first + packet.count - 1, published.size());
+        BOOST_CHECK_EQUAL(packet.offset, offsets[packet.first - 1]);   // placed in the stream as its first message was published
+        std::string carried;
+        for (std::uint64_t number = packet.first; number < packet.first + packet.count; ++number) {
+            carried += published[number - 1];
+            served.push_back(number);
+        }
+        BOOST_CHECK(packet.frame.substr(sizeof(::iex::iexequities::iextpgapfill::tcp::v1_26::iextp_header)) == carried);   // the messages, as published
+    }
+    std::vector<std::uint64_t> asked;
+    for (const auto& [from, to] : std::vector<std::pair<std::uint64_t, std::uint64_t>>{ { 5, 20 }, { 100, 250 }, { 260, 280 } })
+        for (std::uint64_t number = from; number <= to; ++number) asked.push_back(number);
+    BOOST_CHECK(served == asked);
+    BOOST_CHECK_GT(watched.packets.size(), 2u);   // a packet holds one run's messages at most, and a run longer than a packet holds is cut
+    BOOST_CHECK(service.ended(session));
+}
+
+// DeepGapFill: a request it does not serve is ignored and its session ended, nothing sent: each field it must hold, held otherwise,
+// no run, a run from 0, a run ending before it begins, and runs that overlap or go back, in one request or over two.
+BOOST_AUTO_TEST_CASE(VerifyDeepGapFillIgnoresAndClosesAnInvalidRequest) {
+    sim::replay::deepgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(50);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    service.disconnect(session);
+    // A request as the client sends one, captured, changed by `change`, and sent on a connection of its own.
+    auto refused = [&](const std::vector<std::pair<std::uint64_t, std::uint64_t>>& runs, const std::function<void(std::string&)>& change, const std::vector<std::pair<std::uint64_t, std::uint64_t>>& first = {}) {
+        std::string sent;
+        std::size_t asking = 0;
+        auto capture = [&](const char* b, std::size_t n) { sent.assign(b, n); };
+        sim::replay::deepgapfill::gapfill::Client<decltype(capture), retransmitted_watcher> writer(capture, watched);
+        std::string received;
+        asking = service.connect([&](const char* b, std::size_t n) { received.append(b, n); });
+        if (!first.empty()) {
+            writer.request(service.stream(), first);
+            service.on_bytes(asking, sent.data(), sent.size());
+            received.clear();
+        }
+        writer.request(service.stream(), runs);
+        change(sent);
+        service.on_bytes(asking, sent.data(), sent.size());
+        while (service.pump()) {}
+        BOOST_CHECK(received.empty());   // ignored: nothing sent
+        BOOST_CHECK(service.ended(asking));   // and the session over
+        service.disconnect(asking);
+    };
+    const auto as_sent = [](std::string&) {};
+    auto request = [](std::string& bytes) -> ::iex::iexequities::iextpgapfill::tcp::v1_26::gap_fill_request_message& { return *::iex::iexequities::iextpgapfill::tcp::v1_26::gap_fill_request_message::parse(reinterpret_cast<std::byte*>(bytes.data())); };
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).session_id, service.stream() + 1); });   // another stream
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).version, 1 + 1); });   // not as the feed's header holds it
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).message_protocol_id, 32772 + 1); });   // not as the feed's header holds it
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).channel_id, 1 + 1); });   // not as the feed's header holds it
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).request_type, 1 + 1); });   // runs named other than by sequence number
+    refused({}, as_sent);   // no run
+    refused({ { 0, 10 } }, as_sent);   // a run from 0
+    refused({ { 10, 9 } }, as_sent);   // a run ending before it begins
+    refused({ { 1, 10 }, { 10, 20 } }, as_sent);   // runs that overlap
+    refused({ { 20, 30 }, { 1, 10 } }, as_sent);   // runs that go back
+    refused({ { 5, 15 } }, as_sent, { { 1, 10 } });   // a further request overlapping the first
+}
+
+// DeepGapFill: a run asking past what has been published is served on into what is published while it is served, and its
+// session is over once the next message owed has not been published.
+BOOST_AUTO_TEST_CASE(VerifyDeepGapFillFollowsPublicationUntilCaughtUp) {
+    sim::replay::deepgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(10000);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.stream(), { { 1, 1000000 } });
+    BOOST_REQUIRE(service.pump());   // a turn: not all of it
+    BOOST_REQUIRE(!service.ended(session));
+    publish(500);   // published while it is served
+    while (service.pump()) {}
+    std::vector<std::uint64_t> served;
+    for (const auto& packet : watched.packets) {
+        BOOST_REQUIRE_GT(packet.count, 0u);
+        BOOST_REQUIRE_LE(packet.first + packet.count - 1, published.size());
+        BOOST_CHECK_EQUAL(packet.offset, offsets[packet.first - 1]);   // placed in the stream as its first message was published
+        std::string carried;
+        for (std::uint64_t number = packet.first; number < packet.first + packet.count; ++number) {
+            carried += published[number - 1];
+            served.push_back(number);
+        }
+        BOOST_CHECK(packet.frame.substr(sizeof(::iex::iexequities::iextpgapfill::tcp::v1_26::iextp_header)) == carried);   // the messages, as published
+    }
+    BOOST_REQUIRE_EQUAL(served.size(), published.size());
+    for (std::size_t at = 0; at < served.size(); ++at) BOOST_CHECK_EQUAL(served[at], at + 1);
+    BOOST_CHECK(service.ended(session));   // caught up
+}
+
+// DeepGapFill: a connection that asks nothing is let go once 1 second(s) have passed, sent nothing.
+BOOST_AUTO_TEST_CASE(VerifyDeepGapFillClosesWhenNothingIsAsked) {
+    sim::replay::deepgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(5);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    service.tick();
+    BOOST_CHECK(!service.ended(session));
+    std::this_thread::sleep_for(std::chrono::seconds(1) + std::chrono::milliseconds(100));
+    service.tick();
+    BOOST_CHECK(service.ended(session));
+    BOOST_CHECK(watched.packets.empty());
+}
+
+// TopsGapFill: the runs a request names, each served whole and in order in the Tops feed's packets, numbered, counted
+// and offset as published, a further request on the connection served after them; then the session is over.
+BOOST_AUTO_TEST_CASE(VerifyTopsGapFillServesTheRunsAskedAsPublished) {
+    sim::replay::topsgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(300);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::topsgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.stream(), { { 5, 20 }, { 100, 250 } });
+    reader.request(service.stream(), { { 260, 280 } });
+    while (service.pump()) {}
+    std::vector<std::uint64_t> served;
+    for (const auto& packet : watched.packets) {
+        BOOST_REQUIRE_GT(packet.count, 0u);
+        BOOST_REQUIRE_LE(packet.first + packet.count - 1, published.size());
+        BOOST_CHECK_EQUAL(packet.offset, offsets[packet.first - 1]);   // placed in the stream as its first message was published
+        std::string carried;
+        for (std::uint64_t number = packet.first; number < packet.first + packet.count; ++number) {
+            carried += published[number - 1];
+            served.push_back(number);
+        }
+        BOOST_CHECK(packet.frame.substr(sizeof(::iex::iexequities::iextpgapfill::tcp::v1_26::iextp_header)) == carried);   // the messages, as published
+    }
+    std::vector<std::uint64_t> asked;
+    for (const auto& [from, to] : std::vector<std::pair<std::uint64_t, std::uint64_t>>{ { 5, 20 }, { 100, 250 }, { 260, 280 } })
+        for (std::uint64_t number = from; number <= to; ++number) asked.push_back(number);
+    BOOST_CHECK(served == asked);
+    BOOST_CHECK_GT(watched.packets.size(), 2u);   // a packet holds one run's messages at most, and a run longer than a packet holds is cut
+    BOOST_CHECK(service.ended(session));
+}
+
+// TopsGapFill: a request it does not serve is ignored and its session ended, nothing sent: each field it must hold, held otherwise,
+// no run, a run from 0, a run ending before it begins, and runs that overlap or go back, in one request or over two.
+BOOST_AUTO_TEST_CASE(VerifyTopsGapFillIgnoresAndClosesAnInvalidRequest) {
+    sim::replay::topsgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(50);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::topsgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    service.disconnect(session);
+    // A request as the client sends one, captured, changed by `change`, and sent on a connection of its own.
+    auto refused = [&](const std::vector<std::pair<std::uint64_t, std::uint64_t>>& runs, const std::function<void(std::string&)>& change, const std::vector<std::pair<std::uint64_t, std::uint64_t>>& first = {}) {
+        std::string sent;
+        std::size_t asking = 0;
+        auto capture = [&](const char* b, std::size_t n) { sent.assign(b, n); };
+        sim::replay::topsgapfill::gapfill::Client<decltype(capture), retransmitted_watcher> writer(capture, watched);
+        std::string received;
+        asking = service.connect([&](const char* b, std::size_t n) { received.append(b, n); });
+        if (!first.empty()) {
+            writer.request(service.stream(), first);
+            service.on_bytes(asking, sent.data(), sent.size());
+            received.clear();
+        }
+        writer.request(service.stream(), runs);
+        change(sent);
+        service.on_bytes(asking, sent.data(), sent.size());
+        while (service.pump()) {}
+        BOOST_CHECK(received.empty());   // ignored: nothing sent
+        BOOST_CHECK(service.ended(asking));   // and the session over
+        service.disconnect(asking);
+    };
+    const auto as_sent = [](std::string&) {};
+    auto request = [](std::string& bytes) -> ::iex::iexequities::iextpgapfill::tcp::v1_26::gap_fill_request_message& { return *::iex::iexequities::iextpgapfill::tcp::v1_26::gap_fill_request_message::parse(reinterpret_cast<std::byte*>(bytes.data())); };
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).session_id, service.stream() + 1); });   // another stream
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).version, 1 + 1); });   // not as the feed's header holds it
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).message_protocol_id, 32771 + 1); });   // not as the feed's header holds it
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).channel_id, 1 + 1); });   // not as the feed's header holds it
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).request_type, 1 + 1); });   // runs named other than by sequence number
+    refused({}, as_sent);   // no run
+    refused({ { 0, 10 } }, as_sent);   // a run from 0
+    refused({ { 10, 9 } }, as_sent);   // a run ending before it begins
+    refused({ { 1, 10 }, { 10, 20 } }, as_sent);   // runs that overlap
+    refused({ { 20, 30 }, { 1, 10 } }, as_sent);   // runs that go back
+    refused({ { 5, 15 } }, as_sent, { { 1, 10 } });   // a further request overlapping the first
+}
+
+// TopsGapFill: a run asking past what has been published is served on into what is published while it is served, and its
+// session is over once the next message owed has not been published.
+BOOST_AUTO_TEST_CASE(VerifyTopsGapFillFollowsPublicationUntilCaughtUp) {
+    sim::replay::topsgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(10000);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::topsgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.stream(), { { 1, 1000000 } });
+    BOOST_REQUIRE(service.pump());   // a turn: not all of it
+    BOOST_REQUIRE(!service.ended(session));
+    publish(500);   // published while it is served
+    while (service.pump()) {}
+    std::vector<std::uint64_t> served;
+    for (const auto& packet : watched.packets) {
+        BOOST_REQUIRE_GT(packet.count, 0u);
+        BOOST_REQUIRE_LE(packet.first + packet.count - 1, published.size());
+        BOOST_CHECK_EQUAL(packet.offset, offsets[packet.first - 1]);   // placed in the stream as its first message was published
+        std::string carried;
+        for (std::uint64_t number = packet.first; number < packet.first + packet.count; ++number) {
+            carried += published[number - 1];
+            served.push_back(number);
+        }
+        BOOST_CHECK(packet.frame.substr(sizeof(::iex::iexequities::iextpgapfill::tcp::v1_26::iextp_header)) == carried);   // the messages, as published
+    }
+    BOOST_REQUIRE_EQUAL(served.size(), published.size());
+    for (std::size_t at = 0; at < served.size(); ++at) BOOST_CHECK_EQUAL(served[at], at + 1);
+    BOOST_CHECK(service.ended(session));   // caught up
+}
+
+// TopsGapFill: a connection that asks nothing is let go once 1 second(s) have passed, sent nothing.
+BOOST_AUTO_TEST_CASE(VerifyTopsGapFillClosesWhenNothingIsAsked) {
+    sim::replay::topsgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(5);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::topsgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    service.tick();
+    BOOST_CHECK(!service.ended(session));
+    std::this_thread::sleep_for(std::chrono::seconds(1) + std::chrono::milliseconds(100));
+    service.tick();
+    BOOST_CHECK(service.ended(session));
+    BOOST_CHECK(watched.packets.empty());
+}
+
+// DeepPlusGapFill: the runs a request names, each served whole and in order in the DeepPlus feed's packets, numbered, counted
+// and offset as published, a further request on the connection served after them; then the session is over.
+BOOST_AUTO_TEST_CASE(VerifyDeepPlusGapFillServesTheRunsAskedAsPublished) {
+    sim::replay::deepplusgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(300);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepplusgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.stream(), { { 5, 20 }, { 100, 250 } });
+    reader.request(service.stream(), { { 260, 280 } });
+    while (service.pump()) {}
+    std::vector<std::uint64_t> served;
+    for (const auto& packet : watched.packets) {
+        BOOST_REQUIRE_GT(packet.count, 0u);
+        BOOST_REQUIRE_LE(packet.first + packet.count - 1, published.size());
+        BOOST_CHECK_EQUAL(packet.offset, offsets[packet.first - 1]);   // placed in the stream as its first message was published
+        std::string carried;
+        for (std::uint64_t number = packet.first; number < packet.first + packet.count; ++number) {
+            carried += published[number - 1];
+            served.push_back(number);
+        }
+        BOOST_CHECK(packet.frame.substr(sizeof(::iex::iexequities::iextpgapfill::tcp::v1_26::iextp_header)) == carried);   // the messages, as published
+    }
+    std::vector<std::uint64_t> asked;
+    for (const auto& [from, to] : std::vector<std::pair<std::uint64_t, std::uint64_t>>{ { 5, 20 }, { 100, 250 }, { 260, 280 } })
+        for (std::uint64_t number = from; number <= to; ++number) asked.push_back(number);
+    BOOST_CHECK(served == asked);
+    BOOST_CHECK_GT(watched.packets.size(), 2u);   // a packet holds one run's messages at most, and a run longer than a packet holds is cut
+    BOOST_CHECK(service.ended(session));
+}
+
+// DeepPlusGapFill: a request it does not serve is ignored and its session ended, nothing sent: each field it must hold, held otherwise,
+// no run, a run from 0, a run ending before it begins, and runs that overlap or go back, in one request or over two.
+BOOST_AUTO_TEST_CASE(VerifyDeepPlusGapFillIgnoresAndClosesAnInvalidRequest) {
+    sim::replay::deepplusgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(50);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepplusgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    service.disconnect(session);
+    // A request as the client sends one, captured, changed by `change`, and sent on a connection of its own.
+    auto refused = [&](const std::vector<std::pair<std::uint64_t, std::uint64_t>>& runs, const std::function<void(std::string&)>& change, const std::vector<std::pair<std::uint64_t, std::uint64_t>>& first = {}) {
+        std::string sent;
+        std::size_t asking = 0;
+        auto capture = [&](const char* b, std::size_t n) { sent.assign(b, n); };
+        sim::replay::deepplusgapfill::gapfill::Client<decltype(capture), retransmitted_watcher> writer(capture, watched);
+        std::string received;
+        asking = service.connect([&](const char* b, std::size_t n) { received.append(b, n); });
+        if (!first.empty()) {
+            writer.request(service.stream(), first);
+            service.on_bytes(asking, sent.data(), sent.size());
+            received.clear();
+        }
+        writer.request(service.stream(), runs);
+        change(sent);
+        service.on_bytes(asking, sent.data(), sent.size());
+        while (service.pump()) {}
+        BOOST_CHECK(received.empty());   // ignored: nothing sent
+        BOOST_CHECK(service.ended(asking));   // and the session over
+        service.disconnect(asking);
+    };
+    const auto as_sent = [](std::string&) {};
+    auto request = [](std::string& bytes) -> ::iex::iexequities::iextpgapfill::tcp::v1_26::gap_fill_request_message& { return *::iex::iexequities::iextpgapfill::tcp::v1_26::gap_fill_request_message::parse(reinterpret_cast<std::byte*>(bytes.data())); };
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).session_id, service.stream() + 1); });   // another stream
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).version, 1 + 1); });   // not as the feed's header holds it
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).message_protocol_id, 32773 + 1); });   // not as the feed's header holds it
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).channel_id, 1 + 1); });   // not as the feed's header holds it
+    refused({ { 1, 10 } }, [&](std::string& bytes) { retransmitted_put(request(bytes).request_type, 1 + 1); });   // runs named other than by sequence number
+    refused({}, as_sent);   // no run
+    refused({ { 0, 10 } }, as_sent);   // a run from 0
+    refused({ { 10, 9 } }, as_sent);   // a run ending before it begins
+    refused({ { 1, 10 }, { 10, 20 } }, as_sent);   // runs that overlap
+    refused({ { 20, 30 }, { 1, 10 } }, as_sent);   // runs that go back
+    refused({ { 5, 15 } }, as_sent, { { 1, 10 } });   // a further request overlapping the first
+}
+
+// DeepPlusGapFill: a run asking past what has been published is served on into what is published while it is served, and its
+// session is over once the next message owed has not been published.
+BOOST_AUTO_TEST_CASE(VerifyDeepPlusGapFillFollowsPublicationUntilCaughtUp) {
+    sim::replay::deepplusgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(10000);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepplusgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.stream(), { { 1, 1000000 } });
+    BOOST_REQUIRE(service.pump());   // a turn: not all of it
+    BOOST_REQUIRE(!service.ended(session));
+    publish(500);   // published while it is served
+    while (service.pump()) {}
+    std::vector<std::uint64_t> served;
+    for (const auto& packet : watched.packets) {
+        BOOST_REQUIRE_GT(packet.count, 0u);
+        BOOST_REQUIRE_LE(packet.first + packet.count - 1, published.size());
+        BOOST_CHECK_EQUAL(packet.offset, offsets[packet.first - 1]);   // placed in the stream as its first message was published
+        std::string carried;
+        for (std::uint64_t number = packet.first; number < packet.first + packet.count; ++number) {
+            carried += published[number - 1];
+            served.push_back(number);
+        }
+        BOOST_CHECK(packet.frame.substr(sizeof(::iex::iexequities::iextpgapfill::tcp::v1_26::iextp_header)) == carried);   // the messages, as published
+    }
+    BOOST_REQUIRE_EQUAL(served.size(), published.size());
+    for (std::size_t at = 0; at < served.size(); ++at) BOOST_CHECK_EQUAL(served[at], at + 1);
+    BOOST_CHECK(service.ended(session));   // caught up
+}
+
+// DeepPlusGapFill: a connection that asks nothing is let go once 1 second(s) have passed, sent nothing.
+BOOST_AUTO_TEST_CASE(VerifyDeepPlusGapFillClosesWhenNothingIsAsked) {
+    sim::replay::deepplusgapfill::Server<std::function<void(const char*, std::size_t)>> service("");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(5);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::deepplusgapfill::gapfill::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    service.tick();
+    BOOST_CHECK(!service.ended(session));
+    std::this_thread::sleep_for(std::chrono::seconds(1) + std::chrono::milliseconds(100));
+    service.tick();
+    BOOST_CHECK(service.ended(session));
+    BOOST_CHECK(watched.packets.empty());
+}
+
+// An operator's Halt for T1 of every day is asked about as the schedule asks about its own: after 0 s, then every 1 s;
+// its Resume of every day asks no more.
+BOOST_AUTO_TEST_CASE(VerifyOperatorChangeIsAskedAboutAsScheduled) {
+    std::size_t asked = 0;   // the Imbalance Requests the schedule has put in order
+    auto emit = [&](const char* b, std::size_t n) { if (n > 2 && b[2] == static_cast<char>(sim::IpcType::ImbalanceRequest)) ++asked; };
+    sim::components::Schedule<decltype(emit)> day(emit);
+    using Day = decltype(day);
+    Day::Offs off{};
+    off.fill(true);   // no scheduled change: only the operator's are made
+    day.off(off);
+    day.serve(Day::Times{});
+    // The day `ms` milliseconds old: served from that long ago, as a served day carries on from when it began. Moved on a
+    // tenth of a second at a time, the schedule stepped at each until nothing more is due.
+    std::int64_t now = 0;
+    sim::clock::start_day(std::chrono::system_clock::now());
+    const auto until = [&](std::int64_t ms) { while (now < ms) { now += 100; sim::clock::start_day(std::chrono::system_clock::now() - std::chrono::milliseconds(now)); while (day.step()) {} } return asked; };
+
+    day.make(sim::requested(sim::PhaseChange::Halt), "T1", "");
+    BOOST_CHECK_EQUAL(until(0), 0u);   // not yet: asked 0 s after it
+    const std::size_t each = until(100);   // asked: of each day it was made in
+    BOOST_REQUIRE_GT(each, 0u);
+    BOOST_CHECK_EQUAL(until(1100), 2 * each);
+    BOOST_CHECK_EQUAL(until(2100), 3 * each);
+
+    day.make(sim::requested(sim::PhaseChange::Resume), "", "");
+    BOOST_CHECK_EQUAL(until(5100), 3 * each);   // asked no more
+}
+
 
 // --- Tops feed messages ---
 namespace tops_ns = iex::iexequities::tops::iextp::v1_66;
@@ -570,6 +1161,13 @@ BOOST_AUTO_TEST_CASE(deepplus_retail_liquidity_indicator_message_encodes_type) {
 // --- Exchange-internal Ipc messages ---
 namespace ipc_ns = iex::iexequities::matchingengine::ipc::v2026;
 
+BOOST_AUTO_TEST_CASE(ipc_price_test_message_compiles_and_parses) {
+    ipc_ns::price_test_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::price_test_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
 BOOST_AUTO_TEST_CASE(ipc_book_request_message_compiles_and_parses) {
     ipc_ns::book_request_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
@@ -644,6 +1242,13 @@ BOOST_AUTO_TEST_CASE(ipc_adjust_schedule_message_compiles_and_parses) {
     ipc_ns::adjust_schedule_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
     BOOST_CHECK(ipc_ns::adjust_schedule_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_make_change_message_compiles_and_parses) {
+    ipc_ns::make_change_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::make_change_message::parse(buffer) == &m);
     BOOST_CHECK(sizeof m > 0u);
 }
 

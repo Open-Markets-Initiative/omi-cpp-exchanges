@@ -16,7 +16,7 @@ struct Endpoint { std::string host; unsigned short port; };
 
 struct RuntimeConfig {
     Endpoint order_entry;
-    // Each client's gateway listens on a port of its own, on the order entry's host.
+    // Each gateway the venue names listens on a port of its own, on the order entry's host.
     unsigned short gatewaymaker1_port;
     unsigned short gatewaytaker1_port;
     unsigned short gatewaytester_port;

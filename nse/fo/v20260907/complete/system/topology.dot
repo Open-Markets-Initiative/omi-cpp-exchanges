@@ -9,44 +9,39 @@ digraph nse {
     node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
     edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
 
-    // The outside world: what reaches the venue and what leaves it.
-    clients [label = "clients", shape = note, fillcolor = "#fdf6e3"];
-    mtbt_out [label = "Mtbt\nUdp multicast", shape = note, fillcolor = "#fdf6e3"];
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
+    supervisor [label = "supervisor", shape = note, fillcolor = "#fdf6e3"];
 
     // The components, each its own process in the separated versions and its own thread in the single binary.
     gateway [label = "gateway\norder entry"];
     gatewaynnfdirect [label = "gatewaynnfdirect\norder entry"];
     engine [label = "engine\nmatching"];
     sequencer [label = "sequencer\nsequencer"];
-    day [label = "day\ntrading day"];
+    operations [label = "operations\nmarket operations"];
+    scheduler [label = "scheduler\ntrading day"];
     mtbt [label = "mtbt\nfeed"];
     recovery [label = "recovery\nreplay"];
     snapshot [label = "snapshot\nreplay"];
-    makerbasic [label = "makerbasic\ntrader"];
-    takerbasic [label = "takerbasic\ntrader"];
-    directmaker [label = "directmaker\ntrader"];
 
-    // Order entry arrives over Tcp, whichever version is running.
-    clients -> gateway [label = "Nse Nnf Tcp"];
-    clients -> gatewaynnfdirect [label = "Nse Nnf Tcp"];
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gateway [label = "OrderEntry Nnf v9.50 Tcp", dir = both];
+    participants -> gatewaynnfdirect [label = "OrderEntry NnfDirect v9.50 Tcp", dir = both];
+    mtbt -> marketdata [label = "Mtbt Tbt v7.1 Udp"];
+    recovery -> marketdata [label = "Recovery Tbt v7.1 Tcp"];
+    snapshot -> marketdata [label = "Snapshot Tbt v7.1 Tcp"];
+    supervisor -> operations [label = "Supervisor Ipc v2026 Tcp", dir = both];
 
-    // Between the components: a queue in one process, a ring across several, a socket across machines.
-    gateway -> sequencer [label = "ipc ring"];
-    gatewaynnfdirect -> sequencer [label = "ipc ring"];
-    day -> sequencer [label = "ipc ring"];
-    sequencer -> engine [label = "ipc ring"];
-    engine -> gateway [label = "ipc ring"];
-    engine -> gatewaynnfdirect [label = "ipc ring"];
-    engine -> mtbt [label = "ipc ring"];
-    mtbt -> recovery [label = "messages ring"];
-    mtbt -> snapshot [label = "messages ring"];
-    gateway -> makerbasic [label = "messages ring"];
-    makerbasic -> gateway [label = "messages ring"];
-    gateway -> takerbasic [label = "messages ring"];
-    takerbasic -> gateway [label = "messages ring"];
-    gatewaynnfdirect -> directmaker [label = "messages ring"];
-    directmaker -> gatewaynnfdirect [label = "messages ring"];
-
-    // And out: each feed publishes and records what it is given.
-    mtbt -> mtbt_out [style = dashed];
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gateway -> sequencer [label = "NnfGatewayInboundSequencer Ipc v2026 ring"];
+    gatewaynnfdirect -> sequencer [label = "NnfDirectGatewayInboundSequencer Ipc v2026 ring"];
+    scheduler -> sequencer [label = "TradingDayInboundSequencer Ipc v2026 ring"];
+    operations -> sequencer [label = "MarketOperationsInboundSequencer Ipc v2026 ring"];
+    sequencer -> engine [label = "InboundSequencerMatchingEngine Ipc v2026 ring"];
+    engine -> gateway [label = "MatchingEngineNnfGateway Ipc v2026 ring"];
+    engine -> gatewaynnfdirect [label = "MatchingEngineNnfDirectGateway Ipc v2026 ring"];
+    engine -> mtbt [label = "MatchingEngineMtbtFeed Ipc v2026 ring"];
+    mtbt -> recovery [label = "Mtbt Tbt v7.1 ring"];
+    mtbt -> snapshot [label = "Mtbt Tbt v7.1 ring"];
 }

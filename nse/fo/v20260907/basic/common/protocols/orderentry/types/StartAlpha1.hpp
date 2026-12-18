@@ -6,7 +6,7 @@
 #include <algorithm>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
 // start_alpha_1
 struct start_alpha_1 {

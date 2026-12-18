@@ -21,9 +21,9 @@
 #include "../types/Reserved1.hpp"
 #include "../types/FillerY.hpp"
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
-namespace nnf_orderentry = ::nse::nsefo::orderentry::nnf::v9_50;
+namespace nnf_orderentry = ::nseindia::nsefo::orderentry::nnf::v9_50;
 
 #pragma pack(push, 1)
 

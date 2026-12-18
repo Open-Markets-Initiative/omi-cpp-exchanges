@@ -4,7 +4,7 @@
 #include <optional>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
 // host_switch_context
 struct host_switch_context {

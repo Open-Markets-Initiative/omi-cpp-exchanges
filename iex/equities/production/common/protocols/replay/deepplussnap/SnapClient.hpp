@@ -5,12 +5,12 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include "structs/MessageHeader.hpp"
-#include "messages/SnapshotRequestMessage.hpp"
-#include "messages/SnapshotStartMessage.hpp"
-#include "messages/ErrorResponseMessage.hpp"
-#include "messages/SnapshotDataMessage.hpp"
-#include "messages/SnapshotEndMessage.hpp"
+#include "external/deepplus-snap/v1.06/structs/MessageHeader.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/SnapshotRequestMessage.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/SnapshotStartMessage.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/ErrorResponseMessage.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/SnapshotDataMessage.hpp"
+#include "external/deepplus-snap/v1.06/messages/application/SnapshotEndMessage.hpp"
 
 namespace sim::replay::deepplussnap::snap {
 
@@ -41,6 +41,11 @@ public:
             const char* at = pending_.data() + read_;
             if (left < sizeof(replay_ns::message_header)) break;
             const std::size_t whole = static_cast<std::size_t>(replay_ns::message_header::parse(reinterpret_cast<const std::byte*>(at))->message_length.get().value()) + 2;
+            if (whole < sizeof(replay_ns::message_header)) {   // shorter than its own header: nothing after it on this connection can be found
+                pending_.clear();
+                read_ = 0;
+                return;
+            }
             if (left < whole) break;
             const std::string_view frame(at, whole);
             switch (at[2]) {

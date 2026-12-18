@@ -47,6 +47,7 @@ struct Trade {
     // aggressor_id is the buy side and resting_id the sell side, and price is the one it crossed at.
     Cross         cross = Cross::None;
     std::uint64_t replaced = 0;   // the order a replacement replaced, on its first fill as it arrives where the book showed that order; 0 on any other
+    Side          aggressor_side = Side::Buy;   // the side of aggressor_id: the arriving order's, and the buy side of an uncross
 };
 
 // What an auction would cross at now: the price, how much would trade there, what would be left
@@ -128,6 +129,14 @@ public:
         return true;
     }
 
+    // A replace that only lowers a resting order's quantity, at the price it rests at: it keeps
+    // its place, under the id it is now given. The owner hears what any replace tells it - the
+    // order under its old id left, and under its new one rests. False, and nothing changes, when
+    // no such order rests at that price or the replace does more than lower it.
+    bool lower(std::uint64_t id, std::uint64_t now, std::int64_t price, std::uint64_t qty) {
+        return lowered(bids_, id, now, price, qty) || lowered(asks_, id, now, price, qty);
+    }
+
     // A replace, raised as one event: the order replaced, as what of it now rests. Its old order is
     // taken out without a word, and the replacement given as the phase it arrives in gives an
     // order; where it rests, that rest is the replace. Returns false, and nothing changes, when no
@@ -178,12 +187,9 @@ public:
     //   sellers are,
     //   then the nearest the reference price,
     //   then the higher price.
-    // Checked against a venue's feed rather than assumed. Over one captured trading day, wherever the
-    // book its feed showed was all the auction held, this is the price and quantity it published in
-    // 9,481 of 9,484 indicatives (opening, intraday and closing; band 10% of the reference, rounded
-    // in to a tick). Two that differ balance exactly, with no surplus to press either way, and the
-    // venue's choice between those prices is not this rule's; the third is not explained. One day
-    // was not enough to say more.
+    // Held to the venue's published indicatives rather than assumed (opening, intraday and closing;
+    // band 10% of the reference, rounded in to a tick). Where two prices balance exactly, with no
+    // surplus to press either way, the venue's choice between them is not this rule's.
     Indicative indicative(std::int64_t reference,
                           std::int64_t floor   = std::numeric_limits<std::int64_t>::min(),
                           std::int64_t ceiling = std::numeric_limits<std::int64_t>::max()) const {
@@ -281,6 +287,7 @@ private:
                 std::uint64_t fill = std::min(in.qty, resting.qty);
                 Trade trade{ in.id, resting.id, best->first, fill, ++matches_ };
                 if (replacing_ != 0) { trade.replaced = told_replaced_; acknowledge_replaced(in); }   // a replacement's first fill as it arrives: the replace told first, and the fill naming the order it replaced
+                trade.aggressor_side = in.side;   // which side took it
                 on_trade_(trade);
                 in.qty -= fill;
                 resting.qty -= fill;
@@ -311,6 +318,21 @@ private:
                     return true;
                 }
             }
+        }
+        return false;
+    }
+
+    template <typename Book>
+    bool lowered(Book& book, std::uint64_t id, std::uint64_t now, std::int64_t price, std::uint64_t qty) {
+        (void)now;   // it keeps its own id, as Genium keeps its OrderID
+        const auto level = book.find(price);
+        if (level == book.end()) return false;
+        for (auto& o : level->second) {
+            if (o.id != id) continue;
+            if (qty == 0 || qty >= o.qty) return false;
+            o.qty = qty;
+            on_replaced_(id, o);
+            return true;
         }
         return false;
     }

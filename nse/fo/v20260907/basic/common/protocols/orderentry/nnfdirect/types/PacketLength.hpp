@@ -4,7 +4,7 @@
 #include <cstdint>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
 // packet_length
 struct packet_length {

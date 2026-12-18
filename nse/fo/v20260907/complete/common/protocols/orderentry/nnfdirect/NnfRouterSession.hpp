@@ -8,17 +8,17 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include "./messages/GatewayRouterRequestMessage.hpp"
-#include "./messages/GatewayRouterResponseMessage.hpp"
-#include "./structs/MessageHeader.hpp"
-#include "./structs/NewEncryptionTail.hpp"
-#include "./structs/PacketHeader.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/application/GatewayRouterRequestMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/application/GatewayRouterResponseMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/structs/MessageHeader.hpp"
+#include "external/orderentry-nnfdirect/v9.50/structs/NewEncryptionTail.hpp"
+#include "external/orderentry-nnfdirect/v9.50/structs/PacketHeader.hpp"
 #include <cstring>
 #include "Envelope.hpp"
 
 namespace sim::orderentry::nnfdirect::nnfrouter {
 
-namespace protocol = ::nse::nsefo::orderentry::nnfdirect::v9_50;
+namespace protocol = ::nseindia::nsefo::orderentry::nnfdirect::v9_50;
 
 // The type of a packet code, as the model types the field it is read from: a letter
 // in SoupBin, a number in Nnf.
@@ -32,7 +32,7 @@ template <typename Code, bool = std::is_enum_v<Code>> struct wire_code { using t
 template <typename Code> struct wire_code<Code, true> { using type = std::underlying_type_t<Code>; };
 using code = typename wire_code<std::remove_cvref_t<decltype(std::declval<const protocol::message_header&>().transaction_code.get().value())>>::type;
 
-// Packet type codes, as the branch rules of Nse.NseFo.OrderEntry.NnfDirect.v9.50 select them.
+// Packet type codes, as the branch rules of NseIndia.NseFo.OrderEntry.NnfDirect.v9.50 select them.
 // One flat set, because the same struct is read from both ends: a client reading a
 // code called "received" would be reading the server's word for what it sends.
 struct Code {
@@ -90,7 +90,7 @@ public:
             const auto* frame = protocol::packet_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
             const std::size_t whole = frame->packet_length.get().value();
             if (whole < sizeof(protocol::packet_header) + 16 + sizeof(protocol::message_header)) {
-                // A frame too short to hold a message: nothing after it on this connection can be found.
+                // A frame shorter than its own header: nothing after it on this connection can be found.
                 buffer_.clear();
                 on_unverified();
                 return;

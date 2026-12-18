@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstddef>
+#include "internal/matchingengine-ipc/v2026/structs/PhaseAnnouncedMessage.hpp"
 #include "../types/Timestamp.hpp"
 #include "../types/Symbol.hpp"
 #include "../types/Announcement.hpp"
@@ -13,44 +13,6 @@
 
 namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
+using ::nasdaq::nsmequities::matchingengine::ipc::v2026::phase_announced_message;
 
-#pragma pack(push, 1)
-
-struct phase_announced_message {
-
-    ipc_openmatchingengine::timestamp timestamp;
-    ipc_openmatchingengine::symbol symbol;
-    ipc_openmatchingengine::announcement announcement;
-    ipc_openmatchingengine::reason reason;
-    ipc_openmatchingengine::release release;
-    ipc_openmatchingengine::collar_reference collar_reference;
-    ipc_openmatchingengine::collar_upper collar_upper;
-    ipc_openmatchingengine::collar_lower collar_lower;
-    ipc_openmatchingengine::collar_extension collar_extension;
-
-    // parse method
-    static phase_announced_message* parse(std::byte* buffer) {
-        return reinterpret_cast<phase_announced_message*>(buffer);
-    }
-
-    // parse method const
-    static const phase_announced_message* parse(const std::byte* buffer) {
-        return reinterpret_cast<const phase_announced_message*>(buffer);
-    }
-};
-
-// layout verification
-static_assert(offsetof(phase_announced_message, timestamp) == 0, "unexpected offset of phase_announced_message::timestamp");
-static_assert(offsetof(phase_announced_message, symbol) == 8, "unexpected offset of phase_announced_message::symbol");
-static_assert(offsetof(phase_announced_message, announcement) == 16, "unexpected offset of phase_announced_message::announcement");
-static_assert(offsetof(phase_announced_message, reason) == 17, "unexpected offset of phase_announced_message::reason");
-static_assert(offsetof(phase_announced_message, release) == 21, "unexpected offset of phase_announced_message::release");
-static_assert(offsetof(phase_announced_message, collar_reference) == 29, "unexpected offset of phase_announced_message::collar_reference");
-static_assert(offsetof(phase_announced_message, collar_upper) == 37, "unexpected offset of phase_announced_message::collar_upper");
-static_assert(offsetof(phase_announced_message, collar_lower) == 45, "unexpected offset of phase_announced_message::collar_lower");
-static_assert(offsetof(phase_announced_message, collar_extension) == 53, "unexpected offset of phase_announced_message::collar_extension");
-static_assert(sizeof(phase_announced_message) == 57, "unexpected sizeof phase_announced_message");
-
-#pragma pack(pop)
 }

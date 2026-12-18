@@ -14,28 +14,28 @@
 #include <utility>
 #include <vector>
 #include <chrono>
-#include "messages/EnterOrderMessage.hpp"
-#include "messages/CancelOrderMessage.hpp"
-#include "messages/ReplaceOrderMessage.hpp"
-#include "messages/OrderAcceptedMessage.hpp"
-#include "messages/ReplacedMessage.hpp"
-#include "messages/OrderExecutedMessage.hpp"
-#include "messages/CanceledMessage.hpp"
-#include "messages/RejectedOrderMessage.hpp"
-#include "structs/ServerPacketHeader.hpp"
-#include "structs/ClientPacketHeader.hpp"
-#include "messages/UnsequencedDataPacket.hpp"
+#include "protocols/orderentry/messages/application/EnterOrderMessage.hpp"
+#include "protocols/orderentry/messages/application/CancelOrderMessage.hpp"
+#include "protocols/orderentry/messages/application/ReplaceOrderMessage.hpp"
+#include "protocols/orderentry/messages/application/OrderAcceptedMessage.hpp"
+#include "protocols/orderentry/messages/application/ReplacedMessage.hpp"
+#include "protocols/orderentry/messages/application/OrderExecutedMessage.hpp"
+#include "protocols/orderentry/messages/application/CanceledMessage.hpp"
+#include "protocols/orderentry/messages/application/RejectedOrderMessage.hpp"
+#include "protocols/orderentry/structs/ServerPacketHeader.hpp"
+#include "protocols/orderentry/structs/ClientPacketHeader.hpp"
+#include "protocols/orderentry/messages/session/UnsequencedDataPacket.hpp"
 #include "SoupBinSession.hpp"
 #include "../ipc/IpcBus.hpp"
-#include "../ipc/structs/NewOrderMessage.hpp"
-#include "../ipc/structs/CancelOrderMessage.hpp"
-#include "../ipc/structs/ReplaceOrderMessage.hpp"
-#include "../ipc/structs/TradeMessage.hpp"
-#include "../ipc/structs/OrderCanceledMessage.hpp"
-#include "../ipc/structs/OrderRefusedMessage.hpp"
-#include "../ipc/structs/OrderEliminatedMessage.hpp"
-#include "../ipc/structs/OrderAcceptedMessage.hpp"
-#include "../ipc/structs/OrderReplacedMessage.hpp"
+#include "protocols/ipc/structs/NewOrderMessage.hpp"
+#include "protocols/ipc/structs/CancelOrderMessage.hpp"
+#include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
+#include "protocols/ipc/structs/TradeMessage.hpp"
+#include "protocols/ipc/structs/OrderCanceledMessage.hpp"
+#include "protocols/ipc/structs/OrderRefusedMessage.hpp"
+#include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
+#include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
+#include "protocols/ipc/structs/OrderReplacedMessage.hpp"
 
 namespace sim::orderentry {
 
@@ -243,7 +243,7 @@ inline protocol::rejected_order_message to_ouch_replace_rejected(const ipc_ns::o
     (void)order;
     protocol::rejected_order_message out{};
     out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
-    out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(21));
+    out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(16));
     out.fields.clordid.set(order.replace.fields.clordid.get().value());
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
     return out;
@@ -292,18 +292,6 @@ inline protocol::rejected_order_message to_ouch_rejected_price(const protocol::e
     protocol::rejected_order_message out{};
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(static_cast<std::uint64_t>(send_time_nanos()), new_york())));
     out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(29));
-    out.fields.user_ref_num.set(m.fields.user_ref_num.get().value());
-    out.fields.clordid.set(m.fields.clordid.get().value());
-    return out;
-}
-
-// replace_order_message -> rejected_order_message  (NsmEquities.Basic.Ipc.Transforms.xml: ouch_rejected_replace_quantity)
-inline protocol::rejected_order_message to_ouch_rejected_replace_quantity(const protocol::replace_order_message& m, const Order& order) {
-    (void)m;
-    (void)order;
-    protocol::rejected_order_message out{};
-    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(nanoseconds_since_midnight(static_cast<std::uint64_t>(send_time_nanos()), new_york())));
-    out.fields.rejected_order_reason.set(static_cast<value_of<decltype(out.fields.rejected_order_reason)>>(19));
     out.fields.user_ref_num.set(m.fields.user_ref_num.get().value());
     out.fields.clordid.set(m.fields.clordid.get().value());
     return out;
@@ -365,7 +353,7 @@ class Gateway {
 public:
     using Send = std::function<void(const char*, std::size_t)>;
 
-    // One of the venue's gateways, a gateway for each client. Each numbers the orders it admits
+    // One of the venue's gateways, each named by the venue. Each numbers the orders it admits
     // in an interleave of its own - the k-th of n gateways k, k + n, k + 2n ... - so no two of them
     // give one number, and none has to ask another what it gave. The simulator's own scheme:
     // Nasdaq's feeds show orders numbered by the engine as they arrive, not by any gateway.
@@ -459,7 +447,7 @@ private:
         Gateway& gateway;
         std::size_t index;
         Send send;
-        soupbin::Session<Send, Client> session;
+        soupbin::Session<Send, Client, sim::clock::Nanos> session;
 
         Client(Gateway& owner, std::size_t at, Send writer) : gateway(owner), index(at), send(std::move(writer)), session("NSMOUCH001", send, *this) {}
 
@@ -536,14 +524,20 @@ private:
             case static_cast<decltype(selector)>('U'): {
                 if (packet.size() < fixed_size<protocol::replace_order_message>()) return;
                 const auto& m = *protocol::replace_order_message::parse(bytes);
-                if (!((static_cast<long long>(m.fields.quantity.get().value()) >= 1 && static_cast<long long>(m.fields.quantity.get().value()) <= 999999))) { respond(to_ouch_rejected_replace_quantity(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
                 if (!(static_cast<char>(m.fields.time_in_force.get().value()) == '0' || static_cast<char>(m.fields.time_in_force.get().value()) == '3')) { respond(to_ouch_rejected_replace_time_in_force(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ })); return; }
                 const auto key = static_cast<std::uint64_t>(m.fields.orig_user_ref_num.get().value());
                 const auto found = references_.find(key);
                 if (found == references_.end()) return;
-                if (auto& last = last_reference_; static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()) <= last) return;   // a retransmission, or a number already used
-                else last = static_cast<std::uint64_t>(m.fields.user_ref_num.get().value());
+                if (static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()) <= last_reference_) return;   // a retransmission, or a number already used
                 const Order& replaced = orders_.at(found->second);
+                if (!((static_cast<long long>(m.fields.quantity.get().value()) >= 1 && static_cast<long long>(m.fields.quantity.get().value()) <= 999999))) {   // ouch_rejected_replace_quantity: its order is canceled as ouch_cancel_order cancels one, and the replace is answered by nothing else
+                    Order& canceled = orders_.at(found->second);
+                    canceled.pending = static_cast<char>('X');
+                    auto ipc = to_ouch_cancel_order(protocol::cancel_order_message{}, canceled);
+                    detail_ipc::emit_framed(emit_, 'C', ipc);
+                    return;
+                }
+                last_reference_ = static_cast<std::uint64_t>(m.fields.user_ref_num.get().value());
                 Order order = replaced;
                 order.id = numbered();
                 order.reference = static_cast<std::uint64_t>(m.fields.user_ref_num.get().value());
@@ -603,6 +597,8 @@ private:
     std::map<std::string, std::string, std::less<>> credentials_;
     std::size_t account_;   // the Account its port is bound to: the gateway's place among the venue's gateways
     std::uint64_t last_reference_{};   // the last reference a request of the Account admitted or replaced an order under
+    // The states both ways reach, one writing: each kept by the one thread that owns this gateway and runs both ways, so none needs a lock or a fence.
+    // Orders: in by Store, FindOrder, MarkOrder; out by Respond; read In and Out, written In and Out.
     std::map<std::uint64_t, Order> orders_;
     std::map<std::uint64_t, std::uint64_t> references_;   // each open order, by the reference the Account entered it under
     std::uint64_t next_id_;   // the number the next order admitted is given

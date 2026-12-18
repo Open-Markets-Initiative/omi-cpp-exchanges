@@ -9,7 +9,7 @@
 #include <type_traits>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
 // buy_sell_indicator
 struct buy_sell_indicator {

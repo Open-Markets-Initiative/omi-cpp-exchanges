@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated check of the Investors Exchange Equities Production venue as 15 separate processes, joined by rings in shared memory.
+# Generated check of the Investors Exchange Equities Production venue as 18 separate processes, joined by rings in shared memory.
 #
 # Usage: bash verify.sh [build-directory] [seconds]
 #
@@ -42,7 +42,7 @@ running() {
     echo "$left"
 }
 
-echo "verify: Investors Exchange Equities Production — system, 15 components, ${seconds}s"
+echo "verify: Investors Exchange Equities Production — system, 18 components, ${seconds}s"
 
 # The venue runs on a copy of its simulator.ini made for the check.
 # Its trading day is the startup run's, a second a turn, so a check of seconds sees it open: the
@@ -54,6 +54,7 @@ sed -e '/^\[schedule\]/,/^\[/ s|^preopen = .*|preopen = 0|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.open = .*|iexlisted.open = 4|' \
     -e '/^\[schedule\]/,/^\[/ s|^noniexlisted.open = .*|noniexlisted.open = 4|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.halt = .*|iexlisted.halt = 8|' \
+    -e '/^\[schedule\]/,/^\[/ s|^iexlisted.accept = .*|iexlisted.accept = 9|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.resume = .*|iexlisted.resume = 10|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.preclose = .*|iexlisted.preclose = 14|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.closinglockout = .*|iexlisted.closinglockout = 18|' \
@@ -77,7 +78,7 @@ if ! grep -q 'components up' "$out" 2>/dev/null || ! kill -0 $launcher 2>/dev/nu
     echo "verify: the venue did not come up within 120 s" >&2
     cat "$out" >&2
     kill -TERM $launcher 2>/dev/null
-    for _ in $(seq 1 1920); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 2280); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
     exit 1
 fi
 
@@ -91,7 +92,11 @@ kill -0 $launcher 2>/dev/null && ran=yes || ran=no
 # cannot trap a signal that was ignored when it started. The launcher waits for each component to
 # exit, a minute at most each, so it is waited on for as long as that could take.
 kill -TERM $launcher 2>/dev/null
-for _ in $(seq 1 1920); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+
+# And asked again once it has begun, as a second Ctrl-C asks it: it still stops every component (checked below).
+for _ in $(seq 1 200); do grep -q 'launch: stopping' "$out" 2>/dev/null && break; kill -0 $launcher 2>/dev/null || break; sleep 0.05; done
+kill -TERM $launcher 2>/dev/null
+for _ in $(seq 1 2280); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
 trades=$(number "iex-engine: stopped" 1)
@@ -105,6 +110,9 @@ deepplus_published=$(number "iex-deepplus: stopped" 2)
 deepsnap_held=$(number "iex-deepsnap: stopped" 1)
 topssnap_held=$(number "iex-topssnap: stopped" 1)
 deepplussnap_held=$(number "iex-deepplussnap: stopped" 1)
+deepgapfill_held=$(number "iex-deepgapfill: stopped" 1)
+topsgapfill_held=$(number "iex-topsgapfill: stopped" 1)
+deepplusgapfill_held=$(number "iex-deepplusgapfill: stopped" 1)
 makerbasic_entered=$(number "iex-makerbasic: stopped" 1)
 takerbasic_entered=$(number "iex-takerbasic: stopped" 1)
 echo "verify: what the venue did"
@@ -125,6 +133,9 @@ said "iex-deepplus: stopped" "deepplus ran and stopped cleanly"
 said "iex-topssnap: stopped" "topssnap ran and stopped cleanly"
 said "iex-deepsnap: stopped" "deepsnap ran and stopped cleanly"
 said "iex-deepplussnap: stopped" "deepplussnap ran and stopped cleanly"
+said "iex-deepgapfill: stopped" "deepgapfill ran and stopped cleanly"
+said "iex-topsgapfill: stopped" "topsgapfill ran and stopped cleanly"
+said "iex-deepplusgapfill: stopped" "deepplusgapfill ran and stopped cleanly"
 said "iex-makerbasic: stopped" "makerbasic ran and stopped cleanly"
 said "iex-takerbasic: stopped" "takerbasic ran and stopped cleanly"
 echo "verify: what it carried"
@@ -132,10 +143,13 @@ atleast "the engine matched trades" "$trades" 1
 atleast "the engine emitted events" "$events" 1
 same "deep read what the engine emitted" "$deep_read" "$events"
 same "deepsnap holds what deep published" "$deepsnap_held" "$deep_published"
+same "deepgapfill holds what deep published" "$deepgapfill_held" "$deep_published"
 same "tops read what the engine emitted" "$tops_read" "$events"
 same "topssnap holds what tops published" "$topssnap_held" "$tops_published"
+same "topsgapfill holds what tops published" "$topsgapfill_held" "$tops_published"
 same "deepplus read what the engine emitted" "$deepplus_read" "$events"
 same "deepplussnap holds what deepplus published" "$deepplussnap_held" "$deepplus_published"
+same "deepplusgapfill holds what deepplus published" "$deepplusgapfill_held" "$deepplus_published"
 atleast "makerbasic entered orders" "$makerbasic_entered" 1
 atleast "takerbasic entered orders" "$takerbasic_entered" 1
 

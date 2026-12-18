@@ -9,11 +9,11 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include "./messages/LoginRequestPacket.hpp"
-#include "./messages/LoginRejectedPacket.hpp"
-#include "./messages/LoginAcceptedPacket.hpp"
-#include "./structs/ClientPacketHeader.hpp"
-#include "./structs/ServerPacketHeader.hpp"
+#include "external/pts-ouch/v2.0/messages/session/LoginRequestPacket.hpp"
+#include "external/pts-ouch/v2.0/messages/session/LoginRejectedPacket.hpp"
+#include "external/pts-ouch/v2.0/messages/session/LoginAcceptedPacket.hpp"
+#include "external/pts-ouch/v2.0/structs/ClientPacketHeader.hpp"
+#include "external/pts-ouch/v2.0/structs/ServerPacketHeader.hpp"
 
 namespace sim::orderentry::soupbin {
 
@@ -115,6 +115,11 @@ public:
         while (buffer_.size() - at >= sizeof(protocol::client_packet_header)) {
             const auto* header = protocol::client_packet_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
             const std::size_t whole = header->packet_length.get().value() + 2;
+            if (whole < sizeof(protocol::client_packet_header)) {
+                // A frame shorter than its own header: nothing after it on this connection can be found.
+                buffer_.clear();
+                return;
+            }
             if (buffer_.size() - at < whole) break;
             on_packet(static_cast<code>(header->client_packet_type.get().value()), buffer_.data() + at, whole);
             at += whole;

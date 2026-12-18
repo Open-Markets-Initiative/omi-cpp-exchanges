@@ -1,0 +1,436 @@
+#define BOOST_TEST_MODULE exchange_tests
+#include <boost/test/included/unit_test.hpp>
+
+#include "Fixture.hpp"
+
+#include <atomic>
+#include "engine/Engine.hpp"
+#include "run/Components.hpp"
+
+// The exchange tests of Nasdaq.NsmEquities.Equities.MatchingEngine, as Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification publishes them, run on Nasdaq.NsmEquities.Equities.Complete.Exchange: each
+// a series of messages that set the venue's state and check what it says, written from the evidence it quotes.
+// Compiled against Nasdaq.NsmEquities.Equities.MatchingEngine (sha256:f757ae2a), Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:6761beca), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:926f26e4), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:9f47ade7), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:c6784fe6), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:d39c5b02), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:094d07a9), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:b27ac57a), NsmEquities.Ipc.Transforms (sha256:88209e20), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:80b37e85), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:34837a12).
+// Then the tests of Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:6761beca), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:926f26e4), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:9f47ade7), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:c6784fe6), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:d39c5b02), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:094d07a9), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:88209e20), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:80b37e85), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:34837a12).
+// Then the tests of Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:6761beca), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:926f26e4), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:9f47ade7), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:c6784fe6), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:d39c5b02), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:094d07a9), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:88209e20), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:80b37e85), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.OrderEntry.Fix.v4.2 (sha256:eff48ddd).
+// Then the tests of Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, as Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:6761beca), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:926f26e4), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:9f47ade7), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:c6784fe6), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:d39c5b02), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:094d07a9), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:88209e20), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:80b37e85), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:b27ac57a), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:34837a12).
+// Each is written in the file of its family (EquitiesMatchingEngine1.cpp, EquitiesMatchingEngine2.cpp, EquitiesMatchingEngine3.cpp, EquitiesMatchingEngine4.cpp, OuchGateway.cpp, FixGateway1.cpp, FixGateway2.cpp, TotalViewFeed.cpp), compiled apart from the venue.
+
+namespace {
+
+// A feed's publisher, as its transforms publish through it: each message kept whole, as the feed's model lays it
+// out, rather than framed into packets - the packets are the publisher's own suite's (simulator_tests).
+struct Published {
+    std::vector<std::string>& kept;
+    void publish_message(const char* bytes, std::size_t length) { kept.emplace_back(bytes, length); }
+    void flush() {}
+    void end_session() {}
+};
+
+// A service replaying a feed, as the feed hands it each message: the tests read the feed itself, so what a replay
+// is handed is let go.
+struct Replayed {
+    bool write(const char*, std::size_t) { return true; }
+};
+
+// One framed message, handed to the engine as its link hands it one.
+struct Handed {
+    std::string_view message;
+    template <typename Take>
+    bool read(Take&& take) { take(message); return true; }
+};
+
+}
+
+// The venue a test runs on, built afresh for each: the engine component behind its Ipc, a Ouch gateway in
+// front of it for each account the tests speak as, and each feed's transforms after it. Every event the engine says
+// goes to each gateway, to each feed and to what the test heard. The test is handed what it heard, a way to send a
+// message on the Ipc as the venue's components do, and the gateways.
+void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::fix::Gateway<std::function<void(const char*, std::size_t)>>&)>& test) {
+    Heard heard;
+    std::function<void(const char*, std::size_t)> to_engine;
+    // MAKER1's gateway, 1 of 3: it numbers its orders apart from the others', and is told every event it answers, as its component is.
+    std::function<void(const char*, std::size_t)> ouch_maker1_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_maker1(ouch_maker1_emit, 1, 3);
+    ouch_maker1.allow("MAKER1", "maker10000");
+    ouch_maker1.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
+    auto tell_ouch_maker1 = [&](const auto& event) { if constexpr (requires { ouch_maker1.on_event(event); }) { ouch_maker1.on_event(event); } };
+    sim::IpcEventServer ouch_maker1_events(tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1);
+
+    // TAKER1's gateway, 2 of 3: it numbers its orders apart from the others', and is told every event it answers, as its component is.
+    std::function<void(const char*, std::size_t)> ouch_taker1_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_taker1(ouch_taker1_emit, 2, 3);
+    ouch_taker1.allow("TAKER1", "taker10000");
+    ouch_taker1.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
+    auto tell_ouch_taker1 = [&](const auto& event) { if constexpr (requires { ouch_taker1.on_event(event); }) { ouch_taker1.on_event(event); } };
+    sim::IpcEventServer ouch_taker1_events(tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1);
+
+    // RISKST's gateway, 3 of 3: it numbers its orders apart from the others', and is told every event it answers, as its component is.
+    std::function<void(const char*, std::size_t)> ouch_riskst_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_riskst(ouch_riskst_emit, 3, 3);
+    ouch_riskst.allow("RISKST", "riskst0000");
+    ouch_riskst.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
+    auto tell_ouch_riskst = [&](const auto& event) { if constexpr (requires { ouch_riskst.on_event(event); }) { ouch_riskst.on_event(event); } };
+    sim::IpcEventServer ouch_riskst_events(tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst);
+
+    // gatewayfixmaker: the venue's Fix gateway, as its deployments make it, each client naming it allowed on it.
+    auto gatewayfixmaker_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::fix::Gateway<std::function<void(const char*, std::size_t)>> gatewayfixmaker(gatewayfixmaker_emit, 7, 8);
+    gatewayfixmaker.allow("TAKER1", "taker10000");
+    gatewayfixmaker.allow("ASKER1", "asker10000");
+    gatewayfixmaker.allow("FIXMKR", "fixmkr0000");
+    gatewayfixmaker.allow("FIXETC", "fixetc0000");
+    gatewayfixmaker.allow("FIXOPT", "fixopt0000");
+    gatewayfixmaker.allow("FIXRSK", "fixrsk0000");
+    gatewayfixmaker.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
+    auto tell_gatewayfixmaker = [&](const auto& event) { if constexpr (requires { gatewayfixmaker.on_event(event); }) { gatewayfixmaker.on_event(event); } };
+    sim::IpcEventServer gatewayfixmaker_events(tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker);
+
+    // TotalView: its transforms, as its component runs them, publishing into what the test heard.
+    Published totalview{ heard.totalview };
+    Replayed to_glimpse;
+    Replayed to_totalviewtcp;
+    bool totalview_started = false;   // the start of the day sent: it is sent once
+    sim::Listed totalview_listed;   // what the instrument store said of each instrument, as the engine said it on
+    // Market data: each feed's events, translated by the transforms declared for it (NsmEquities.Ipc.Transforms.xml).
+    sim::IpcRouteEventServer totalview_events(
+        [&](const sim::ipc_ns::trade_message& t) {
+            // trade_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (t.replaced_order_id.get().value() != 0) {
+                auto totalview_replaced_traded = sim::to_totalview_replaced_traded(t, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_replaced_traded), sizeof totalview_replaced_traded);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_replaced_traded), sizeof totalview_replaced_traded);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_replaced_traded), sizeof totalview_replaced_traded);
+            }
+            if (static_cast<char>(t.auction.get().value()) == 'N' && static_cast<char>(t.resting_display.get().value()) != 'N') {
+                auto totalview_order_executed = sim::to_totalview_order_executed(t, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_executed), sizeof totalview_order_executed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_executed), sizeof totalview_order_executed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_executed), sizeof totalview_order_executed);
+            }
+            if (static_cast<char>(t.resting_display.get().value()) == 'Y' && static_cast<char>(t.auction.get().value()) != 'N') {
+                auto totalview_crossed_resting = sim::to_totalview_crossed_resting(t, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_crossed_resting), sizeof totalview_crossed_resting);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_crossed_resting), sizeof totalview_crossed_resting);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_crossed_resting), sizeof totalview_crossed_resting);
+            }
+            if (static_cast<char>(t.aggressor_display.get().value()) == 'Y' && static_cast<char>(t.auction.get().value()) != 'N') {
+                auto totalview_crossed_aggressor = sim::to_totalview_crossed_aggressor(t, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_crossed_aggressor), sizeof totalview_crossed_aggressor);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_crossed_aggressor), sizeof totalview_crossed_aggressor);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_crossed_aggressor), sizeof totalview_crossed_aggressor);
+            }
+            if (static_cast<char>(t.auction.get().value()) == 'N' && static_cast<char>(t.aggressor_display.get().value()) != 'N') {
+                auto totalview_discretion_taken = sim::to_totalview_discretion_taken(t, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_discretion_taken), sizeof totalview_discretion_taken);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_discretion_taken), sizeof totalview_discretion_taken);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_discretion_taken), sizeof totalview_discretion_taken);
+            }
+            if (static_cast<char>(t.auction.get().value()) == 'N' && static_cast<char>(t.resting_display.get().value()) != 'Y') {
+                auto totalview_hidden_executed = sim::to_totalview_hidden_executed(t, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_hidden_executed), sizeof totalview_hidden_executed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_hidden_executed), sizeof totalview_hidden_executed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_hidden_executed), sizeof totalview_hidden_executed);
+            }
+            if (static_cast<char>(t.auction.get().value()) == 'A') {
+                auto totalview_extended_executed = sim::to_totalview_extended_executed(t, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_extended_executed), sizeof totalview_extended_executed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_extended_executed), sizeof totalview_extended_executed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_extended_executed), sizeof totalview_extended_executed);
+            }
+            if (static_cast<char>(t.auction.get().value()) == 'E') {
+                auto totalview_extended_life_executed = sim::to_totalview_extended_life_executed(t, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_extended_life_executed), sizeof totalview_extended_life_executed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_extended_life_executed), sizeof totalview_extended_life_executed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_extended_life_executed), sizeof totalview_extended_life_executed);
+            }
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::order_rested_message& o) {
+            // order_rested_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (static_cast<char>(o.display.get().value()) == 'Y' && static_cast<char>(o.repriced.get().value()) != 'Y') {
+                auto totalview_add_order = sim::to_totalview_add_order(o, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_add_order), sizeof totalview_add_order);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_add_order), sizeof totalview_add_order);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_add_order), sizeof totalview_add_order);
+            }
+            if (static_cast<char>(o.display.get().value()) == 'A' && static_cast<char>(o.repriced.get().value()) != 'Y') {
+                auto totalview_add_order_attributed = sim::to_totalview_add_order_attributed(o, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_add_order_attributed), sizeof totalview_add_order_attributed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_add_order_attributed), sizeof totalview_add_order_attributed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_add_order_attributed), sizeof totalview_add_order_attributed);
+            }
+            if (static_cast<char>(o.repriced.get().value()) == 'Y' && static_cast<char>(o.display.get().value()) != 'N') {
+                auto totalview_order_repriced = sim::to_totalview_order_repriced(o, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_repriced), sizeof totalview_order_repriced);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_repriced), sizeof totalview_order_repriced);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_repriced), sizeof totalview_order_repriced);
+            }
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::order_canceled_message& c) {
+            // order_canceled_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (static_cast<char>(c.display.get().value()) == 'Y') {
+                auto totalview_order_delete = sim::to_totalview_order_delete(c, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_delete), sizeof totalview_order_delete);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_delete), sizeof totalview_order_delete);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_delete), sizeof totalview_order_delete);
+            }
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::order_eliminated_message& e) {
+            // order_eliminated_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (static_cast<char>(e.display.get().value()) == 'Y') {
+                auto totalview_order_expired = sim::to_totalview_order_expired(e, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_expired), sizeof totalview_order_expired);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_expired), sizeof totalview_order_expired);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_expired), sizeof totalview_order_expired);
+            }
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::phase_announced_message& s) {
+            // The start of the day, once for the venue: the first time s says the day has started.
+            if (!totalview_started && static_cast<char>(s.announcement.get().value()) == 'O') {
+                totalview_started = true;
+                auto totalview_start_of_messages = sim::to_totalview_start_of_messages(s);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_start_of_messages), sizeof totalview_start_of_messages);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_start_of_messages), sizeof totalview_start_of_messages);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_start_of_messages), sizeof totalview_start_of_messages);
+                for (const auto& instrument : totalview_listed.instruments()) {
+                    auto totalview_stock_directory = sim::to_totalview_stock_directory(s, instrument, totalview_listed);
+                    totalview.publish_message(reinterpret_cast<const char*>(&totalview_stock_directory), sizeof totalview_stock_directory);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_stock_directory), sizeof totalview_stock_directory);
+                    sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_stock_directory), sizeof totalview_stock_directory);
+                }
+                for (const auto& instrument : totalview_listed.instruments()) {
+                    auto totalview_reg_sho_spin = sim::to_totalview_reg_sho_spin(s, instrument, totalview_listed);
+                    totalview.publish_message(reinterpret_cast<const char*>(&totalview_reg_sho_spin), sizeof totalview_reg_sho_spin);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_reg_sho_spin), sizeof totalview_reg_sho_spin);
+                    sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_reg_sho_spin), sizeof totalview_reg_sho_spin);
+                    auto totalview_trading_action_spin = sim::to_totalview_trading_action_spin(s, instrument, totalview_listed);
+                    totalview.publish_message(reinterpret_cast<const char*>(&totalview_trading_action_spin), sizeof totalview_trading_action_spin);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_trading_action_spin), sizeof totalview_trading_action_spin);
+                    sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_trading_action_spin), sizeof totalview_trading_action_spin);
+                }
+                for (const auto& instrument : totalview_listed.instruments()) {
+                    auto totalview_market_participant_spin = sim::to_totalview_market_participant_spin(s, instrument, totalview_listed);
+                    totalview.publish_message(reinterpret_cast<const char*>(&totalview_market_participant_spin), sizeof totalview_market_participant_spin);
+                    sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_market_participant_spin), sizeof totalview_market_participant_spin);
+                    sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_market_participant_spin), sizeof totalview_market_participant_spin);
+                }
+            }
+            // phase_announced_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (static_cast<char>(s.announcement.get().value()) != 'O' && static_cast<char>(s.announcement.get().value()) != 'C' && (static_cast<char>(s.announcement.get().value()) == 'O' || static_cast<char>(s.announcement.get().value()) == 'S' || static_cast<char>(s.announcement.get().value()) == 'Q' || static_cast<char>(s.announcement.get().value()) == 'M' || static_cast<char>(s.announcement.get().value()) == 'E' || static_cast<char>(s.announcement.get().value()) == 'C') && s.symbol.get_trimmed().value() == "ZVZZT") {
+                auto totalview_system_event = sim::to_totalview_system_event(s);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_system_event), sizeof totalview_system_event);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_system_event), sizeof totalview_system_event);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_system_event), sizeof totalview_system_event);
+            }
+            if (static_cast<char>(s.announcement.get().value()) == 'C' && s.symbol.get_trimmed().value() == "ZXZZT") {
+                auto totalview_end_of_messages = sim::to_totalview_end_of_messages(s);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_end_of_messages), sizeof totalview_end_of_messages);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_end_of_messages), sizeof totalview_end_of_messages);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_end_of_messages), sizeof totalview_end_of_messages);
+            }
+            if (static_cast<char>(s.announcement.get().value()) == 'H' && s.release.get().value() != 0) {
+                auto totalview_ipo_quoting_period_update = sim::to_totalview_ipo_quoting_period_update(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_ipo_quoting_period_update), sizeof totalview_ipo_quoting_period_update);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_ipo_quoting_period_update), sizeof totalview_ipo_quoting_period_update);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_ipo_quoting_period_update), sizeof totalview_ipo_quoting_period_update);
+            }
+            if (static_cast<char>(s.announcement.get().value()) == 'W' && s.reason.get_trimmed().value() != std::string_view{"IPOE"}) {
+                auto totalview_ipo_postponed = sim::to_totalview_ipo_postponed(s);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_ipo_postponed), sizeof totalview_ipo_postponed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_ipo_postponed), sizeof totalview_ipo_postponed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_ipo_postponed), sizeof totalview_ipo_postponed);
+            }
+            if (static_cast<char>(s.announcement.get().value()) == 'W' && s.release.get().value() != 0) {
+                auto totalview_ipo_postponed_release = sim::to_totalview_ipo_postponed_release(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_ipo_postponed_release), sizeof totalview_ipo_postponed_release);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_ipo_postponed_release), sizeof totalview_ipo_postponed_release);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_ipo_postponed_release), sizeof totalview_ipo_postponed_release);
+            }
+            if (s.reason.get_trimmed().value() == std::string_view{"IPOE"}) {
+                auto totalview_ipo_extended = sim::to_totalview_ipo_extended(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_ipo_extended), sizeof totalview_ipo_extended);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_ipo_extended), sizeof totalview_ipo_extended);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_ipo_extended), sizeof totalview_ipo_extended);
+            }
+            if (s.reason.get_trimmed().value() != std::string_view{"OPER"} && (static_cast<char>(s.announcement.get().value()) == 'H' || static_cast<char>(s.announcement.get().value()) == 'T') && (s.reason.get_trimmed().value() != std::string_view{"LUDP"} && s.reason.get_trimmed().value() != std::string_view{"LUDS"})) {
+                auto totalview_stock_trading_action = sim::to_totalview_stock_trading_action(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_stock_trading_action), sizeof totalview_stock_trading_action);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_stock_trading_action), sizeof totalview_stock_trading_action);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_stock_trading_action), sizeof totalview_stock_trading_action);
+            }
+            if (s.reason.get_trimmed().value() == std::string_view{"OPER"} && (static_cast<char>(s.announcement.get().value()) == 'H' || static_cast<char>(s.announcement.get().value()) == 'T')) {
+                auto totalview_operational_halt = sim::to_totalview_operational_halt(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_operational_halt), sizeof totalview_operational_halt);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_operational_halt), sizeof totalview_operational_halt);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_operational_halt), sizeof totalview_operational_halt);
+            }
+            if ((s.reason.get_trimmed().value() == std::string_view{"LUDP"} || s.reason.get_trimmed().value() == std::string_view{"LUDS"})) {
+                auto totalview_luld_pause = sim::to_totalview_luld_pause(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_luld_pause), sizeof totalview_luld_pause);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_luld_pause), sizeof totalview_luld_pause);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_luld_pause), sizeof totalview_luld_pause);
+            }
+            if (static_cast<char>(s.announcement.get().value()) == 'q' && s.reason.get_trimmed().value() != std::string_view{"OPER"}) {
+                auto totalview_quotation = sim::to_totalview_quotation(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_quotation), sizeof totalview_quotation);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_quotation), sizeof totalview_quotation);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_quotation), sizeof totalview_quotation);
+            }
+            if (static_cast<char>(s.announcement.get().value()) == 'q' && s.reason.get_trimmed().value() != std::string_view{"IPOQ"}) {
+                auto totalview_quotation_collar = sim::to_totalview_quotation_collar(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_quotation_collar), sizeof totalview_quotation_collar);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_quotation_collar), sizeof totalview_quotation_collar);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_quotation_collar), sizeof totalview_quotation_collar);
+            }
+            if ((s.reason.get_trimmed().value() == std::string_view{"LUDP"} || s.reason.get_trimmed().value() == std::string_view{"LUDS"})) {
+                auto totalview_luld_collar = sim::to_totalview_luld_collar(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_luld_collar), sizeof totalview_luld_collar);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_luld_collar), sizeof totalview_luld_collar);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_luld_collar), sizeof totalview_luld_collar);
+            }
+            if (static_cast<char>(s.announcement.get().value()) == 'X') {
+                auto totalview_luld_collar_extended = sim::to_totalview_luld_collar_extended(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_luld_collar_extended), sizeof totalview_luld_collar_extended);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_luld_collar_extended), sizeof totalview_luld_collar_extended);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_luld_collar_extended), sizeof totalview_luld_collar_extended);
+            }
+            if (s.reason.get_trimmed().value() == std::string_view{"MWC1"} && s.symbol.get_trimmed().value() == "ZVZZT") {
+                auto totalview_mwcb_status_1 = sim::to_totalview_mwcb_status_1(s);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_mwcb_status_1), sizeof totalview_mwcb_status_1);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_mwcb_status_1), sizeof totalview_mwcb_status_1);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_mwcb_status_1), sizeof totalview_mwcb_status_1);
+            }
+            if (s.reason.get_trimmed().value() == std::string_view{"MWC2"} && s.symbol.get_trimmed().value() == "ZVZZT") {
+                auto totalview_mwcb_status_2 = sim::to_totalview_mwcb_status_2(s);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_mwcb_status_2), sizeof totalview_mwcb_status_2);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_mwcb_status_2), sizeof totalview_mwcb_status_2);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_mwcb_status_2), sizeof totalview_mwcb_status_2);
+            }
+            if (s.reason.get_trimmed().value() == std::string_view{"MWC3"} && s.symbol.get_trimmed().value() == "ZVZZT") {
+                auto totalview_mwcb_status_3 = sim::to_totalview_mwcb_status_3(s);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_mwcb_status_3), sizeof totalview_mwcb_status_3);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_mwcb_status_3), sizeof totalview_mwcb_status_3);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_mwcb_status_3), sizeof totalview_mwcb_status_3);
+            }
+            if (static_cast<char>(s.announcement.get().value()) == 'S' && s.symbol.get_trimmed().value() == "ZXZZT") {
+                auto totalview_mwcb_decline_level = sim::to_totalview_mwcb_decline_level(s, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_mwcb_decline_level), sizeof totalview_mwcb_decline_level);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_mwcb_decline_level), sizeof totalview_mwcb_decline_level);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_mwcb_decline_level), sizeof totalview_mwcb_decline_level);
+            }
+            totalview.flush();
+            if (static_cast<char>(s.announcement.get().value()) == 'C' && s.symbol.get_trimmed().value() == "ZXZZT") totalview.end_session();
+        },
+        [&](const sim::ipc_ns::cross_completed_message& q) {
+            // cross_completed_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (static_cast<char>(q.cross.get().value()) != 'I') {
+                auto totalview_cross_trade = sim::to_totalview_cross_trade(q, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_cross_trade), sizeof totalview_cross_trade);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_cross_trade), sizeof totalview_cross_trade);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_cross_trade), sizeof totalview_cross_trade);
+            }
+            if (static_cast<char>(q.cross.get().value()) == 'I' && q.quantity.get().value() != 0) {
+                auto totalview_halt_cross_trade = sim::to_totalview_halt_cross_trade(q, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_halt_cross_trade), sizeof totalview_halt_cross_trade);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_halt_cross_trade), sizeof totalview_halt_cross_trade);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_halt_cross_trade), sizeof totalview_halt_cross_trade);
+            }
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::imbalance_indicated_message& i) {
+            // imbalance_indicated_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (static_cast<char>(i.imbalance_direction.get().value()) != 'O') {
+                auto totalview_noii = sim::to_totalview_noii(i, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_noii), sizeof totalview_noii);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_noii), sizeof totalview_noii);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_noii), sizeof totalview_noii);
+            }
+            if (static_cast<char>(i.imbalance_direction.get().value()) == 'O') {
+                auto totalview_noii_insufficient = sim::to_totalview_noii_insufficient(i, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_noii_insufficient), sizeof totalview_noii_insufficient);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_noii_insufficient), sizeof totalview_noii_insufficient);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_noii_insufficient), sizeof totalview_noii_insufficient);
+            }
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::order_replaced_message& w) {
+            // order_replaced_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (static_cast<char>(w.showing.get().value()) == 'C' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replace = sim::to_totalview_order_replace(w, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replace), sizeof totalview_order_replace);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replace), sizeof totalview_order_replace);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replace), sizeof totalview_order_replace);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'W' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_away = sim::to_totalview_order_replaced_away(w, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_away), sizeof totalview_order_replaced_away);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_away), sizeof totalview_order_replaced_away);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_away), sizeof totalview_order_replaced_away);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_moved = sim::to_totalview_order_replaced_moved(w, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_moved_add = sim::to_totalview_order_replaced_moved_add(w, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'A' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_added = sim::to_totalview_order_replaced_added(w, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
+            }
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::order_reduced_message& y) {
+            // order_reduced_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            if (static_cast<char>(y.display.get().value()) == 'Y') {
+                auto totalview_order_cancel = sim::to_totalview_order_cancel(y, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_cancel), sizeof totalview_order_cancel);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_cancel), sizeof totalview_order_cancel);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_cancel), sizeof totalview_order_cancel);
+            }
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::trade_broken_message& x) {
+            // trade_broken_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            auto totalview_broken_trade = sim::to_totalview_broken_trade(x, totalview_listed);
+            totalview.publish_message(reinterpret_cast<const char*>(&totalview_broken_trade), sizeof totalview_broken_trade);
+            sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_broken_trade), sizeof totalview_broken_trade);
+            sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_broken_trade), sizeof totalview_broken_trade);
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::price_test_message& r) {
+            // price_test_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
+            auto totalview_reg_sho_triggered = sim::to_totalview_reg_sho_triggered(r, totalview_listed);
+            totalview.publish_message(reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+            sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+            sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+            totalview.flush();
+        },
+        [&](const sim::ipc_ns::instrument_message& l) { totalview_listed.on_instrument(l); });
+
+    auto event_emit = [&](const char* b, std::size_t n) {
+        heard.ipc.emplace_back(b, n);
+        ouch_maker1_events.on_message(std::string_view(b, n));
+        ouch_taker1_events.on_message(std::string_view(b, n));
+        ouch_riskst_events.on_message(std::string_view(b, n));
+        gatewayfixmaker_events.on_message(std::string_view(b, n));
+        totalview_events.on_message(std::string_view(b, n));
+    };
+    std::atomic<std::uint64_t> trades{0};
+    sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
+    to_engine = [&](const char* b, std::size_t n) { Handed handed{ std::string_view(b, n) }; engine.step(handed); };
+    const Sender send{ to_engine };
+
+    test(heard, send, ouch_maker1, ouch_taker1, ouch_riskst, gatewayfixmaker);
+}
+

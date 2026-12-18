@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <type_traits>
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
 /// Lightweight wrapper for required (non-optional) values.
 /// Provides std::optional-compatible interface: has_value(), value(), operator bool.

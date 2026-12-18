@@ -1,0 +1,165 @@
+#pragma once
+
+// Generated Nasdaq Stock Market Production order-entry gateway — one component, one process.
+// 
+// The sessions it serves and the orders it admits are the same ones the single binary
+// serves; only its links differ, and those are rings in shared memory that the venue's launcher created.
+
+#include "protocols/orderentry/fix/Gateway.hpp"
+#include "protocols/ipc/IpcBus.hpp"
+#include "protocols/ipc/IpcTransforms.hpp"
+#include "protocols/ipc/Routes.hpp"
+#include "run/SharedRing.hpp"
+#include "net/Network.hpp"
+#include "SimulatorConfiguration.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <memory>
+#include <string_view>
+#include <thread>
+
+#include "Settings.hpp"
+
+namespace program {
+
+// Interrupted by the launcher stopping the venue; the handler only asks.
+inline std::atomic<bool> running{true};
+inline void on_interrupt(int) { running.store(false, std::memory_order_release); }
+
+// Called by main.cpp before anything else: a signal only asks the run to stop.
+inline void stop_on_signals() {
+    // A client hanging up must not kill the venue.
+    std::signal(SIGPIPE, SIG_IGN);
+    std::signal(SIGINT, on_interrupt);
+    std::signal(SIGTERM, on_interrupt);
+}
+
+// The gateway's run, from its options: main.cpp says what it throws.
+struct Runner {
+    const Options options;
+
+    int run() const {
+        const sim::RuntimeConfig& cfg = options.config;
+
+        // The links, attached the way their names say.
+        sim::IpcRing to_clients_gatewayfixmaker("outbound -> gatewayfixmaker", sim::IpcRing::End::Reads);
+        sim::MessageRing from_fixmaker("fixmaker -> gatewayfixmaker", sim::MessageRing::End::Reads);
+        sim::IpcRing to_sequencera_gatewayfixmaker("gatewayfixmaker -> sequencera", sim::IpcRing::End::Writes);
+        sim::IpcRing to_sequencerb_gatewayfixmaker("gatewayfixmaker -> sequencerb", sim::IpcRing::End::Writes);
+        sim::MessageRing to_fixmaker("gatewayfixmaker -> fixmaker", sim::MessageRing::End::Writes);
+
+        std::atomic<std::uint64_t> ipc_msgs{0};
+
+        // FixMaker's gateway: each client's session reaches the engine as framed Ipc messages.
+        // Each order goes to the engine that trades its instrument, as the instrument store said it.
+        sim::Routes gatewayfixmaker_routes;
+        bool gatewayfixmaker_quiet = false;   // set while it takes its journal in again: what it sends the sequencer then was sent before
+        auto gatewayfixmaker_emit = [&](const char* b, std::size_t n) {
+            if (gatewayfixmaker_quiet) return;   // the sequencer's journal holds it
+            ipc_msgs.fetch_add(1, std::memory_order_relaxed);
+            switch (gatewayfixmaker_routes.engine_of(std::string_view(b, n))) {
+                case 1: sim::routes::carry<sim::routes::complete_fix_gateway_inbound_sequencer>(to_sequencera_gatewayfixmaker, b, n); break;
+                case 2: sim::routes::carry<sim::routes::complete_fix_gateway_inbound_sequencer>(to_sequencerb_gatewayfixmaker, b, n); break;
+                default: std::printf("UNROUTED: an order for an instrument no engine was heard to trade\n"); break;
+            }
+        };
+        sim::orderentry::fix::Gateway<decltype(gatewayfixmaker_emit)> gatewayfixmaker(gatewayfixmaker_emit, 7, 8);
+        const int gatewayfixmaker_backlog = cfg.backlog_limit > 0 ? cfg.backlog_limit : 10000;   // its backlog rule: the declared limit, or the [backlog] limit over it
+        gatewayfixmaker.backlog(static_cast<std::size_t>(gatewayfixmaker_backlog), [] { return sim::backlog(); });
+        std::printf("nasdaq-gatewayfixmaker: backlog limit %d messages (%s), busy past it, admitting again under %d\n", gatewayfixmaker_backlog, cfg.backlog_limit > 0 ? "[backlog] limit" : "declared", gatewayfixmaker_backlog / 2);
+        gatewayfixmaker.allow("TAKER1", "taker10000");
+        gatewayfixmaker.allow("ASKER1", "asker10000");
+        gatewayfixmaker.allow("FIXMKR", "fixmkr0000");
+        gatewayfixmaker.allow("FIXETC", "fixetc0000");
+        gatewayfixmaker.allow("FIXOPT", "fixopt0000");
+        gatewayfixmaker.allow("FIXRSK", "fixrsk0000");
+
+        // The engine events the gateway answers, on the gateway's own thread.
+        sim::IpcRouteEventServer gatewayfixmaker_events(
+            [&](const sim::ipc_ns::trade_message& t) { gatewayfixmaker.on_event(t); },
+            [&](const sim::ipc_ns::order_rested_message& o) { gatewayfixmaker.on_event(o); },
+            [&](const sim::ipc_ns::order_canceled_message& c) { gatewayfixmaker.on_event(c); },
+            [&](const sim::ipc_ns::order_accepted_message& a) { gatewayfixmaker.on_event(a); },
+            [&](const sim::ipc_ns::order_eliminated_message& e) { gatewayfixmaker.on_event(e); },
+            [&](const sim::ipc_ns::order_refused_message& j) { gatewayfixmaker.on_event(j); },
+            [&](const sim::ipc_ns::phase_announced_message& s) { gatewayfixmaker.on_event(s); },
+            [&](const sim::ipc_ns::order_replaced_message& w) { gatewayfixmaker.on_event(w); },
+            [&](const sim::ipc_ns::order_reduced_message& y) { gatewayfixmaker.on_event(y); },
+            [&](const sim::ipc_ns::cancel_pending_message& g) { gatewayfixmaker.on_event(g); },
+            [&](const sim::ipc_ns::reduce_refused_message& z) { gatewayfixmaker.on_event(z); },
+            [&](const sim::ipc_ns::trade_broken_message& x) { gatewayfixmaker.on_event(x); },
+            [&](const sim::ipc_ns::instrument_message& l) { gatewayfixmaker.on_event(l); });
+
+        // What it does with an engine event, as it takes it and as it takes its journal in again.
+        auto gatewayfixmaker_take = [&](std::string_view message) { gatewayfixmaker_routes.heard(message); gatewayfixmaker_events.on_message(message); };
+        // Served, it keeps a journal of what it takes in, and first takes in again what one already there holds -
+        // its connections, its clients' bytes, their ends and the engine's events, each at the time it took it - so
+        // it holds the day's orders and answers its clients as it did. Nothing it sends the sequencer is sent again.
+        gatewayfixmaker.journal(cfg.restart_inputs + ".gatewayfixmaker", gatewayfixmaker_quiet, gatewayfixmaker_take);
+
+        // A session per trader process, against the link that carries it. To the gateway a
+        // trader on a link is what a client on a socket is: somewhere to write bytes.
+        auto fixmaker_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_fixmaker, b, n); };
+        std::size_t fixmaker_client = gatewayfixmaker.connect(fixmaker_reply);
+
+        // Order entry over Tcp: a session per socket, opened as each client arrives.
+        net::TcpServer order_entry(cfg.order_entry.host, cfg.gatewayfixmaker_port);
+        std::map<int, std::size_t> sessions;
+
+        std::printf("nasdaq-gatewayfixmaker: order entry on %s:%u, 1 trader(s) on rings\n",
+                    cfg.order_entry.host.c_str(), (unsigned)cfg.gatewayfixmaker_port);
+
+        // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("nasdaq-gatewayfixmaker");
+        auto finished = [&] {
+            return to_clients_gatewayfixmaker.finished(false)
+                && from_fixmaker.finished(false)
+                && to_sequencera_gatewayfixmaker.flushed()
+                && to_sequencerb_gatewayfixmaker.flushed()
+                && to_fixmaker.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
+            bool worked = false;
+            worked = to_clients_gatewayfixmaker.read([&](std::string_view message) { gatewayfixmaker.take_event(message, gatewayfixmaker_take); }) || worked;
+            worked = from_fixmaker.read([&](std::string_view bytes) { gatewayfixmaker.on_bytes(fixmaker_client, bytes.data(), bytes.size()); }) || worked;
+            worked = order_entry.poll([&](int fd, std::string_view bytes) {
+                gatewayfixmaker.on_bytes(sessions.at(fd), bytes.data(), bytes.size());
+            }, [&](int fd) {
+                if (const auto gone = sessions.find(fd); gone != sessions.end()) {
+                    gatewayfixmaker.disconnect(gone->second);
+                    sessions.erase(gone);
+                }
+            }, [&](int fd) { sessions.emplace(fd, gatewayfixmaker.connect([&order_entry, fd](const char* b, std::size_t n) { order_entry.send(fd, b, n); })); }) || worked;
+            gatewayfixmaker.tick();
+            if (gatewayfixmaker.ended(fixmaker_client)) {
+                gatewayfixmaker.disconnect(fixmaker_client);
+                fixmaker_client = gatewayfixmaker.connect(fixmaker_reply);
+                worked = true;
+            }
+            for (auto session = sessions.begin(); session != sessions.end(); ) {
+                if (!gatewayfixmaker.ended(session->second)) { ++session; continue; }
+                order_entry.close(session->first);
+                gatewayfixmaker.disconnect(session->second);
+                session = sessions.erase(session);
+                worked = true;
+            }
+            to_sequencera_gatewayfixmaker.deliver();
+            to_sequencerb_gatewayfixmaker.deliver();
+            to_fixmaker.deliver();
+            if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
+        }
+
+        std::printf("nasdaq-gatewayfixmaker: stopped — %llu to the engine, %zu open order(s)\n",
+                    (unsigned long long)ipc_msgs.load(), gatewayfixmaker.open_orders());
+
+        return 0;
+    }
+};
+
+}  // namespace program

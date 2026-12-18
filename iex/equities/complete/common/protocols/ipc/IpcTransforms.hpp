@@ -1,56 +1,57 @@
 #pragma once
 
-#include "../marketdata/deep/messages/TradeReportMessage.hpp"
-#include "../marketdata/deep/messages/TradeBreakMessage.hpp"
-#include "../marketdata/tops/messages/TradeReportMessage.hpp"
-#include "../marketdata/tops/messages/TradeBreakMessage.hpp"
-#include "../marketdata/deep/messages/PriceLevelBuyUpdateMessage.hpp"
-#include "../marketdata/deep/messages/PriceLevelSellUpdateMessage.hpp"
-#include "../marketdata/tops/messages/QuoteUpdateMessage.hpp"
-#include "../marketdata/deepplus/messages/AddOrderMessage.hpp"
-#include "../marketdata/deepplus/messages/OrderExecutedMessage.hpp"
-#include "../marketdata/deepplus/messages/TradeMessage.hpp"
-#include "../marketdata/deepplus/messages/TradeBreakMessage.hpp"
-#include "../marketdata/deepplus/messages/OrderDeleteMessage.hpp"
-#include "../marketdata/tops/messages/SystemEventMessage.hpp"
-#include "../marketdata/deep/messages/SystemEventMessage.hpp"
-#include "../marketdata/deepplus/messages/SystemEventMessage.hpp"
-#include "../marketdata/tops/messages/SecurityDirectoryMessage.hpp"
-#include "../marketdata/deep/messages/SecurityDirectoryMessage.hpp"
-#include "../marketdata/deepplus/messages/SecurityDirectoryMessage.hpp"
-#include "../marketdata/tops/messages/ShortSalePriceTestStatusMessage.hpp"
-#include "../marketdata/tops/messages/OperationalHaltStatusMessage.hpp"
-#include "../marketdata/tops/messages/TradingStatusMessage.hpp"
-#include "../marketdata/tops/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "../marketdata/deep/messages/ShortSalePriceTestStatusMessage.hpp"
-#include "../marketdata/deep/messages/OperationalHaltStatusMessage.hpp"
-#include "../marketdata/deep/messages/TradingStatusMessage.hpp"
-#include "../marketdata/deep/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "../marketdata/deepplus/messages/ShortSalePriceTestStatusMessage.hpp"
-#include "../marketdata/deepplus/messages/OperationalHaltStatusMessage.hpp"
-#include "../marketdata/deepplus/messages/TradingStatusMessage.hpp"
-#include "../marketdata/deepplus/messages/RetailLiquidityIndicatorMessage.hpp"
-#include "../marketdata/tops/messages/AuctionInformationMessage.hpp"
-#include "../marketdata/deep/messages/AuctionInformationMessage.hpp"
-#include "../marketdata/tops/messages/OfficialPriceMessage.hpp"
-#include "../marketdata/deep/messages/OfficialPriceMessage.hpp"
-#include "../marketdata/deep/messages/SecurityEventMessage.hpp"
-#include "../marketdata/deepplus/messages/SecurityEventMessage.hpp"
-#include "structs/TradeMessage.hpp"
-#include "structs/TradeBrokenMessage.hpp"
-#include "structs/OrderRestedMessage.hpp"
-#include "structs/OrderCanceledMessage.hpp"
-#include "structs/OrderEliminatedMessage.hpp"
-#include "structs/OrderReplacedMessage.hpp"
-#include "structs/PhaseAnnouncedMessage.hpp"
-#include "structs/ImbalanceIndicatedMessage.hpp"
-#include "structs/CrossCompletedMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/TradeReportMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/TradeBreakMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/TradeReportMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/TradeBreakMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/PriceLevelBuyUpdateMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/PriceLevelSellUpdateMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/QuoteUpdateMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/AddOrderMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OrderExecutedMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/TradeMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/TradeBreakMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OrderDeleteMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/SystemEventMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SystemEventMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SystemEventMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/ShortSalePriceTestStatusMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/OperationalHaltStatusMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/TradingStatusMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/RetailLiquidityIndicatorMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/ShortSalePriceTestStatusMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/OperationalHaltStatusMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/TradingStatusMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/RetailLiquidityIndicatorMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/ShortSalePriceTestStatusMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OperationalHaltStatusMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/TradingStatusMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/RetailLiquidityIndicatorMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/AuctionInformationMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/AuctionInformationMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/OfficialPriceMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/OfficialPriceMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SecurityEventMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/SecurityEventMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeBrokenMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRestedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderEliminatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderReplacedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PhaseAnnouncedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PriceTestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ImbalanceIndicatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CrossCompletedMessage.hpp"
 #include "../marketdata/tops/book/Book.hpp"
 #include "../marketdata/deep/book/Book.hpp"
 #include "../marketdata/deepplus/book/Book.hpp"
 #include <type_traits>
 #include <utility>
-#include "structs/InstrumentMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/InstrumentMessage.hpp"
 #include <map>
 #include <string>
 #include <vector>
@@ -445,7 +446,7 @@ inline iex::iexequities::deep::iextp::v1_08::price_level_sell_update_message to_
 // order_eliminated_message -> deep:price_level_buy_update_message  (IexEquities.Ipc.Transforms.xml: deep_level_eliminated_buy)
 inline iex::iexequities::deep::iextp::v1_08::price_level_buy_update_message to_deep_level_eliminated_buy(const ipc_ns::order_eliminated_message& m, const sim::deep::book::OrderDeleteReport& booked) {
     iex::iexequities::deep::iextp::v1_08::price_level_buy_update_message out{};
-    out.fields.symbol.set(std::string_view(booked.key));
+    out.fields.symbol.set(std::string_view(booked.key.bytes.data(), booked.key.bytes.size()));
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(booked.order_price));
     out.fields.size.set(booked.level_qty ? static_cast<value_of<decltype(out.fields.size)>>((*booked.level_qty)) : static_cast<value_of<decltype(out.fields.size)>>(0));
     out.fields.event_flags.set(static_cast<value_of<decltype(out.fields.event_flags)>>(0));
@@ -456,7 +457,7 @@ inline iex::iexequities::deep::iextp::v1_08::price_level_buy_update_message to_d
 // order_eliminated_message -> deep:price_level_sell_update_message  (IexEquities.Ipc.Transforms.xml: deep_level_eliminated_sell)
 inline iex::iexequities::deep::iextp::v1_08::price_level_sell_update_message to_deep_level_eliminated_sell(const ipc_ns::order_eliminated_message& m, const sim::deep::book::OrderDeleteReport& booked) {
     iex::iexequities::deep::iextp::v1_08::price_level_sell_update_message out{};
-    out.fields.symbol.set(std::string_view(booked.key));
+    out.fields.symbol.set(std::string_view(booked.key.bytes.data(), booked.key.bytes.size()));
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(booked.order_price));
     out.fields.size.set(booked.level_qty ? static_cast<value_of<decltype(out.fields.size)>>((*booked.level_qty)) : static_cast<value_of<decltype(out.fields.size)>>(0));
     out.fields.event_flags.set(static_cast<value_of<decltype(out.fields.event_flags)>>(0));
@@ -616,7 +617,7 @@ inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_
 // order_eliminated_message -> tops:quote_update_message  (IexEquities.Ipc.Transforms.xml: tops_quote_eliminated)
 inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_eliminated(const ipc_ns::order_eliminated_message& m, const sim::tops::book::OrderDeleteReport& booked) {
     iex::iexequities::tops::iextp::v1_66::quote_update_message out{};
-    out.fields.symbol.set(std::string_view(booked.key));
+    out.fields.symbol.set(std::string_view(booked.key.bytes.data(), booked.key.bytes.size()));
     out.fields.bid_size.set(booked.bid_qty ? static_cast<value_of<decltype(out.fields.bid_size)>>((*booked.bid_qty)) : static_cast<value_of<decltype(out.fields.bid_size)>>(0));
     out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
     out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
@@ -816,7 +817,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplu
 // order_eliminated_message -> deepplus:order_delete_message  (IexEquities.Ipc.Transforms.xml: deepplus_order_eliminated)
 inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplus_order_eliminated(const ipc_ns::order_eliminated_message& m, const Numbering& numbered, const sim::deepplus::book::OrderDeleteReport& booked) {
     iex::iexequities::deepplus::iextp::v1_05::order_delete_message out{};
-    out.fields.symbol.set(std::string_view(booked.key));
+    out.fields.symbol.set(std::string_view(booked.key.bytes.data(), booked.key.bytes.size()));
     out.fields.reserved_1.set(std::span<const std::uint8_t>(std::array<std::uint8_t, 1>{ 0x20 }));
     out.fields.order_id_reference.set(static_cast<std::remove_cvref_t<decltype(out.fields.order_id_reference.get().value())>>(numbered.of(static_cast<std::uint64_t>(m.order_id.get().value()))));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
@@ -1056,6 +1057,36 @@ inline iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_me
     return out;
 }
 
+// price_test_message -> tops:short_sale_price_test_status_message  (IexEquities.Ipc.Transforms.xml: tops_short_sale_price_test_triggered)
+inline iex::iexequities::tops::iextp::v1_66::short_sale_price_test_status_message to_tops_short_sale_price_test_triggered(const ipc_ns::price_test_message& m) {
+    iex::iexequities::tops::iextp::v1_66::short_sale_price_test_status_message out{};
+    out.fields.short_sale_price_test_status.set(static_cast<value_of<decltype(out.fields.short_sale_price_test_status)>>(1));
+    out.fields.detail.set(static_cast<value_of<decltype(out.fields.detail)>>('A'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// price_test_message -> deep:short_sale_price_test_status_message  (IexEquities.Ipc.Transforms.xml: deep_short_sale_price_test_triggered)
+inline iex::iexequities::deep::iextp::v1_08::short_sale_price_test_status_message to_deep_short_sale_price_test_triggered(const ipc_ns::price_test_message& m) {
+    iex::iexequities::deep::iextp::v1_08::short_sale_price_test_status_message out{};
+    out.fields.short_sale_price_test_status.set(static_cast<value_of<decltype(out.fields.short_sale_price_test_status)>>(1));
+    out.fields.detail.set(static_cast<value_of<decltype(out.fields.detail)>>('A'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// price_test_message -> deepplus:short_sale_price_test_status_message  (IexEquities.Ipc.Transforms.xml: deepplus_short_sale_price_test_triggered)
+inline iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_message to_deepplus_short_sale_price_test_triggered(const ipc_ns::price_test_message& m) {
+    iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_message out{};
+    out.fields.short_sale_price_test_status.set(static_cast<value_of<decltype(out.fields.short_sale_price_test_status)>>(1));
+    out.fields.detail.set(static_cast<value_of<decltype(out.fields.detail)>>('A'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
 // phase_announced_message -> deepplus:operational_halt_status_message  (IexEquities.Ipc.Transforms.xml: deepplus_operational_halt_spin)
 inline iex::iexequities::deepplus::iextp::v1_05::operational_halt_status_message to_deepplus_operational_halt_spin(const ipc_ns::phase_announced_message& m, const Listed& listed) {
     iex::iexequities::deepplus::iextp::v1_05::operational_halt_status_message out{};
@@ -1113,6 +1144,90 @@ inline iex::iexequities::deepplus::iextp::v1_05::trading_status_message to_deepp
     return out;
 }
 
+// phase_announced_message -> tops:trading_status_message  (IexEquities.Ipc.Transforms.xml: tops_trading_status_accepting)
+inline iex::iexequities::tops::iextp::v1_66::trading_status_message to_tops_trading_status_accepting(const ipc_ns::phase_announced_message& m) {
+    iex::iexequities::tops::iextp::v1_66::trading_status_message out{};
+    out.fields.trading_status.set(static_cast<value_of<decltype(out.fields.trading_status)>>('O'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    out.fields.reason.set(m.reason.get().value());
+    return out;
+}
+
+// phase_announced_message -> deep:trading_status_message  (IexEquities.Ipc.Transforms.xml: deep_trading_status_accepting)
+inline iex::iexequities::deep::iextp::v1_08::trading_status_message to_deep_trading_status_accepting(const ipc_ns::phase_announced_message& m) {
+    iex::iexequities::deep::iextp::v1_08::trading_status_message out{};
+    out.fields.trading_status.set(static_cast<value_of<decltype(out.fields.trading_status)>>('O'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    out.fields.reason.set(m.reason.get().value());
+    return out;
+}
+
+// phase_announced_message -> deepplus:trading_status_message  (IexEquities.Ipc.Transforms.xml: deepplus_trading_status_accepting)
+inline iex::iexequities::deepplus::iextp::v1_05::trading_status_message to_deepplus_trading_status_accepting(const ipc_ns::phase_announced_message& m) {
+    iex::iexequities::deepplus::iextp::v1_05::trading_status_message out{};
+    out.fields.trading_status.set(static_cast<value_of<decltype(out.fields.trading_status)>>('O'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    out.fields.reason.set(m.reason.get().value());
+    return out;
+}
+
+// phase_announced_message -> tops:operational_halt_status_message  (IexEquities.Ipc.Transforms.xml: tops_operational_halt)
+inline iex::iexequities::tops::iextp::v1_66::operational_halt_status_message to_tops_operational_halt(const ipc_ns::phase_announced_message& m) {
+    iex::iexequities::tops::iextp::v1_66::operational_halt_status_message out{};
+    out.fields.operational_halt_status.set(static_cast<value_of<decltype(out.fields.operational_halt_status)>>('O'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// phase_announced_message -> tops:operational_halt_status_message  (IexEquities.Ipc.Transforms.xml: tops_operational_halt_lifted)
+inline iex::iexequities::tops::iextp::v1_66::operational_halt_status_message to_tops_operational_halt_lifted(const ipc_ns::phase_announced_message& m) {
+    iex::iexequities::tops::iextp::v1_66::operational_halt_status_message out{};
+    out.fields.operational_halt_status.set(static_cast<value_of<decltype(out.fields.operational_halt_status)>>('N'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// phase_announced_message -> deep:operational_halt_status_message  (IexEquities.Ipc.Transforms.xml: deep_operational_halt)
+inline iex::iexequities::deep::iextp::v1_08::operational_halt_status_message to_deep_operational_halt(const ipc_ns::phase_announced_message& m) {
+    iex::iexequities::deep::iextp::v1_08::operational_halt_status_message out{};
+    out.fields.operational_halt_status.set(static_cast<value_of<decltype(out.fields.operational_halt_status)>>('O'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// phase_announced_message -> deep:operational_halt_status_message  (IexEquities.Ipc.Transforms.xml: deep_operational_halt_lifted)
+inline iex::iexequities::deep::iextp::v1_08::operational_halt_status_message to_deep_operational_halt_lifted(const ipc_ns::phase_announced_message& m) {
+    iex::iexequities::deep::iextp::v1_08::operational_halt_status_message out{};
+    out.fields.operational_halt_status.set(static_cast<value_of<decltype(out.fields.operational_halt_status)>>('N'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// phase_announced_message -> deepplus:operational_halt_status_message  (IexEquities.Ipc.Transforms.xml: deepplus_operational_halt)
+inline iex::iexequities::deepplus::iextp::v1_05::operational_halt_status_message to_deepplus_operational_halt(const ipc_ns::phase_announced_message& m) {
+    iex::iexequities::deepplus::iextp::v1_05::operational_halt_status_message out{};
+    out.fields.operational_halt_status.set(static_cast<value_of<decltype(out.fields.operational_halt_status)>>('O'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// phase_announced_message -> deepplus:operational_halt_status_message  (IexEquities.Ipc.Transforms.xml: deepplus_operational_halt_lifted)
+inline iex::iexequities::deepplus::iextp::v1_05::operational_halt_status_message to_deepplus_operational_halt_lifted(const ipc_ns::phase_announced_message& m) {
+    iex::iexequities::deepplus::iextp::v1_05::operational_halt_status_message out{};
+    out.fields.operational_halt_status.set(static_cast<value_of<decltype(out.fields.operational_halt_status)>>('N'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
 // imbalance_indicated_message -> tops:auction_information_message  (IexEquities.Ipc.Transforms.xml: tops_auction_information)
 inline iex::iexequities::tops::iextp::v1_66::auction_information_message to_tops_auction_information(const ipc_ns::imbalance_indicated_message& m) {
     iex::iexequities::tops::iextp::v1_66::auction_information_message out{};
@@ -1133,10 +1248,30 @@ inline iex::iexequities::tops::iextp::v1_66::auction_information_message to_tops
     return out;
 }
 
+// imbalance_indicated_message -> tops:auction_information_message  (IexEquities.Ipc.Transforms.xml: tops_volatility_auction_information)
+inline iex::iexequities::tops::iextp::v1_66::auction_information_message to_tops_volatility_auction_information(const ipc_ns::imbalance_indicated_message& m) {
+    iex::iexequities::tops::iextp::v1_66::auction_information_message out{};
+    out.fields.auction_type.set(static_cast<value_of<decltype(out.fields.auction_type)>>('V'));
+    out.fields.scheduled_auction_time.set(static_cast<value_of<decltype(out.fields.scheduled_auction_time)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    out.fields.paired_shares.set(static_cast<value_of<decltype(out.fields.paired_shares)>>(m.paired_quantity.get().value()));
+    out.fields.reference_price.set(m.price.get().value());
+    out.fields.indicative_clearing_price.set(m.price.get().value());
+    out.fields.imbalance_shares.set(static_cast<value_of<decltype(out.fields.imbalance_shares)>>(m.imbalance_quantity.get().value()));
+    out.fields.imbalance_side.set(static_cast<value_of<decltype(out.fields.imbalance_side)>>([](char value) { switch (value) { case 'O': return 'N'; default: return value; } }(static_cast<char>(m.imbalance_direction.get().value()))));
+    out.fields.extension_number.set(static_cast<value_of<decltype(out.fields.extension_number)>>(m.collar_extension.get().value()));
+    out.fields.auction_book_clearing_price.set(m.price.get().value());
+    out.fields.collar_reference_price.set(m.collar_reference.get().value());
+    out.fields.lower_auction_collar.set(m.collar_lower.get().value());
+    out.fields.upper_auction_collar.set(m.collar_upper.get().value());
+    return out;
+}
+
 // imbalance_indicated_message -> deep:auction_information_message  (IexEquities.Ipc.Transforms.xml: deep_auction_information)
 inline iex::iexequities::deep::iextp::v1_08::auction_information_message to_deep_auction_information(const ipc_ns::imbalance_indicated_message& m) {
     iex::iexequities::deep::iextp::v1_08::auction_information_message out{};
-    out.fields.extension_number.set(static_cast<value_of<decltype(out.fields.extension_number)>>('0'));
+    out.fields.extension_number.set(static_cast<value_of<decltype(out.fields.extension_number)>>(0));
     out.fields.scheduled_auction_time.set(static_cast<value_of<decltype(out.fields.scheduled_auction_time)>>(0));
     out.fields.collar_reference_price.set(static_cast<value_of<decltype(out.fields.collar_reference_price)>>(0));
     out.fields.lower_auction_collar.set(static_cast<value_of<decltype(out.fields.lower_auction_collar)>>(0));
@@ -1150,6 +1285,26 @@ inline iex::iexequities::deep::iextp::v1_08::auction_information_message to_deep
     out.fields.imbalance_shares.set(static_cast<value_of<decltype(out.fields.imbalance_shares)>>(m.imbalance_quantity.get().value()));
     out.fields.imbalance_side.set(static_cast<value_of<decltype(out.fields.imbalance_side)>>([](char value) { switch (value) { case 'O': return 'N'; default: return value; } }(static_cast<char>(m.imbalance_direction.get().value()))));
     out.fields.auction_book_clearing_price.set(m.price.get().value());
+    return out;
+}
+
+// imbalance_indicated_message -> deep:auction_information_message  (IexEquities.Ipc.Transforms.xml: deep_volatility_auction_information)
+inline iex::iexequities::deep::iextp::v1_08::auction_information_message to_deep_volatility_auction_information(const ipc_ns::imbalance_indicated_message& m) {
+    iex::iexequities::deep::iextp::v1_08::auction_information_message out{};
+    out.fields.auction_type.set(static_cast<value_of<decltype(out.fields.auction_type)>>('V'));
+    out.fields.scheduled_auction_time.set(static_cast<value_of<decltype(out.fields.scheduled_auction_time)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    out.fields.paired_shares.set(static_cast<value_of<decltype(out.fields.paired_shares)>>(m.paired_quantity.get().value()));
+    out.fields.reference_price.set(m.price.get().value());
+    out.fields.indicative_clearing_price.set(m.price.get().value());
+    out.fields.imbalance_shares.set(static_cast<value_of<decltype(out.fields.imbalance_shares)>>(m.imbalance_quantity.get().value()));
+    out.fields.imbalance_side.set(static_cast<value_of<decltype(out.fields.imbalance_side)>>([](char value) { switch (value) { case 'O': return 'N'; default: return value; } }(static_cast<char>(m.imbalance_direction.get().value()))));
+    out.fields.extension_number.set(static_cast<value_of<decltype(out.fields.extension_number)>>(m.collar_extension.get().value()));
+    out.fields.auction_book_clearing_price.set(m.price.get().value());
+    out.fields.collar_reference_price.set(m.collar_reference.get().value());
+    out.fields.lower_auction_collar.set(m.collar_lower.get().value());
+    out.fields.upper_auction_collar.set(m.collar_upper.get().value());
     return out;
 }
 

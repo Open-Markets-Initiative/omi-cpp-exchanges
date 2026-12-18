@@ -1,0 +1,10 @@
+#pragma once
+
+#include "internal/matchingengine-ipc/v2026/types/OrderId.hpp"
+#include "../cache/Required.hpp"
+
+namespace iex::iexequities::basicfixgatewayinboundsequencer::ipc::v2026 {
+
+using ::iex::iexequities::matchingengine::ipc::v2026::order_id;
+
+}

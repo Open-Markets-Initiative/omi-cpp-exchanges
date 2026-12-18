@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <string_view>
 
-namespace nse::nsefo::mtbt::tbt::v7_1 {
+namespace nseindia::nsefo::mtbt::tbt::v7_1 {
 
 // A group's dimension: how long each entry's block is, and how many entries follow
 template <typename Header>
@@ -32,6 +32,8 @@ class sbe_group_iterator {
         index_ = 0;
     }
 
+    // The entries the group's header states (the whole group, however many have been read)
+    uint16_t count() const { return num_in_group_; }
     bool has_next() const { return index_ < num_in_group_; }
 
     const Entry& next() {

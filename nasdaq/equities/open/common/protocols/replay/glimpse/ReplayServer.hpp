@@ -11,12 +11,12 @@
 #include <type_traits>
 #include <vector>
 #include "SoupBinSession.hpp"
-#include "../../marketdata/totalview/messages/AddOrderNoMpidAttributionMessage.hpp"
-#include "../../marketdata/totalview/messages/OrderDeleteMessage.hpp"
-#include "../../marketdata/totalview/messages/AddOrderWithMpidAttributionMessage.hpp"
-#include "../../marketdata/totalview/messages/OrderExecutedMessage.hpp"
-#include "../../marketdata/totalview/messages/OrderCancelMessage.hpp"
-#include "../../marketdata/totalview/messages/OrderReplaceMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/AddOrderNoMpidAttributionMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/OrderDeleteMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/AddOrderWithMpidAttributionMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/OrderExecutedMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/OrderCancelMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/OrderReplaceMessage.hpp"
 
 namespace sim::replay::glimpse {
 

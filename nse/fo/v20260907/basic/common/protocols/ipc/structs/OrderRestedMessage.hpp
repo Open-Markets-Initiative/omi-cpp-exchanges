@@ -8,9 +8,9 @@
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
 
-namespace nse::nsefo::basicmatchingengine::ipc::v2026_basic {
+namespace nseindia::nsefo::basicmatchingengine::ipc::v2026_basic {
 
-namespace ipc_basicmatchingengine = ::nse::nsefo::basicmatchingengine::ipc::v2026_basic;
+namespace ipc_basicmatchingengine = ::nseindia::nsefo::basicmatchingengine::ipc::v2026_basic;
 
 #pragma pack(push, 1)
 

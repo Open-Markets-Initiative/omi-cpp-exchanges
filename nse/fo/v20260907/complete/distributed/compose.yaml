@@ -17,6 +17,8 @@ x-component: &component
     build:
         context: ..
         dockerfile: Dockerfile
+        additional_contexts:
+            protocols: ../../protocols
     image: nse-venue:latest
     init: true
     # The image's own CMD is the single binary's; a service names its component instead.
@@ -62,13 +64,21 @@ services:
         labels:
             nse.tier: "matching"
 
+    # The venue's market operations: it takes the supervisor's requests on a port of its own and puts
+    # each in order with the orders bound for the engines, through their sequencers. It keeps no book.
+    operations:
+        <<: *component
+        entrypoint: ["./nse_distributed_operations"]
+        labels:
+            nse.tier: "operations"
+
     # The trading day: it asks the engine for each change of phase on the clock, and what the
     # auction collecting would cross at. It keeps no book and serves no one outside.
-    day:
+    scheduler:
         <<: *component
-        entrypoint: ["./nse_distributed_day"]
+        entrypoint: ["./nse_distributed_scheduler"]
         labels:
-            nse.tier: "day"
+            nse.tier: "scheduler"
 
     # The Mtbt feed: engine events through its transforms and out as multicast on
     # 239.70.70.62:17762, which a bridged network does not carry between hosts — a client
@@ -105,7 +115,7 @@ services:
         <<: *component
         entrypoint: ["./nse_distributed_makerbasic"]
         labels:
-            nse.tier: "clients"
+            nse.tier: "participants"
 
     # A trader of the venue's own: TakerBasic, a takerbasic. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.
@@ -113,7 +123,7 @@ services:
         <<: *component
         entrypoint: ["./nse_distributed_takerbasic"]
         labels:
-            nse.tier: "clients"
+            nse.tier: "participants"
 
     # A trader of the venue's own: DirectMaker, a makerbasic. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.
@@ -121,7 +131,7 @@ services:
         <<: *component
         entrypoint: ["./nse_distributed_directmaker"]
         labels:
-            nse.tier: "clients"
+            nse.tier: "participants"
 
 networks:
     # A network of their own, so the only thing a component can reach is another component.

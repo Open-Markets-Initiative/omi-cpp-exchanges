@@ -7,13 +7,14 @@ FROM ubuntu:24.04 AS build
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-        g++-14 cmake make libboost-program-options-dev ca-certificates \
+        g++ cmake make libboost-program-options-dev ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
 COPY . ./
+COPY --from=protocols . /protocols/
 
-RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 \
+RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release -DNASDAQ_PROTOCOLS=/protocols \
  && cmake --build /build --parallel
 
 FROM ubuntu:24.04

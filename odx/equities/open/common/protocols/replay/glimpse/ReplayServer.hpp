@@ -11,14 +11,14 @@
 #include <type_traits>
 #include <vector>
 #include "SoupBinSession.hpp"
-#include "../../marketdata/itch/messages/OrderAddedMessage.hpp"
-#include "../../marketdata/itch/messages/OrderDeletedMessage.hpp"
-#include "../../marketdata/itch/messages/OrderExecutedMessage.hpp"
-#include "../../marketdata/itch/messages/OrderReplacedMessage.hpp"
-#include "../../marketdata/itch/messages/SystemEventMessage.hpp"
-#include "../../marketdata/itch/messages/PriceTickSizeMessage.hpp"
-#include "../../marketdata/itch/messages/OrderbookDirectoryMessage.hpp"
-#include "../../marketdata/itch/messages/TradingStateMessage.hpp"
+#include "external/pts-itch/v2.2/messages/application/OrderAddedMessage.hpp"
+#include "external/pts-itch/v2.2/messages/application/OrderDeletedMessage.hpp"
+#include "external/pts-itch/v2.2/messages/application/OrderExecutedMessage.hpp"
+#include "external/pts-itch/v2.2/messages/application/OrderReplacedMessage.hpp"
+#include "external/pts-itch/v2.2/messages/application/SystemEventMessage.hpp"
+#include "external/pts-itch/v2.2/messages/application/PriceTickSizeMessage.hpp"
+#include "external/pts-itch/v2.2/messages/application/OrderbookDirectoryMessage.hpp"
+#include "external/pts-itch/v2.2/messages/application/TradingStateMessage.hpp"
 
 namespace sim::replay::glimpse {
 

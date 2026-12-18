@@ -11,15 +11,16 @@
 #include <string_view>
 #include <type_traits>
 #include <vector>
-#include "structs/StreamHeader.hpp"
-#include "messages/TickDataRecoveryRequestMessage.hpp"
-#include "messages/TickDataRecoveryResponseMessage.hpp"
+#include "../../../run/Clock.hpp"
+#include "external/recovery-tbt/v7.1/structs/StreamHeader.hpp"
+#include "external/recovery-tbt/v7.1/messages/application/TickDataRecoveryRequestMessage.hpp"
+#include "external/recovery-tbt/v7.1/messages/application/TickDataRecoveryResponseMessage.hpp"
 
 namespace sim::replay::recovery {
 
-namespace replay_ns = ::nse::nsefo::recovery::tbt::v7_1;
+namespace replay_ns = ::nseindia::nsefo::recovery::tbt::v7_1;
 
-// The Recovery service (Range, generated from Nse.NseFo.Recovery.Tbt.v7.1): a client connects and asks by
+// The Recovery service (Range, generated from NseIndia.NseFo.Recovery.Tbt.v7.1): a client connects and asks by
 // tick_data_recovery_request_message, is answered by tick_data_recovery_response_message - fields.request_status 'S' or 'E' - and then served
 // the run of the Mtbt feed's messages it asked for, each framed by 'Stream Header' under its own number.
 // Its session is Nse Mtbt Recovery's. Messages arrive from the Mtbt feed in publish order, numbered from 1.
@@ -81,7 +82,7 @@ public:
     // The time: the loop calls it.
     // A connection that has asked nothing 1 second(s) after it opened is let go, answered nothing.
     void tick() {
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = sim::clock::paced();
         for (auto& [number, client] : clients_) if (client->state == State::waiting && now >= client->due) client->state = State::ended;
     }
 
@@ -113,7 +114,7 @@ private:
     // Waiting to ask.
     void wait(Client& client) {
         client.state = State::waiting;
-        client.due = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+        client.due = sim::clock::paced() + std::chrono::seconds(1);
     }
 
     // Is the request one this service serves? Its kind, the stream it names, and the run it asks for.

@@ -8,30 +8,31 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <chrono>
-#include "../protocols/orderentry/messages/EnterOrderMessage.hpp"
-#include "../protocols/orderentry/messages/CancelOrderMessage.hpp"
-#include "../protocols/orderentry/messages/MassCancelResponseMessage.hpp"
-#include "../protocols/orderentry/messages/DisableOrderEntryResponseMessage.hpp"
-#include "../protocols/orderentry/messages/EnableOrderEntryResponseMessage.hpp"
-#include "../protocols/orderentry/messages/RejectedOrderMessage.hpp"
-#include "../protocols/orderentry/messages/AccountQueryResponseMessage.hpp"
-#include "../protocols/orderentry/messages/OrderAcceptedMessage.hpp"
-#include "../protocols/orderentry/messages/ReplacedMessage.hpp"
-#include "../protocols/orderentry/messages/OrderModifiedMessage.hpp"
-#include "../protocols/orderentry/messages/OrderExecutedMessage.hpp"
-#include "../protocols/orderentry/messages/BrokenTradeMessage.hpp"
-#include "../protocols/orderentry/messages/OrderRestatedMessage.hpp"
-#include "../protocols/orderentry/messages/OrderPriorityUpdateMessage.hpp"
-#include "../protocols/orderentry/messages/CancelPendingMessage.hpp"
-#include "../protocols/orderentry/messages/CancelRejectMessage.hpp"
-#include "../protocols/orderentry/messages/AiqCanceledMessage.hpp"
-#include "../protocols/orderentry/messages/CanceledMessage.hpp"
-#include "../protocols/orderentry/messages/ReplaceOrderMessage.hpp"
-#include "../protocols/orderentry/messages/ModifyOrderMessage.hpp"
-#include "../protocols/orderentry/messages/MassCancelRequestMessage.hpp"
-#include "../protocols/orderentry/messages/UnsequencedDataPacket.hpp"
-#include "../protocols/orderentry/messages/SequencedDataPacket.hpp"
+#include "external/orders-ouch/v5.0/messages/application/EnterOrderMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/CancelOrderMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/MassCancelResponseMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/DisableOrderEntryResponseMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/EnableOrderEntryResponseMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/RejectedOrderMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/AccountQueryResponseMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/OrderAcceptedMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/ReplacedMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/OrderModifiedMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/OrderExecutedMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/BrokenTradeMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/OrderRestatedMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/OrderPriorityUpdateMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/CancelPendingMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/CancelRejectMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/AiqCanceledMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/CanceledMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/ReplaceOrderMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/ModifyOrderMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/MassCancelRequestMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/session/UnsequencedDataPacket.hpp"
+#include "external/orders-ouch/v5.0/messages/session/SequencedDataPacket.hpp"
 #include "../protocols/orderentry/SoupBinClient.hpp"
 #include "../protocols/ipc/IpcBus.hpp"
 
@@ -91,36 +92,36 @@ public:
 
 
     // A request read from a capture of this venue's own order entry, sent as this trader's own:
-    // the reference it is entered under is the trader's, so the venue answers the trader. Returns 0
-    // for a message this venue's requests do not map.
-    std::uint64_t replay(const char* message, std::size_t length) {
-        if (length == 0) return 0;
-        auto selector = protocol::unsequenced_data_packet::parse(reinterpret_cast<const std::byte*>(message))->fields.unsequenced_message_type.get().value();
+    // the reference it is entered under is the trader's, so the venue answers the trader. The packet is
+    // whole, its header ahead of its message, as it was captured. A capture may hold several clients,
+    // each naming its orders by references of its own: `connection` says whose this is. Returns 0 for a
+    // message this venue's requests do not map.
+    std::uint64_t replay(const char* packet, std::size_t length, std::size_t connection) {
+        if (length <= sizeof(protocol::client_packet_header)) return 0;
+        auto selector = protocol::unsequenced_data_packet::parse(reinterpret_cast<const std::byte*>(packet))->fields.unsequenced_message_type.get().value();
         switch (selector) {
             case static_cast<decltype(selector)>('O'): {
-                if (length < fixed_size<protocol::enter_order_message>() - sizeof(protocol::client_packet_header)) return 0;
                 protocol::enter_order_message out{};
+                if (length < fixed_size<protocol::enter_order_message>() || length > sizeof out) return 0;   // cut short, or longer than this message can be
                 // the captured message, then the reference this trader knows its own order by
-                std::memcpy(reinterpret_cast<char*>(&out) + sizeof(protocol::client_packet_header), message,
-                            std::min(length, sizeof out - sizeof(protocol::client_packet_header)));
+                std::memcpy(reinterpret_cast<char*>(&out), packet, length);
                 // the capture's own reference, so a request acting on an earlier order still names it
                 const std::uint64_t captured = static_cast<std::uint64_t>(out.fields.user_ref_num.get().value());
                 const std::uint64_t reference = ++next_;
-                replayed_[captured] = reference;
+                replayed_[{ connection, captured }] = reference;
                 out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(reference));
                 send(out);
                 ++entered_;
                 return reference;
             }
             case static_cast<decltype(selector)>('X'): {
-                if (length < fixed_size<protocol::cancel_order_message>() - sizeof(protocol::client_packet_header)) return 0;
                 protocol::cancel_order_message out{};
+                if (length < fixed_size<protocol::cancel_order_message>() || length > sizeof out) return 0;   // cut short, or longer than this message can be
                 // the captured message, then the reference this trader knows its own order by
-                std::memcpy(reinterpret_cast<char*>(&out) + sizeof(protocol::client_packet_header), message,
-                            std::min(length, sizeof out - sizeof(protocol::client_packet_header)));
+                std::memcpy(reinterpret_cast<char*>(&out), packet, length);
                 // the capture's own reference, so a request acting on an earlier order still names it
                 const std::uint64_t captured = static_cast<std::uint64_t>(out.fields.user_ref_num.get().value());
-                const auto entered = replayed_.find(captured);
+                const auto entered = replayed_.find({ connection, captured });
                 if (entered == replayed_.end()) return 0;   // an order this trader never entered
                 const std::uint64_t reference = entered->second;
                 out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(reference));
@@ -129,14 +130,13 @@ public:
                 return reference;
             }
             case static_cast<decltype(selector)>('M'): {
-                if (length < fixed_size<protocol::modify_order_message>() - sizeof(protocol::client_packet_header)) return 0;
                 protocol::modify_order_message out{};
+                if (length < fixed_size<protocol::modify_order_message>() || length > sizeof out) return 0;   // cut short, or longer than this message can be
                 // the captured message, then the reference this trader knows its own order by
-                std::memcpy(reinterpret_cast<char*>(&out) + sizeof(protocol::client_packet_header), message,
-                            std::min(length, sizeof out - sizeof(protocol::client_packet_header)));
+                std::memcpy(reinterpret_cast<char*>(&out), packet, length);
                 // the capture's own reference, so a request acting on an earlier order still names it
                 const std::uint64_t captured = static_cast<std::uint64_t>(out.fields.user_ref_num.get().value());
-                const auto entered = replayed_.find(captured);
+                const auto entered = replayed_.find({ connection, captured });
                 if (entered == replayed_.end()) return 0;   // an order this trader never entered
                 const std::uint64_t reference = entered->second;
                 out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(reference));
@@ -144,31 +144,29 @@ public:
                 return reference;
             }
             case static_cast<decltype(selector)>('U'): {
-                if (length < fixed_size<protocol::replace_order_message>() - sizeof(protocol::client_packet_header)) return 0;
                 protocol::replace_order_message out{};
+                if (length < fixed_size<protocol::replace_order_message>() || length > sizeof out) return 0;   // cut short, or longer than this message can be
                 // the captured message, then the reference this trader knows its own order by
-                std::memcpy(reinterpret_cast<char*>(&out) + sizeof(protocol::client_packet_header), message,
-                            std::min(length, sizeof out - sizeof(protocol::client_packet_header)));
+                std::memcpy(reinterpret_cast<char*>(&out), packet, length);
                 // the capture's own reference, so a request acting on an earlier order still names it
                 const std::uint64_t captured = static_cast<std::uint64_t>(out.fields.user_ref_num.get().value());
-                const auto entered = replayed_.find(static_cast<std::uint64_t>(out.fields.orig_user_ref_num.get().value()));
+                const auto entered = replayed_.find({ connection, static_cast<std::uint64_t>(out.fields.orig_user_ref_num.get().value()) });
                 if (entered == replayed_.end()) return 0;   // an order this trader never entered
                 out.fields.orig_user_ref_num.set(static_cast<value_of<decltype(out.fields.orig_user_ref_num)>>(entered->second));
                 const std::uint64_t reference = ++next_;
-                replayed_[captured] = reference;
+                replayed_[{ connection, captured }] = reference;
                 out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(reference));
                 send(out);
                 return reference;
             }
             case static_cast<decltype(selector)>('C'): {
-                if (length < fixed_size<protocol::mass_cancel_request_message>() - sizeof(protocol::client_packet_header)) return 0;
                 protocol::mass_cancel_request_message out{};
+                if (length < fixed_size<protocol::mass_cancel_request_message>() || length > sizeof out) return 0;   // cut short, or longer than this message can be
                 // the captured message, then the reference this trader knows its own order by
-                std::memcpy(reinterpret_cast<char*>(&out) + sizeof(protocol::client_packet_header), message,
-                            std::min(length, sizeof out - sizeof(protocol::client_packet_header)));
+                std::memcpy(reinterpret_cast<char*>(&out), packet, length);
                 // the capture's own reference, so a request acting on an earlier order still names it
                 const std::uint64_t captured = static_cast<std::uint64_t>(out.fields.user_ref_num.get().value());
-                const auto entered = replayed_.find(captured);
+                const auto entered = replayed_.find({ connection, captured });
                 if (entered == replayed_.end()) return 0;   // an order this trader never entered
                 const std::uint64_t reference = entered->second;
                 out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(reference));
@@ -194,6 +192,7 @@ private:
         out.fields.symbol.set(instrument_symbol);
         out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(price));
         out.fields.time_in_force.set(static_cast<value_of<decltype(out.fields.time_in_force)>>(static_cast<char>('0')));
+        out.fields.inter_market_sweep_eligibility.set(static_cast<value_of<decltype(out.fields.inter_market_sweep_eligibility)>>(static_cast<char>('N')));
         out.fields.display.set(static_cast<value_of<decltype(out.fields.display)>>(static_cast<char>('Y')));
         out.fields.cross_type.set(static_cast<value_of<decltype(out.fields.cross_type)>>(static_cast<char>('N')));
         send(out);
@@ -212,7 +211,7 @@ private:
 
     Session& session_;
     // The reference this trader entered each captured order under, for a replayed request that names it.
-    std::map<std::uint64_t, std::uint64_t> replayed_;
+    std::map<std::pair<std::size_t, std::uint64_t>, std::uint64_t> replayed_;
     std::uint64_t next_ = 0;
     std::uint64_t entered_ = 0;
     std::uint64_t canceled_ = 0;
@@ -224,7 +223,7 @@ private:
 template <typename Send>
 class Trader {
 public:
-    using Session = soupbin::Client<Send, Trader>;
+    using Session = soupbin::Client<Send, Trader, sim::clock::Nanos>;
 
     Trader(std::string name, std::string username, std::string password, Send send)
         : name_(std::move(name)), username_(std::move(username)), password_(std::move(password)),
@@ -242,9 +241,8 @@ public:
 
     // The time: the session fires what is due - its heartbeats, and the end of a venue gone
     // silent. A trader the venue has gone silent on logs in again, asking to resume at the next
-    // number it is owed, once a second until it is let in. What the venue sent in between is not
-    // sent again: the venue's order entry keeps no stream to serve it from, and an order this
-    // trader left resting is reported to whichever connection is logged in on its port when it is told.
+    // number it is owed, once a second until it is let in, and is sent again what the venue told its
+    // port in between, where the venue's order entry keeps that stream (SoupBinTCP 4.1, 1).
     void tick() {
         session_.tick();
         if (!lost_ || logged_in()) return;

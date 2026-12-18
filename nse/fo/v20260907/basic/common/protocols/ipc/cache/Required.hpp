@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <type_traits>
 
-namespace nse::nsefo::basicmatchingengine::ipc::v2026_basic {
+namespace nseindia::nsefo::basicmatchingengine::ipc::v2026_basic {
 
 /// Lightweight wrapper for required (non-optional) values.
 /// Provides std::optional-compatible interface: has_value(), value(), operator bool.

@@ -3,7 +3,7 @@
 #include <cstddef>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::basicmatchingengine::ipc::v2026_basic {
+namespace nseindia::nsefo::basicmatchingengine::ipc::v2026_basic {
 
 // message_type
 struct message_type {

@@ -5,7 +5,7 @@
 #include <cstring>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
 // nnf_field
 struct nnf_field {

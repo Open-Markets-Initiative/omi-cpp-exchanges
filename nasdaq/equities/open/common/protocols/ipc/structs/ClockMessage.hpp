@@ -1,35 +1,11 @@
 #pragma once
 
-#include <cstddef>
+#include "internal/matchingengine-ipc/v2026/structs/ClockMessage.hpp"
 #include "../types/Timestamp.hpp"
 #include "../types/Sequence.hpp"
 
 namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
+using ::nasdaq::nsmequities::matchingengine::ipc::v2026::clock_message;
 
-#pragma pack(push, 1)
-
-struct clock_message {
-
-    ipc_openmatchingengine::timestamp timestamp;
-    ipc_openmatchingengine::sequence sequence;
-
-    // parse method
-    static clock_message* parse(std::byte* buffer) {
-        return reinterpret_cast<clock_message*>(buffer);
-    }
-
-    // parse method const
-    static const clock_message* parse(const std::byte* buffer) {
-        return reinterpret_cast<const clock_message*>(buffer);
-    }
-};
-
-// layout verification
-static_assert(offsetof(clock_message, timestamp) == 0, "unexpected offset of clock_message::timestamp");
-static_assert(offsetof(clock_message, sequence) == 8, "unexpected offset of clock_message::sequence");
-static_assert(sizeof(clock_message) == 16, "unexpected sizeof clock_message");
-
-#pragma pack(pop)
 }

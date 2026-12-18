@@ -1,7 +1,7 @@
 # Nse Futures and Options — the components, across machines
 
 One process per component again, but across machines: every link between them is Tcp carrying the
-same framed Nse.NseFo.MatchingEngine.Ipc.v2026.Open messages the other two versions carry in a queue and in a ring. The
+same framed Ipc messages, each link those of its own route's Ipc, the other two versions carry in a queue and in a ring. The
 components are the same code from `../common/`, built against a different adapter — which is the
 reason there are three versions of a venue and one implementation of it.
 
@@ -15,56 +15,46 @@ to its reader rather than handing on a stream with a hole in it. It does **not**
 serve a resume — that is what the recovery tier is for, and a second copy of it inside the link
 would be the wrong place for it.
 
-| Binary | Here | Machine | Part | What it is | Reads | Writes |
-| --- | --- | --- | --- | --- | --- | --- |
-| `nse_distributed_gateway` | `gateway/` | `entry` | `Nse.NseFo.FuturesAndOptions.Open.v20260907.Nnf.Gateway` | The gateway every client enters orders through in NNF 9.50 over Tcp. It admits an order entry, a modification and a cancellation request; refuses itself, with an Order Response, an entry or modification stating what the venue does not take - a book type it does not run, all-or-none, GTC, a good-till date, MF, MIT, a stop loss flag or trigger price out of place, or a quantity above the freeze of 600; writes the rest to the engine; and answers the client from the engine's events: an order confirmation, a modification confirmation, a trade confirmation to each side of a trade and as a stop loss order is triggered, a cancellation confirmation for an order cancelled or eliminated, and an Order Response for an entry or modification the engine refuses. | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_entry_request_message, order_modification_request_message, order_cancellation_request_message<br>`Nse.NseFo.MatchingEngine.Ipc.v2026.Open`: order_accepted_message, order_canceled_message, order_eliminated_message, order_refused_message, order_replaced_message, order_triggered_message, trade_message | `Nse.NseFo.MatchingEngine.Ipc.v2026.Open`: new_order_message, replace_order_message, cancel_order_message<br>`Nse.NseFo.OrderEntry.Nnf.v9.50`: order_confirmation_message, order_response_message, order_cancellation_confirmation_order_entry_body, order_modification_confirmation_message, trade_confirmation_message |
-| `nse_distributed_engine` | `engine/` | `matching` | — | the book: it matches what it is sent and emits what happened | — | — |
-| `nse_distributed_mtbt` | `mtbt/` | `data` | `Nse.NseFo.FuturesAndOptions.Open.v20260907.Mtbt.Feed` | MTBT 7.1 over Udp multicast, one message per packet under the stream header: a new order as it rests in the book, every modification and cancellation - an order eliminated is published as cancelled - and every trade, each message made by the transforms from an event of the venue's engine. No recovery of the feed is served. | `Nse.NseFo.MatchingEngine.Ipc.v2026.Open`: order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, trade_message | `Nse.NseFo.Mtbt.Tbt.v7.1`: new_order_message, order_cancellation_message, order_modification_message, trade_message |
-| `nse_distributed_makerbasic` | `makerbasic/` | `clients` | `Nse.NseFo.FuturesAndOptions.Open.v20260907.Participants` | The simulator's clients and traders of NSE Futures and Options Open: the two logins its NNF order entry admits, and the two traders that trade through them by their strategies, a maker and a taker. They are the simulator's own, not the venue's. | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_confirmation_message, order_response_message, order_cancellation_confirmation_order_entry_body, order_modification_confirmation_message, trade_confirmation_message | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_entry_request_message, order_modification_request_message, order_cancellation_request_message |
-| `nse_distributed_takerbasic` | `takerbasic/` | `clients` | `Nse.NseFo.FuturesAndOptions.Open.v20260907.Participants` | The simulator's clients and traders of NSE Futures and Options Open: the two logins its NNF order entry admits, and the two traders that trade through them by their strategies, a maker and a taker. They are the simulator's own, not the venue's. | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_confirmation_message, order_response_message, order_cancellation_confirmation_order_entry_body, order_modification_confirmation_message, trade_confirmation_message | `Nse.NseFo.OrderEntry.Nnf.v9.50`: order_entry_request_message, order_modification_request_message, order_cancellation_request_message |
+A component's binary is `nse_distributed_<name>`.
+Each component's link leads to its full description, and to what it reads and writes.
 
-A component a part runs is described as its part states it, in the part's own model: what it is, and
-the messages it reads and writes, each under the model it is a message of. A row naming no part is a
-component that is not a part of its own yet, so nothing states what it reads and writes; it is
-described as the generator builds it.
+## Gateways
+
+| Component | What it does |
+| --- | --- |
+| [`gateways/gateway/`](../documentation/components.md#gateway) | Takes members' orders, and answers each from what the engine does with it. |
+
+## Boards
+
+| Component | What it does |
+| --- | --- |
+| [`boards/engine/`](../documentation/components.md#engine) | Matches every order, and says what happened. |
+
+## Operations
+
+| Component | What it does |
+| --- | --- |
+| [`operations/mtbt/`](../documentation/components.md#mtbt) | Publishes the Mtbt market data feed. |
+
+## Participants
+
+Each enters orders through the exchange's own order entry, as a member would, by its strategy.
+
+| Component | Strategy | Instrument | Login |
+| --- | --- | --- | --- |
+| [`participants/makerbasic/`](../documentation/components.md#makerbasic) | MakerBasic | BANKNIFTY26DEC | 10001 |
+| [`participants/takerbasic/`](../documentation/components.md#takerbasic) | TakerBasic | BANKNIFTY26DEC | 10002 |
 
 ## The topology
 
-```mermaid
-flowchart LR
-    clients([clients])
-    subgraph tier_entry[entry]
-    gateway["gateway<br/><small>order entry</small>"]
-    end
-    subgraph tier_matching[matching]
-    engine["engine<br/><small>matching</small>"]
-    end
-    subgraph tier_data[data]
-    mtbt["mtbt<br/><small>feed</small>"]
-    end
-    subgraph tier_clients[clients]
-    makerbasic["makerbasic<br/><small>trader</small>"]
-    takerbasic["takerbasic<br/><small>trader</small>"]
-    end
-    mtbt_out([Mtbt Udp])
-    clients -->|Nse Nnf Tcp| gateway
-    gateway -->|ipc Tcp| engine
-    engine -->|ipc Tcp| gateway
-    engine -->|ipc Tcp| mtbt
-    gateway -->|messages Tcp| makerbasic
-    makerbasic -->|messages Tcp| gateway
-    gateway -->|messages Tcp| takerbasic
-    takerbasic -->|messages Tcp| gateway
-    mtbt -.-> mtbt_out
-```
-
-The same graph is in `topology.dot`, for a picture rather than a sketch:
+The exchange's map is in its [topology](../documentation/topology.md). This deployment's own components and links are in
+`topology.dot`:
 
 ```bash
 dot -Tsvg topology.dot -o topology.svg
 ```
 
-Both come from the exchange's own declaration, so neither can go stale against what was built.
+Both come from the exchange's own declaration, so neither can disagree with what was built.
 
 ## Running it
 

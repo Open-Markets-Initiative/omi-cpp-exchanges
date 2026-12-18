@@ -1,0 +1,47 @@
+// Odx Equities Complete — the venue's components and the links between them.
+//
+// Generated from the exchange's own declaration, so it cannot disagree with what was
+// built. Render it with:  dot -Tsvg topology.dot -o topology.svg
+
+digraph odx {
+    rankdir = LR;
+    graph [fontname = "Helvetica", bgcolor = "transparent", splines = true];
+    node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
+    edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
+
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
+
+    // The components, each its own process in the separated versions and its own thread in the single binary.
+    gatewaymakerbasic [label = "gatewaymakerbasic\norder entry"];
+    gatewaytakerbasic [label = "gatewaytakerbasic\norder entry"];
+    gatewayreplay [label = "gatewayreplay\norder entry"];
+    engine [label = "engine\nmatching"];
+    sequencer [label = "sequencer\nsequencer"];
+    scheduler [label = "scheduler\ntrading day"];
+    itch [label = "itch\nfeed"];
+    glimpse [label = "glimpse\nreplay"];
+    itchtcp [label = "itchtcp\nreplay"];
+
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gatewaymakerbasic [label = "Pts Ouch v2.0 Tcp", dir = both];
+    participants -> gatewaytakerbasic [label = "Pts Ouch v2.0 Tcp", dir = both];
+    participants -> gatewayreplay [label = "Pts Ouch v2.0 Tcp", dir = both];
+    itch -> marketdata [label = "Pts Itch v2.2 Udp"];
+    glimpse -> marketdata [label = "Pts Glimpse v2.0 Tcp"];
+    itchtcp -> marketdata [label = "TcpPts Itch v2.2 Tcp"];
+
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gatewaymakerbasic -> sequencer [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 ring"];
+    gatewaytakerbasic -> sequencer [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 ring"];
+    gatewayreplay -> sequencer [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 ring"];
+    scheduler -> sequencer [label = "CompleteTradingDayInboundSequencer Ipc v2026 ring"];
+    sequencer -> engine [label = "CompleteInboundSequencerMatchingEngine Ipc v2026 ring"];
+    engine -> gatewaymakerbasic [label = "CompleteMatchingEngineOuchGateway Ipc v2026 ring"];
+    engine -> gatewaytakerbasic [label = "CompleteMatchingEngineOuchGateway Ipc v2026 ring"];
+    engine -> gatewayreplay [label = "CompleteMatchingEngineOuchGateway Ipc v2026 ring"];
+    engine -> itch [label = "CompleteMatchingEngineItchFeed Ipc v2026 ring"];
+    itch -> glimpse [label = "Pts Itch v2.2 ring"];
+    itch -> itchtcp [label = "Pts Itch v2.2 ring"];
+}

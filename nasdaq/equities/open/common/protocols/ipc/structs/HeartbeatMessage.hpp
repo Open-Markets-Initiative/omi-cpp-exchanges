@@ -1,32 +1,10 @@
 #pragma once
 
-#include <cstddef>
+#include "internal/matchingengine-ipc/v2026/structs/HeartbeatMessage.hpp"
 #include "../types/Timestamp.hpp"
 
 namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
+using ::nasdaq::nsmequities::matchingengine::ipc::v2026::heartbeat_message;
 
-#pragma pack(push, 1)
-
-struct heartbeat_message {
-
-    ipc_openmatchingengine::timestamp timestamp;
-
-    // parse method
-    static heartbeat_message* parse(std::byte* buffer) {
-        return reinterpret_cast<heartbeat_message*>(buffer);
-    }
-
-    // parse method const
-    static const heartbeat_message* parse(const std::byte* buffer) {
-        return reinterpret_cast<const heartbeat_message*>(buffer);
-    }
-};
-
-// layout verification
-static_assert(offsetof(heartbeat_message, timestamp) == 0, "unexpected offset of heartbeat_message::timestamp");
-static_assert(sizeof(heartbeat_message) == 8, "unexpected sizeof heartbeat_message");
-
-#pragma pack(pop)
 }

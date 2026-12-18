@@ -10,9 +10,9 @@
 #include <string_view>
 #include <vector>
 
-#include "FixText.hpp"
+#include "external/orderentry-fix/v1.1/FixText.hpp"
 
-namespace odxodxsecuritytoken::order_entry {
+namespace odxsecuritytoken::order_entry {
 
 // What an initiator is configured with:
 // the begin string its frames open with, and every field the
@@ -792,4 +792,4 @@ private:
     std::array<char, MaxBody + Room + Framing> frame_{};
 };
 
-}  // namespace odxodxsecuritytoken::order_entry
+}  // namespace odxsecuritytoken::order_entry

@@ -54,6 +54,280 @@ BOOST_AUTO_TEST_CASE(totalview_publishes_a_packet_its_model_reads) {
     BOOST_CHECK_EQUAL(publisher.next_seq(), 3u);
 }
 
+// --- What cannot be read: a frame shorter than its own header, and a link that breaks in the middle of one ---
+
+#include <deque>
+#include <functional>
+#include <optional>
+#include <poll.h>
+#include <unistd.h>
+#include "run/SocketLink.hpp"
+
+// A frame stating a length shorter than its own header, before any login: it is read past by nobody, and another
+// client logs in and trades.
+BOOST_AUTO_TEST_CASE(VerifyMalformedFrameLeavesOtherClientsServed) {
+    std::vector<std::string> sent;
+    std::size_t forwarded = 0;
+    std::function<void(const char*, std::size_t)> to_engine = [&](const char*, std::size_t) { ++forwarded; };
+    auto emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<decltype(emit)> gateway(emit);
+    gateway.allow("MAKER1", "maker10000");
+    sim::IpcEventServer events(
+        [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
+        [](const sim::ipc_ns::order_rested_message&) {},
+        [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
+        [&](const sim::ipc_ns::order_accepted_message& a) { gateway.on_event(a); },
+        [](const sim::ipc_ns::order_eliminated_message&) {},
+        [](const sim::ipc_ns::order_refused_message&) {},
+        [](const sim::ipc_ns::order_replaced_message&) {},
+        [](const sim::ipc_ns::order_reduced_message&) {},
+        [](const sim::ipc_ns::cancel_pending_message&) {},
+        [](const sim::ipc_ns::reduce_refused_message&) {},
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
+    auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
+    // The venue's instruments, as its store says them and the engine says each on: a gateway takes nothing before.
+    sim::components::Store store([&](std::size_t, const char* b, std::size_t n) { event_emit(b, n); }, sim::components::listed("../../instruments/Nasdaq.NsmEquities.ini", { "ZVZZT" }));
+    store.step();
+
+    const auto broken = gateway.connect([](const char*, std::size_t) {});
+    const std::string unread(64, '\0');
+    ::alarm(10);   // a read loop that cannot step past it would never return
+    gateway.on_bytes(broken, unread.data(), unread.size());
+    ::alarm(0);
+    BOOST_CHECK_EQUAL(forwarded, 0u);
+
+    const auto client = gateway.connect([&](const char* b, std::size_t n) { sent.emplace_back(b, n); });
+    const auto whole = [](const auto& packet) {
+        return std::string(reinterpret_cast<const char*>(&packet), packet.header.packet_length.get().value() + 2);
+    };
+    // Each answer is a whole packet: its server header, then the message the model lays out.
+    const auto answer = [&](std::size_t at) { return reinterpret_cast<const std::byte*>(sent.at(at).data()); };
+
+    // Login, presenting what this protocol's own login carries.
+    entry::login_request_packet login{};
+    login.fields.username.set("MAKER1");
+    login.fields.password.set("maker10000");
+    login.fields.requested_session.set("");
+    login.fields.requested_sequence_number.set("0");
+    gateway.on_bytes(client, whole(login).data(), whole(login).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 1u);
+    // The first answer is the login admitted, read by the code the model selects it on.
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::server_packet_header::parse(answer(0))->server_packet_type.get().value()), static_cast<std::uint64_t>('A'));
+
+    BOOST_CHECK(!gateway.ended(client));
+    // An order the gateway admits, answered once the engine has it
+    entry::enter_order_message order{};
+    order.fields.user_ref_num.set(7);
+    order.fields.side.set(static_cast<std::remove_cvref_t<decltype(order.fields.side.get().value())>>('B'));
+    order.fields.quantity.set(100);
+    order.fields.price.set(10000);
+    order.fields.symbol.set("ZVZZT");
+    order.fields.time_in_force.set(static_cast<std::remove_cvref_t<decltype(order.fields.time_in_force.get().value())>>('0'));
+    order.fields.display.set(static_cast<std::remove_cvref_t<decltype(order.fields.display.get().value())>>('Y'));
+    order.fields.cross_type.set(static_cast<std::remove_cvref_t<decltype(order.fields.cross_type.get().value())>>('N'));
+    gateway.on_bytes(client, whole(order).data(), whole(order).size());
+    BOOST_CHECK_EQUAL(forwarded, 1u);
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
+}
+
+#include "protocols/orderentry/SoupBinClient.hpp"
+
+namespace {
+// A venue that admits every client, and what a client's owner is told, each counted.
+struct admitting {
+    template <typename... Presented> std::optional<sim::orderentry::soupbin::status> login(Presented&&...) { return std::nullopt; }
+    template <typename... Asked> bool sent(Asked&&...) const { return true; }
+    template <typename... Said> void silent(Said&&...) {}
+    template <typename... Said> void logout(Said&&...) {}
+    template <typename... Said> void message(Said&&...) {}
+};
+struct owner {
+    int accepted_times = 0;
+    template <typename... Said> void accepted(Said&&...) { ++accepted_times; }
+    int rejected_times = 0;
+    template <typename... Said> void rejected(Said&&...) { ++rejected_times; }
+    int message_times = 0;
+    template <typename... Said> void message(Said&&...) { ++message_times; }
+    int ended_times = 0;
+    template <typename... Said> void ended(Said&&...) { ++ended_times; }
+    int silent_times = 0;
+    template <typename... Said> void silent(Said&&...) { ++silent_times; }
+};
+}
+
+// A frame the client cannot read, as it logs in: it is let go, and the venue's answer after it is heard.
+BOOST_AUTO_TEST_CASE(VerifyClientHearsItsVenueAgainAfterAMalformedFrame) {
+    std::deque<std::string> up, down;
+    admitting venue;
+    owner told;
+    auto to_venue = [&](const char* b, std::size_t n) { up.emplace_back(b, n); };
+    auto to_client = [&](const char* b, std::size_t n) { down.emplace_back(b, n); };
+    sim::orderentry::soupbin::Client<decltype(to_venue), owner> reader(to_venue, told);
+
+    reader.login();
+    const std::string unread(64, '\0');
+    ::alarm(10);   // a read loop that cannot step past it would never return
+    reader.on_bytes(unread.data(), unread.size());
+    ::alarm(0);
+    BOOST_CHECK_EQUAL(told.accepted_times, 0);
+
+    sim::orderentry::soupbin::Session<decltype(to_client), admitting> session("TEST", to_client, venue);
+    for (int turn = 0; turn < 8; ++turn) {
+        for (; !up.empty(); up.pop_front()) { session.on_bytes(up.front().data(), up.front().size()); }
+        for (; !down.empty(); down.pop_front()) { reader.on_bytes(down.front().data(), down.front().size()); }
+    }
+    BOOST_CHECK_EQUAL(told.accepted_times, 1);
+}
+
+// A connection that breaks with a frame half sent: the next one starts with that frame, whole, not with the rest of it.
+BOOST_AUTO_TEST_CASE(VerifyLinkStartsItsNextConnectionOnAWholeFrame) {
+    constexpr std::size_t slot = 60000;
+    const int listener = ::socket(AF_INET, SOCK_STREAM, 0);
+    int small = 4096;   // what a reader that reads nothing takes, so a frame is soon left half sent
+    ::setsockopt(listener, SOL_SOCKET, SO_RCVBUF, &small, sizeof small);
+    sockaddr_in where{};
+    where.sin_family = AF_INET;
+    where.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t length = sizeof where;
+    BOOST_REQUIRE(::bind(listener, reinterpret_cast<sockaddr*>(&where), sizeof where) == 0);
+    BOOST_REQUIRE(::listen(listener, 1) == 0);
+    BOOST_REQUIRE(::getsockname(listener, reinterpret_cast<sockaddr*>(&where), &length) == 0);
+
+    using Wire = sim::SocketLink<slot>;
+    Wire link("probe", Wire::End::Writes, "127.0.0.1", ntohs(where.sin_port));
+    const std::string message(slot, 'x');
+    for (int at = 0; at < 200; ++at) { BOOST_REQUIRE(link.write(message.data(), message.size())); }
+    BOOST_REQUIRE(!link.drained());   // more than the kernel takes
+
+    const int first = ::accept(listener, nullptr, nullptr);
+    BOOST_REQUIRE(first >= 0);
+    linger at_once{ 1, 0 };
+    ::setsockopt(first, SOL_SOCKET, SO_LINGER, &at_once, sizeof at_once);
+    ::close(first);   // the connection breaks
+
+    std::string got;
+    int second = -1;
+    for (int turn = 0; turn < 5000 && got.size() < 4; ++turn) {
+        link.deliver();
+        pollfd ready{ second < 0 ? listener : second, POLLIN, 0 };
+        if (::poll(&ready, 1, 1) <= 0) { continue; }
+        if (second < 0) { second = ::accept(listener, nullptr, nullptr); continue; }
+        char bytes[4096];
+        const auto read = ::recv(second, bytes, sizeof bytes, 0);
+        if (read > 0) { got.append(bytes, static_cast<std::size_t>(read)); }
+    }
+    BOOST_REQUIRE(got.size() >= 4);
+    std::uint32_t size = 0;
+    std::memcpy(&size, got.data(), 4);
+    BOOST_CHECK_EQUAL(size, 8 + slot);
+    if (second >= 0) { ::close(second); }
+    ::close(listener);
+}
+#include <cstdio>
+#include <filesystem>
+#include <unistd.h>
+#include "traders/CaptureRequests.hpp"
+
+// One segment a capture holds: the ports it went between, where its bytes start in the connection, and the bytes.
+struct captured_segment { std::uint16_t from, to; std::size_t sequence; std::string bytes; };
+
+// A capture of these segments, in this order, a microsecond apart, as a trader reads it.
+template <std::size_t Count>
+sim::traders::Capture captured(const captured_segment (&segments)[Count]) {
+    const auto path = std::filesystem::temp_directory_path() / ("captured-" + std::to_string(::getpid()) + ".pcap");
+    std::FILE* file = std::fopen(path.c_str(), "wb");
+    BOOST_REQUIRE(file != nullptr);
+    const std::uint32_t global[6] = { 0xa1b2c3d4, 0x00040002, 0, 0, 65535, 101 };   // libpcap, each packet from its IPv4 header
+    std::fwrite(global, sizeof global, 1, file);
+    std::uint32_t when = 0;
+    for (const auto& segment : segments) {
+        std::string frame(40, '\0');   // IPv4 and Tcp, twenty bytes each
+        const auto put = [&](std::size_t at, std::size_t width, std::size_t value) { while (width-- > 0) { frame[at + width] = static_cast<char>(value); value >>= 8; } };
+        put(0, 1, 0x45);
+        put(2, 2, frame.size() + segment.bytes.size());
+        put(9, 1, 6);
+        put(20, 2, segment.from);
+        put(22, 2, segment.to);
+        put(24, 4, segment.sequence);
+        put(32, 1, 0x50);
+        frame += segment.bytes;
+        const std::uint32_t record[4] = { 0, ++when, static_cast<std::uint32_t>(frame.size()), static_cast<std::uint32_t>(frame.size()) };
+        std::fwrite(record, sizeof record, 1, file);
+        std::fwrite(frame.data(), frame.size(), 1, file);
+    }
+    std::fclose(file);
+    sim::traders::Capture capture(path.string(), sim::traders::Capture::every_side{});
+    std::filesystem::remove(path);
+    BOOST_REQUIRE_MESSAGE(capture.ok(), capture.error());
+    return capture;
+}
+
+// One packet of the order entry's session: its header, of this kind, and what it carries.
+template <typename Kind>
+std::string captured_packet(Kind kind, std::string_view body) {
+    sim::traders::captured_orders::client_packet_header head{};
+    head.packet_length.set(static_cast<std::remove_cvref_t<decltype(head.packet_length.get().value())>>(sizeof head - 0 - sizeof(head.packet_length) + body.size()));
+    head.client_packet_type.set(static_cast<std::remove_cvref_t<decltype(head.client_packet_type.get().value())>>(kind));
+    return std::string(reinterpret_cast<const char*>(&head), sizeof head) + std::string(body);
+}
+
+// A capture of a client's orders with a heartbeat between them: every order is read, the one after the heartbeat too.
+BOOST_AUTO_TEST_CASE(VerifyCapturedRequestsAreReadPastAHeartbeat) {
+    const std::string first = captured_packet('U', "the first order");
+    const std::string heartbeat = captured_packet('R', "");
+    const std::string second = captured_packet('U', "the second order");
+    BOOST_REQUIRE_EQUAL(heartbeat.size(), sizeof(sim::traders::captured_orders::client_packet_header));
+
+    const captured_segment sent[] = {
+        { 4000, 5000, 1000, first }, { 4000, 5000, 1000 + first.size(), heartbeat },
+        { 4000, 5000, 1000 + first.size() + heartbeat.size(), second.substr(0, 4) },
+        { 4000, 5000, 1000 + first.size() + heartbeat.size() + 4, second.substr(4) } };
+    const sim::traders::CaptureRequests read(captured(sent));
+    BOOST_REQUIRE_EQUAL(read.requests().size(), 2u);
+    BOOST_CHECK_EQUAL(read.requests()[0].packet, first);
+    BOOST_CHECK_EQUAL(read.requests()[1].packet, second);
+}
+
+// Two clients and the venue's answers to one of them in one capture, their packets cut across each other: each
+// connection is read on its own, the venue's side is no client's, and the orders are in the order they were sent.
+BOOST_AUTO_TEST_CASE(VerifyCapturedConnectionsAreReadEachOnItsOwn) {
+    const std::string one = captured_packet('U', "client one's order");
+    const std::string two = captured_packet('U', "client two's order");
+    const std::string more = captured_packet('U', "client one's next");
+    const std::string answer = captured_packet('A', "the venue's answer") + captured_packet('U', "no order");
+    const captured_segment sent[] = {
+        { 4000, 5000, 1000, one.substr(0, 5) }, { 4001, 5000, 9000, two.substr(0, 7) }, { 5000, 4000, 70, answer },
+        { 4000, 5000, 1005, one.substr(5) },    { 4001, 5000, 9007, two.substr(7) },    { 4000, 5000, 1000 + one.size(), more } };
+    const sim::traders::CaptureRequests read(captured(sent));
+    BOOST_REQUIRE_EQUAL(read.requests().size(), 3u);
+    BOOST_CHECK_EQUAL(read.requests()[0].packet, one);
+    BOOST_CHECK_EQUAL(read.requests()[1].packet, two);
+    BOOST_CHECK_EQUAL(read.requests()[2].packet, more);
+    BOOST_CHECK_EQUAL(read.requests()[0].connection, read.requests()[2].connection);
+    BOOST_CHECK_NE(read.requests()[0].connection, read.requests()[1].connection);
+}
+#include "traders/Orders.hpp"
+
+// Orders read from a capture are sent as the trader's own. Two captured clients who each named their first order alike:
+// each is entered under a reference of the trader's, and one's cancel is replayed against its own order.
+BOOST_AUTO_TEST_CASE(VerifyCapturedClientsKeepTheirOwnReferences) {
+    struct recorder { std::string last; void unsequenced(const char* bytes, std::size_t length) { last.assign(bytes, length); } };
+    recorder one, two, replayed;
+    sim::traders::Orders<recorder> first(one), second(two), trader(replayed);
+    const auto replay = [&](const recorder& sent, std::size_t connection) { const auto packet = captured_packet('U', sent.last); return trader.replay(packet.data(), packet.size(), connection); };
+
+    const auto mine = first.buy(1, 100);
+    BOOST_REQUIRE_EQUAL(second.buy(1, 200), mine);
+    const auto own = replay(one, 0);
+    const auto other = replay(two, 1);
+    BOOST_REQUIRE_NE(own, 0u);
+    BOOST_REQUIRE_NE(other, 0u);
+    BOOST_REQUIRE_NE(own, other);
+    BOOST_CHECK_EQUAL(trader.entered(), 2u);
+    first.cancel(mine);
+    BOOST_CHECK_EQUAL(replay(one, 0), own);
+    BOOST_CHECK_EQUAL(trader.canceled(), 1u);
+}
 // A client logs in, enters an order, is filled by the engine and cancels what is left.
 BOOST_AUTO_TEST_CASE(gateway_admits_fills_and_cancels_an_order) {
     std::vector<std::string> sent;

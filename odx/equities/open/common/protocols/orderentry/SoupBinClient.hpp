@@ -8,13 +8,13 @@
 #include <string_view>
 #include <type_traits>
 #include "SoupBinSession.hpp"
-#include "./messages/LogoutRequest.hpp"
-#include "./messages/LoginRequestPacket.hpp"
-#include "./messages/LoginAcceptedPacket.hpp"
-#include "./messages/LoginRejectedPacket.hpp"
-#include "./messages/SequencedDataPacket.hpp"
-#include "./messages/EndOfSession.hpp"
-#include "./messages/ClientHeartbeat.hpp"
+#include "external/pts-ouch/v2.0/messages/session/LogoutRequest.hpp"
+#include "external/pts-ouch/v2.0/messages/session/LoginRequestPacket.hpp"
+#include "external/pts-ouch/v2.0/messages/session/LoginAcceptedPacket.hpp"
+#include "external/pts-ouch/v2.0/messages/session/LoginRejectedPacket.hpp"
+#include "external/pts-ouch/v2.0/messages/session/SequencedDataPacket.hpp"
+#include "external/pts-ouch/v2.0/messages/session/EndOfSession.hpp"
+#include "external/pts-ouch/v2.0/messages/session/ClientHeartbeat.hpp"
 
 namespace sim::orderentry::soupbin {
 
@@ -150,6 +150,12 @@ private:
             while (buffer_.size() - at >= sizeof(protocol::server_packet_header)) {
                 const auto* header = protocol::server_packet_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
                 const std::size_t whole = header->packet_length.get().value() + 2;
+                if (whole < sizeof(protocol::server_packet_header)) {
+                    // A frame shorter than its own header: nothing after it on this connection can be found.
+                    buffer_.clear();
+                    pending_.clear();
+                    break;
+                }
                 if (buffer_.size() - at < whole) break;
                 on_packet(static_cast<code>(header->server_packet_type.get().value()), buffer_.data() + at, whole);
                 at += whole;

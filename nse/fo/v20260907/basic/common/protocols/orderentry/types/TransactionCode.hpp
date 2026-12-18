@@ -9,7 +9,7 @@
 #include <type_traits>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
 // transaction_code
 struct transaction_code {
@@ -51,6 +51,12 @@ struct transaction_code {
         order_cancellation_request_message = 2070,
         order_confirmation_message = 2073,
         order_modification_confirmation_message = 2074,
+        order_response_message_2012 = 2012,
+        order_response_message_2042 = 2042,
+        order_response_message_2072 = 2072,
+        order_response_message_2170 = 2170,
+        order_response_message_2231 = 2231,
+        order_response_message_9002 = 9002,
         spread_order_response_message_2124 = 2124,
         spread_order_response_message_2125 = 2125,
         spread_order_response_message_2126 = 2126,
@@ -80,7 +86,7 @@ struct transaction_code {
         invalid_message_length_response_message = 2322
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 63> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 69> from_string_map = {{
         {"Asset Open Interest Message", enum_type::asset_open_interest_message},
         {"Branch Order Value Limit Update Response Message", enum_type::branch_order_value_limit_update_response_message},
         {"Broadcast Journal Vct Message", enum_type::broadcast_journal_vct_message},
@@ -108,6 +114,12 @@ struct transaction_code {
         {"Order Entry Request Message", enum_type::order_entry_request_message},
         {"Order Modification Confirmation Message", enum_type::order_modification_confirmation_message},
         {"Order Modification Request Message", enum_type::order_modification_request_message},
+        {"Order Response Message", enum_type::order_response_message_2012},
+        {"Order Response Message", enum_type::order_response_message_2042},
+        {"Order Response Message", enum_type::order_response_message_2072},
+        {"Order Response Message", enum_type::order_response_message_2170},
+        {"Order Response Message", enum_type::order_response_message_2231},
+        {"Order Response Message", enum_type::order_response_message_9002},
         {"Reset User Password Response Message", enum_type::reset_user_password_response_message},
         {"Security Master Change Message", enum_type::security_master_change_message},
         {"Security Open Price Message", enum_type::security_open_price_message},
@@ -184,6 +196,12 @@ struct transaction_code {
             case enum_type::order_cancellation_request_message: return "Order Cancellation Request Message";
             case enum_type::order_confirmation_message: return "Order Confirmation Message";
             case enum_type::order_modification_confirmation_message: return "Order Modification Confirmation Message";
+            case enum_type::order_response_message_2012: return "Order Response Message";
+            case enum_type::order_response_message_2042: return "Order Response Message";
+            case enum_type::order_response_message_2072: return "Order Response Message";
+            case enum_type::order_response_message_2170: return "Order Response Message";
+            case enum_type::order_response_message_2231: return "Order Response Message";
+            case enum_type::order_response_message_9002: return "Order Response Message";
             case enum_type::spread_order_response_message_2124: return "Spread Order Response Message";
             case enum_type::spread_order_response_message_2125: return "Spread Order Response Message";
             case enum_type::spread_order_response_message_2126: return "Spread Order Response Message";

@@ -1,44 +1,10 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
+#include "internal/matchingengine-ipc/v2026/types/CollarReference.hpp"
 #include "../cache/Required.hpp"
 
 namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-// collar_reference
-struct collar_reference {
+using ::nasdaq::nsmequities::matchingengine::ipc::v2026::collar_reference;
 
-    static constexpr const char* name = "collar_reference";
-    static constexpr std::size_t size = 8;
-    static constexpr bool is_optional = false;
-    static constexpr int exponent = -4;
-
-    using result_type = required<std::int64_t>;
-    using storage_type = result_type;
-
-    constexpr collar_reference()
-     : value{ 0 } {}
-
-    constexpr collar_reference(std::int64_t v)
-     : value{ v } {}
-
-    [[nodiscard]] constexpr result_type get() const {
-        return result_type{value};
-    }
-
-    constexpr void set(std::int64_t v) {
-        value = v;
-    }
-
-    constexpr void set(result_type value) {
-        if (value.has_value())
-            set(value.value());
-        else
-            set(0);
-    }
-
-  protected:
-    std::int64_t value;
-};
 }

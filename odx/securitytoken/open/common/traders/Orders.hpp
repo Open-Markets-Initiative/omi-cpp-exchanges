@@ -11,7 +11,7 @@
 
 namespace sim::traders {
 
-namespace protocol = ::odxodxsecuritytoken::order_entry;
+namespace protocol = ::odxsecuritytoken::order_entry;
 
 // The tags a trader writes, as Odx.OdxSecurityToken.OrderEntry.Fix.v1.1 numbers them.
 struct Tag {

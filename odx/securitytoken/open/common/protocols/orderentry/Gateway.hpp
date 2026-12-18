@@ -12,16 +12,16 @@
 #include <utility>
 #include "FixAcceptor.hpp"
 #include "../ipc/IpcBus.hpp"
-#include "../ipc/structs/NewOrderMessage.hpp"
-#include "../ipc/structs/CancelOrderMessage.hpp"
-#include "../ipc/structs/TradeMessage.hpp"
-#include "../ipc/structs/OrderCanceledMessage.hpp"
-#include "../ipc/structs/OrderEliminatedMessage.hpp"
-#include "../ipc/structs/CancelRefusedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/NewOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CancelOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderEliminatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CancelRefusedMessage.hpp"
 
 namespace sim::orderentry {
 
-namespace protocol = ::odxodxsecuritytoken::order_entry;
+namespace protocol = ::odxsecuritytoken::order_entry;
 namespace ipc_ns = ::odx::odxsecuritytoken::matchingengine::ipc::v2026;
 
 // The value a field is set with, for a mapped value that must be cast to it.
@@ -366,7 +366,7 @@ class Gateway {
 public:
     using Send = std::function<void(const char*, std::size_t)>;
 
-    // One of the venue's gateways, a gateway for each trader. Each numbers the orders it admits
+    // One of the venue's gateways, each named by the venue. Each numbers the orders it admits
     // in an interleave of its own - the k-th of n gateways k, k + n, k + 2n ... - so no two of them
     // give one number, and none has to ask another what it gave: the simulator's own scheme. A
     // gateway on its own numbers from one, as the one gateway does.

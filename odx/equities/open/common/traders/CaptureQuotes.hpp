@@ -8,9 +8,9 @@
 #include <string_view>
 #include <vector>
 #include "Capture.hpp"
-#include "../protocols/marketdata/itch/structs/PacketHeader.hpp"
-#include "../protocols/marketdata/itch/structs/MessageHeader.hpp"
-#include "../protocols/marketdata/itch/messages/OrderAddedMessage.hpp"
+#include "external/pts-itch/v2.2/structs/PacketHeader.hpp"
+#include "external/pts-itch/v2.2/structs/MessageHeader.hpp"
+#include "external/pts-itch/v2.2/messages/application/OrderAddedMessage.hpp"
 
 namespace sim::traders {
 

@@ -9,39 +9,31 @@ digraph odx {
     node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
     edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
 
-    // The outside world: what reaches the venue and what leaves it.
-    clients [label = "clients", shape = note, fillcolor = "#fdf6e3"];
-    itch_out [label = "Itch\nUdp multicast", shape = note, fillcolor = "#fdf6e3"];
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
 
     // The components, each its own process in the separated versions and its own thread in the single binary.
     gatewaymakerbasic [label = "gatewaymakerbasic\norder entry"];
     gatewaytakerbasic [label = "gatewaytakerbasic\norder entry"];
     engine [label = "engine\nmatching"];
     sequencer [label = "sequencer\nsequencer"];
-    day [label = "day\ntrading day"];
+    scheduler [label = "scheduler\ntrading day"];
     itch [label = "itch\nfeed"];
     itchtcp [label = "itchtcp\nreplay"];
-    makerbasic [label = "makerbasic\ntrader"];
-    takerbasic [label = "takerbasic\ntrader"];
 
-    // Order entry arrives over Tcp, whichever version is running.
-    clients -> gatewaymakerbasic [label = "Fix Tcp"];
-    clients -> gatewaytakerbasic [label = "Fix Tcp"];
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gatewaymakerbasic [label = "OrderEntry Fix v1.1 Tcp", dir = both];
+    participants -> gatewaytakerbasic [label = "OrderEntry Fix v1.1 Tcp", dir = both];
+    itchtcp -> marketdata [label = "Pts Itch v1.2 Tcp"];
 
-    // Between the components: a queue in one process, a ring across several, a socket across machines.
-    gatewaymakerbasic -> sequencer [label = "ipc ring"];
-    gatewaytakerbasic -> sequencer [label = "ipc ring"];
-    day -> sequencer [label = "ipc ring"];
-    sequencer -> engine [label = "ipc ring"];
-    engine -> gatewaymakerbasic [label = "ipc ring"];
-    engine -> gatewaytakerbasic [label = "ipc ring"];
-    engine -> itch [label = "ipc ring"];
-    itch -> itchtcp [label = "messages ring"];
-    gatewaymakerbasic -> makerbasic [label = "messages ring"];
-    makerbasic -> gatewaymakerbasic [label = "messages ring"];
-    gatewaytakerbasic -> takerbasic [label = "messages ring"];
-    takerbasic -> gatewaytakerbasic [label = "messages ring"];
-
-    // And out: each feed publishes and records what it is given.
-    itch -> itch_out [style = dashed];
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gatewaymakerbasic -> sequencer [label = "OpenFixGatewayInboundSequencer Ipc v2026 ring"];
+    gatewaytakerbasic -> sequencer [label = "OpenFixGatewayInboundSequencer Ipc v2026 ring"];
+    scheduler -> sequencer [label = "OpenTradingDayInboundSequencer Ipc v2026 ring"];
+    sequencer -> engine [label = "OpenInboundSequencerMatchingEngine Ipc v2026 ring"];
+    engine -> gatewaymakerbasic [label = "OpenMatchingEngineFixGateway Ipc v2026 ring"];
+    engine -> gatewaytakerbasic [label = "OpenMatchingEngineFixGateway Ipc v2026 ring"];
+    engine -> itch [label = "OpenMatchingEngineItchFeed Ipc v2026 ring"];
+    itch -> itchtcp [label = "Pts Itch v1.2 ring"];
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-// The gateway router of the NnfDirect order entry (Nse.Nnf.Router): where a box asks, over
+// The gateway router of the NnfDirect order entry (NseIndia.Nnf.Router): where a box asks, over
 // Tls, which gateway it connects to, and is handed the session key it signs on with and the keys its connection there is
 // sealed with. It answers from its gateway's boxes and names the gateway where the venue deploys it. Each connection asks
 // once, is answered once, and is closed once the answer has gone out.

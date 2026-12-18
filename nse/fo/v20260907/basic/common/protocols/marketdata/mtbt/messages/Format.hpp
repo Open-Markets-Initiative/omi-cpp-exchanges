@@ -3,17 +3,17 @@
 #include <ostream>
 #include <string_view>
 
-#include "NewOrderMessage.hpp"
-#include "OrderModificationMessage.hpp"
-#include "OrderCancellationMessage.hpp"
-#include "TradeMessage.hpp"
-#include "HeartbeatMessage.hpp"
+#include "application/NewOrderMessage.hpp"
+#include "application/OrderModificationMessage.hpp"
+#include "application/OrderCancellationMessage.hpp"
+#include "application/TradeMessage.hpp"
+#include "application/HeartbeatMessage.hpp"
 #include "../structs/StreamHeader.hpp"
 #include "../structs/Message.hpp"
 
-namespace nse::nsefo::mtbt::tbt::v7_1 {
+namespace nseindia::nsefo::mtbt::tbt::v7_1 {
 
-namespace tbt_mtbt = ::nse::nsefo::mtbt::tbt::v7_1;
+namespace tbt_mtbt = ::nseindia::nsefo::mtbt::tbt::v7_1;
 
 inline std::ostream& operator<<(std::ostream& os, const stream_header& value) {
     os << "message_length=" << value.message_length.get().value()

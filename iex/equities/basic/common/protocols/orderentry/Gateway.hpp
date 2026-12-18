@@ -15,24 +15,24 @@
 #include <vector>
 #include "FixAcceptor.hpp"
 #include "../ipc/IpcBus.hpp"
-#include "../ipc/structs/NewOrderMessage.hpp"
-#include "../ipc/structs/CancelOrderMessage.hpp"
-#include "../ipc/structs/ReplaceOrderMessage.hpp"
-#include "../ipc/structs/TradeMessage.hpp"
-#include "../ipc/structs/OrderCanceledMessage.hpp"
-#include "../ipc/structs/OrderEliminatedMessage.hpp"
-#include "../ipc/structs/OrderReplacedMessage.hpp"
+#include "protocols/ipc/structs/NewOrderMessage.hpp"
+#include "protocols/ipc/structs/CancelOrderMessage.hpp"
+#include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
+#include "protocols/ipc/structs/TradeMessage.hpp"
+#include "protocols/ipc/structs/OrderCanceledMessage.hpp"
+#include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
+#include "protocols/ipc/structs/OrderReplacedMessage.hpp"
 
 namespace sim::orderentry {
 
-namespace protocol = ::iexiexequities::order_entry;
+namespace protocol = ::iexequities::order_entry;
 namespace ipc_ns = ::iex::iexequities::basicmatchingengine::ipc::v2026;
 
 // The value a field is set with, for a mapped value that must be cast to it.
 template <typename Field>
 using value_of = std::remove_cvref_t<decltype(std::declval<const Field&>().get().value())>;
 
-// The tags the gateway reads and writes, as Iex.IexEquities.OrderEntry.Fix.v2.91 numbers them.
+// The tags the gateway reads and writes, as Iex.IexEquities.OrderEntry.Fix.v3.12 numbers them.
 struct Tag {
     static constexpr std::uint32_t Account = 1;
     static constexpr std::uint32_t AvgPrice = 6;
@@ -113,7 +113,7 @@ inline std::uint64_t liable(std::uint64_t size, const Order& order) {
     return size > executed ? size - executed : 0;
 }
 
-// NewOrderSingle -> new_order_message  (IexEquities.Basic.Ipc.Transforms.xml: fix_new_order)
+// NewOrderSingle -> new_order_message  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_new_order)
 inline ipc_ns::new_order_message to_fix_new_order(std::string_view m, const Order& order) {
     (void)m;
     (void)order;
@@ -129,7 +129,7 @@ inline ipc_ns::new_order_message to_fix_new_order(std::string_view m, const Orde
     return out;
 }
 
-// OrderCancelRequest -> cancel_order_message  (IexEquities.Basic.Ipc.Transforms.xml: fix_cancel_order)
+// OrderCancelRequest -> cancel_order_message  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_cancel_order)
 inline ipc_ns::cancel_order_message to_fix_cancel_order(std::string_view m, const Order& order) {
     (void)m;
     (void)order;
@@ -140,7 +140,7 @@ inline ipc_ns::cancel_order_message to_fix_cancel_order(std::string_view m, cons
     return out;
 }
 
-// OrderCancelReplaceRequest -> replace_order_message  (IexEquities.Basic.Ipc.Transforms.xml: fix_replace_order)
+// OrderCancelReplaceRequest -> replace_order_message  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_replace_order)
 inline ipc_ns::replace_order_message to_fix_replace_order(std::string_view m, const Order& order) {
     (void)m;
     (void)order;
@@ -157,7 +157,7 @@ inline ipc_ns::replace_order_message to_fix_replace_order(std::string_view m, co
     return out;
 }
 
-// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_order_new)
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_order_new)
 inline void to_fix_order_new(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -185,7 +185,7 @@ inline void to_fix_order_new(protocol::Writer& out, std::string_view m, const Or
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
 }
 
-// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_invalid_clordid)
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_invalid_clordid)
 inline void to_fix_invalid_clordid(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -216,7 +216,7 @@ inline void to_fix_invalid_clordid(protocol::Writer& out, std::string_view m, co
     out.put(Tag::Text, std::string_view{"Duplicate ClOrdID"});
 }
 
-// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_invalid_quantity)
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_invalid_quantity)
 inline void to_fix_invalid_quantity(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -247,7 +247,7 @@ inline void to_fix_invalid_quantity(protocol::Writer& out, std::string_view m, c
     out.put(Tag::Text, std::string_view{"Order exceeds limit"});
 }
 
-// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_invalid_side)
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_invalid_side)
 inline void to_fix_invalid_side(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -278,7 +278,7 @@ inline void to_fix_invalid_side(protocol::Writer& out, std::string_view m, const
     out.put(Tag::Text, std::string_view{"Invalid side"});
 }
 
-// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_invalid_symbol)
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_invalid_symbol)
 inline void to_fix_invalid_symbol(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -309,7 +309,7 @@ inline void to_fix_invalid_symbol(protocol::Writer& out, std::string_view m, con
     out.put(Tag::Text, std::string_view{"Unknown symbol"});
 }
 
-// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_invalid_price)
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_invalid_price)
 inline void to_fix_invalid_price(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -340,7 +340,7 @@ inline void to_fix_invalid_price(protocol::Writer& out, std::string_view m, cons
     out.put(Tag::Text, std::string_view{"Limit order without a price"});
 }
 
-// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_rejected_type)
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_rejected_type)
 inline void to_fix_rejected_type(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -371,7 +371,7 @@ inline void to_fix_rejected_type(protocol::Writer& out, std::string_view m, cons
     out.put(Tag::Text, std::string_view{"Order type not accepted"});
 }
 
-// NewOrderSingle -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_rejected_time_in_force)
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_rejected_time_in_force)
 inline void to_fix_rejected_time_in_force(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -402,7 +402,7 @@ inline void to_fix_rejected_time_in_force(protocol::Writer& out, std::string_vie
     out.put(Tag::Text, std::string_view{"Time in force not accepted"});
 }
 
-// trade_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_filled_resting)
+// trade_message -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_filled_resting)
 inline void to_fix_filled_resting(protocol::Writer& out, const ipc_ns::trade_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -436,7 +436,7 @@ inline void to_fix_filled_resting(protocol::Writer& out, const ipc_ns::trade_mes
     out.put(Tag::LastLiquidityInd, std::string_view{"1"});
 }
 
-// trade_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_partially_filled_resting)
+// trade_message -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_partially_filled_resting)
 inline void to_fix_partially_filled_resting(protocol::Writer& out, const ipc_ns::trade_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -470,7 +470,7 @@ inline void to_fix_partially_filled_resting(protocol::Writer& out, const ipc_ns:
     out.put(Tag::LastLiquidityInd, std::string_view{"1"});
 }
 
-// trade_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_filled_aggressor)
+// trade_message -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_filled_aggressor)
 inline void to_fix_filled_aggressor(protocol::Writer& out, const ipc_ns::trade_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -504,7 +504,7 @@ inline void to_fix_filled_aggressor(protocol::Writer& out, const ipc_ns::trade_m
     out.put(Tag::LastLiquidityInd, std::string_view{"2"});
 }
 
-// trade_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_partially_filled_aggressor)
+// trade_message -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_partially_filled_aggressor)
 inline void to_fix_partially_filled_aggressor(protocol::Writer& out, const ipc_ns::trade_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -538,7 +538,7 @@ inline void to_fix_partially_filled_aggressor(protocol::Writer& out, const ipc_n
     out.put(Tag::LastLiquidityInd, std::string_view{"2"});
 }
 
-// order_canceled_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_canceled)
+// order_canceled_message -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_canceled)
 inline void to_fix_canceled(protocol::Writer& out, const ipc_ns::order_canceled_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -568,7 +568,7 @@ inline void to_fix_canceled(protocol::Writer& out, const ipc_ns::order_canceled_
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
 }
 
-// order_eliminated_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_eliminated)
+// order_eliminated_message -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_eliminated)
 inline void to_fix_eliminated(protocol::Writer& out, const ipc_ns::order_eliminated_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -598,7 +598,7 @@ inline void to_fix_eliminated(protocol::Writer& out, const ipc_ns::order_elimina
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
 }
 
-// order_replaced_message -> ExecutionReport  (IexEquities.Basic.Ipc.Transforms.xml: fix_replaced)
+// order_replaced_message -> ExecutionReport  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_replaced)
 inline void to_fix_replaced(protocol::Writer& out, const ipc_ns::order_replaced_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
@@ -629,7 +629,7 @@ inline void to_fix_replaced(protocol::Writer& out, const ipc_ns::order_replaced_
     out.put(Tag::OrigClOrdID, std::string_view{order.replaced_reference});
 }
 
-// OrderCancelRequest -> OrderCancelReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_cancel_unknown)
+// OrderCancelRequest -> OrderCancelReject  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_cancel_unknown)
 inline void to_fix_cancel_unknown(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
     (void)m;
     (void)order;
@@ -643,7 +643,7 @@ inline void to_fix_cancel_unknown(protocol::Writer& out, std::string_view m, con
     out.put(Tag::Text, std::string_view{"Unknown order"});
 }
 
-// OrderCancelRequest -> OrderCancelReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_cancel_too_late)
+// OrderCancelRequest -> OrderCancelReject  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_cancel_too_late)
 inline void to_fix_cancel_too_late(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
     (void)m;
     (void)order;
@@ -657,7 +657,7 @@ inline void to_fix_cancel_too_late(protocol::Writer& out, std::string_view m, co
     out.put(Tag::Text, std::string_view{"Too late to cancel"});
 }
 
-// OrderCancelReplaceRequest -> OrderCancelReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_replace_unknown)
+// OrderCancelReplaceRequest -> OrderCancelReject  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_replace_unknown)
 inline void to_fix_replace_unknown(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
     (void)m;
     (void)order;
@@ -671,7 +671,7 @@ inline void to_fix_replace_unknown(protocol::Writer& out, std::string_view m, co
     out.put(Tag::Text, std::string_view{"Unknown order"});
 }
 
-// OrderCancelReplaceRequest -> OrderCancelReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_replace_too_late)
+// OrderCancelReplaceRequest -> OrderCancelReject  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_replace_too_late)
 inline void to_fix_replace_too_late(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
     (void)m;
     (void)order;
@@ -685,7 +685,7 @@ inline void to_fix_replace_too_late(protocol::Writer& out, std::string_view m, c
     out.put(Tag::Text, std::string_view{"Too late to cancel"});
 }
 
-// OrderCancelReplaceRequest -> OrderCancelReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_replace_unmatched)
+// OrderCancelReplaceRequest -> OrderCancelReject  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_replace_unmatched)
 inline void to_fix_replace_unmatched(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
     (void)m;
     (void)order;
@@ -699,7 +699,7 @@ inline void to_fix_replace_unmatched(protocol::Writer& out, std::string_view m, 
     out.put(Tag::Text, std::string_view{"Must match original order"});
 }
 
-// a message no request maps -> BusinessMessageReject  (IexEquities.Basic.Ipc.Transforms.xml: fix_unhandled_message)
+// a message no request maps -> BusinessMessageReject  (Iex.IexEquities.Equities.Basic.Fix.Transforms.xml: fix_unhandled_message)
 inline void to_fix_unhandled_message(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
     (void)m;
     (void)order;
@@ -717,7 +717,7 @@ class Gateway {
 public:
     using Send = std::function<void(const char*, std::size_t)>;
 
-    // One of the venue's gateways, a gateway for each client. Each numbers the orders it admits
+    // One of the venue's gateways, each named by the venue. Each numbers the orders it admits
     // in an interleave of its own - the k-th of n gateways k, k + n, k + 2n ... - so no two of them
     // give one number, and none has to ask another what it gave: the simulator's own scheme. A
     // gateway on its own numbers from one, as the one gateway does.

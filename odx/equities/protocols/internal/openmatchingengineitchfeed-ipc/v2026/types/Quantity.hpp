@@ -1,0 +1,10 @@
+#pragma once
+
+#include "internal/matchingengine-ipc/v2026/types/Quantity.hpp"
+#include "../cache/Required.hpp"
+
+namespace odx::odxequities::openmatchingengineitchfeed::ipc::v2026 {
+
+using ::odx::odxequities::matchingengine::ipc::v2026::quantity;
+
+}

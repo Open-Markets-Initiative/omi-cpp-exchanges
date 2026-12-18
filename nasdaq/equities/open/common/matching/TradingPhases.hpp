@@ -15,7 +15,7 @@ namespace matching {
 // The phases the chart states. The day starts in the first of them.
 enum class Phase : std::uint8_t { Continuous };
 // Why a phase refuses an order, where the chart says: each word its refusals give.
-enum class Reason : std::uint8_t { Lifetime, Type, Slid, FatFinger, LimitProtection };
+enum class Reason : std::uint8_t { Lifetime, Type, Tick, Midpoint, Slid, FatFinger, LimitProtection };
 
 // The trading day. An order is given to the phase the venue is in, which
 // crosses it, takes it out of the book, or refuses it, as the chart says.
@@ -44,7 +44,7 @@ public:
 
     void on_new_order(Order order) {
         switch (phase_) {
-            case Phase::Continuous: if (order.lifetime == matching::Lifetime::Timed) { on_refused_(order, Reason::Lifetime); return; } if ((order.price == market(order.side) && order.peg == matching::Peg::None)) { on_refused_(order, Reason::Type); return; } if (fat_fingered(order)) { on_refused_(order, Reason::FatFinger); return; } if (unprotected(order)) { on_refused_(order, Reason::LimitProtection); return; } if (order.withdraws && engine_.slides(order)) { on_refused_(order, Reason::Slid); return; } engine_.on_new_order(order); return;
+            case Phase::Continuous: if (order.lifetime == matching::Lifetime::Timed) { on_refused_(order, Reason::Lifetime); return; } if ((order.price == market(order.side) && order.peg == matching::Peg::None)) { on_refused_(order, Reason::Type); return; } if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if ((order.lifetime == matching::Lifetime::Timed ? order.expires : std::numeric_limits<std::int64_t>::max()) <= now_) { on_refused_(order, Reason::Lifetime); return; } if (engine_.no_midpoint(order)) { on_refused_(order, Reason::Midpoint); return; } if (fat_fingered(order)) { on_refused_(order, Reason::FatFinger); return; } if (unprotected(order)) { on_refused_(order, Reason::LimitProtection); return; } if (order.withdraws && engine_.slides(order)) { on_refused_(order, Reason::Slid); return; } engine_.on_new_order(order); return;
         }
     }
 
@@ -65,6 +65,16 @@ public:
         return false;
     }
 
+    // A reduce carrying the order's marking as of it - OUCH 5.0's Modify Order may re-mark a sell a short sale or
+    // back: the order is lowered, then the engine takes the marking, in any phase, and one it cancels for it (Nasdaq
+    // Equity 4, Rule 4763(e)(3)) is canceled for what the reduce left of it, which its owner was told it has.
+    // JUDGEMENT: the marking is taken even where the phase refuses the reduce.
+    bool on_reduce_marked(std::uint64_t id, std::uint64_t qty, bool short_sale) {
+        const bool known = on_reduce(id, qty);
+        engine_.remark(id, short_sale);
+        return known;
+    }
+
     // A replace: the order as it now stands, under the id it already has. It is taken
     // out and given again as the phase it arrives in says, so it loses its place; one
     // that was not in the book to take out is refused.
@@ -76,7 +86,7 @@ public:
     // as it rests.
     void on_replace(Order order, [[maybe_unused]] std::uint64_t replaced) {
         switch (phase_) {
-            case Phase::Continuous: if (fat_fingered(order)) { on_refused_(order, Reason::FatFinger); return; } if (unprotected(order)) { on_refused_(order, Reason::LimitProtection); return; } if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
+            case Phase::Continuous: if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (fat_fingered(order)) { on_refused_(order, Reason::FatFinger); return; } if (unprotected(order)) { on_refused_(order, Reason::LimitProtection); return; } if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
         }
     }
 
@@ -115,6 +125,7 @@ private:
     bool unprotected(const Order& o) const {
         if (o.price == market(o.side)) return false;   // a market order is no limit order, nor a peg stating no limit
         if (o.peg != Peg::None && (o.peg != Peg::Midpoint || o.discretion != 0)) return false;
+        if (o.instruction == Instruction::Sweep) return false;   // "LOP does not apply to ... Intermarket Sweep Orders"
         const auto reference = engine_.quoted(o.side == Side::Buy ? Side::Sell : Side::Buy);
         if (!reference) return false;   // no established reference price
         if (o.side == Side::Sell && *reference <= 5000) return false;   // a bid at or below which a sell is not held to it

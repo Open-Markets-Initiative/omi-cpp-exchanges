@@ -43,7 +43,7 @@ case "${answer[2]:-}" in
         85) why="The message's type is no request market operations takes" ;;
         82) why="The reason is none the venue breaks a match for" ;;
         77) why="The message's length is not its type's" ;;
-        67) why="The change named is none the venue's schedule makes" ;;
+        67) why="The change named is none the venue's schedule makes, or its Ipc codes none of" ;;
         esac
         echo "refused: $why"; exit 1 ;;
     *) echo "no answer"; exit 1 ;;

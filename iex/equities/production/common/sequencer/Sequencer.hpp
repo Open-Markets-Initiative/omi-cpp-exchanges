@@ -140,11 +140,16 @@ private:
     }
 
     // One message put in order: stamped with its place and the time, and handed on.
-    // An operator's adjustment of the schedule it holds is applied where it is read among them, and handed on to nothing.
+    // An operator's adjustment of the schedule it holds is applied where it is read among them, then put in order as any is.
+    // An operator's change is made by that schedule where it is read - its Phase Request put in order first - then put in order as any is.
     void sequence(std::string_view message) {
         if (const auto adjusted = sim::adjustment(message)) {   // the schedule adjusted, as market operations asks
             schedule_.adjust(adjusted->first, adjusted->second);
-            return;
+        }
+        if (const auto made = sim::made_change(message)) {   // an operator's change made now, as market operations asks
+            making_ = true;
+            schedule_.make(made->change, made->reason, made->instrument);
+            making_ = false;
         }
         frame_.assign(message.data(), message.size());
         if (frame_.size() >= 3 + sizeof(ipc_ns::instrument_message) && frame_[2] == IpcType::Instrument) {
@@ -168,6 +173,7 @@ private:
     Scheduling    schedule_;       // the venue's schedule, put in order as it comes due
     Asks          asks_;           // what the startup run asks of it, made on the next pass
     std::function<void()> start_;  // a served schedule's start, made once every instrument is in order
+    bool          making_ = false; // is the schedule making an operator's change, whose Phase Request is never one asked again
 };
 
 }

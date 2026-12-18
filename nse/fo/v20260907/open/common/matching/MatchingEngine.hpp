@@ -21,6 +21,10 @@ enum class Side : std::uint8_t { Buy, Sell };
 //   Date      — until the session of a date it names ends
 enum class Lifetime : std::uint8_t { Session, Canceled, Immediate, Date };
 
+// Why the engine eliminated an order, where the day says: Unstated is as its time in force or
+// its cross says, and each other is the reason a change of phase gave.
+enum class Elimination : std::uint8_t { Unstated, Bounded };
+
 struct Order {
     std::uint64_t id;
     Side          side;
@@ -30,7 +34,10 @@ struct Order {
     std::uint64_t floor = 0;   // the size it shows at a time, where it keeps the rest behind it: a reserve order's
     std::uint64_t display = 0;   // what of it the book shows now, where it shows a floor
     std::uint64_t renamed = 0;   // the id it stood under before what it shows was refreshed, as it is told resting again; 0 otherwise
+    Elimination   eliminated = Elimination::Unstated;   // why the engine eliminated it, where the day gave a reason
     bool          traded_arriving = false;   // a replacement told replaced having traded as it arrived
+    bool          published = false;   // was the feed told of it
+    bool          carried = false;   // a market order the book rested what was left of, as a limit order
     std::int64_t  trigger = 0;   // the price the book's last trade is to reach before it is released into the book, held aside until then; 0 for none
 };
 
@@ -58,6 +65,7 @@ struct Trade {
     // aggressor_id is the buy side and resting_id the sell side, and price is the one it crossed at.
     Cross         cross = Cross::None;
     std::uint64_t replaced = 0;   // the order a replacement replaced, on its first fill as it arrives where the book showed that order; 0 on any other
+    Side          aggressor_side = Side::Buy;   // the side of aggressor_id: the arriving order's, and the buy side of an uncross
 };
 
 // What an auction would cross at now: the price, how much would trade there, what would be left
@@ -91,11 +99,8 @@ struct Ticks {
     // The price midway between two, given their sum, rounded twice: to a price, then to the tick, an
     // even split down: 154.90 and 155.00 cross at 154.90 where the tick is 0.10. Half a price goes up
     // where the two leave nothing over, and down where buyers are over at one and sellers at the
-    // other (`both`). Saudi Exchange's Procedures round 1.055 to 1.06 in their Table 4, which is the
-    // second case; its feed says otherwise. Of the 32 auctions an average decided on its 2026-06-22,
-    // 10-29, 11-03 and 11-05 ITCH days whose whole book the feed showed, four fell on half a price:
-    // 15.715 said 15.72 and 22.445 said 22.45 with nothing over, 9.075 said 9.07 and 9.825 said 9.82
-    // with both. Two each way: measured, and to be measured again on every day captured.
+    // other (`both`), as the venue's feed rounds it, where a written example may round the second
+    // case up.
     std::int64_t midway(std::int64_t sum, bool both) const {
         const std::int64_t middle = sum >= 0 ? (sum + (both ? 0 : 1)) / 2 : sum / 2;
         const auto [start, size] = at(middle);
@@ -143,6 +148,26 @@ struct IgnoreReplace {
     void operator()(std::uint64_t, const Order&) const {}
 };
 
+
+// How far either side of a price, in steps by that price: above each step's price, up to the next one's, so many hundredths of a
+// percent of the price, or an amount. Every price up to the second step's is in the first.
+struct PriceRange {
+    struct Step {
+        std::int64_t above;
+        std::int64_t hundredths;   // of a percent of the price; 0 where the step is an amount
+        std::int64_t amount;
+    };
+    std::vector<Step> steps;
+
+    std::int64_t of(std::int64_t price) const {
+        if (steps.empty()) return 0;
+        const Step* in = &steps.front();
+        for (const Step& step : steps) {
+            if (price > step.above) in = &step;
+        }
+        return in->hundredths > 0 ? price * in->hundredths / 10000 : in->amount;   // a part of a price unit is dropped: within it
+    }
+};
 // Continuous price-time-priority matching engine for one instrument.
 //   on_trade(Trade)             — a fill was generated (aggressor vs resting)
 //   on_rest(const Order&)       — residual quantity now rests in the book
@@ -172,14 +197,22 @@ public:
 
 
     void on_new_order(Order order) {
+        if (replacing_ != 0) { order.published = replaced_published_; }   // the feed holds it where it held the order replaced
         if (order.trigger != 0) { stop(order); return; }   // held aside until the book's last trade reaches its trigger
         const Settling settling{ *this };   // once it is done with the book, the stops its trades reached are released
         if (replacing_ == 0) on_accepted_(order);   // taken, before anything it makes of it - a replacement is said as the replace
+        if (replacing_ == 0) { publish(order); }   // the feed is told of it ahead of anything it trades
+        else { publishing_ = !order.published; }   // one the feed does not hold is told once its replace is
+        const std::int64_t reach = order.price == market(order.side) ? market_bound(order.side) : order.price;   // how far it may trade: a market order within its range of the last trade
         if (order.side == Side::Buy)
-            cross(order, asks_, [&](std::int64_t level) { return level <= order.price; });
+            cross(order, asks_, [&](std::int64_t level) { return level <= reach; });
         else
-            cross(order, bids_, [&](std::int64_t level) { return level >= order.price; });
+            cross(order, bids_, [&](std::int64_t level) { return level >= reach; });
 
+        if (order.qty > 0 && order.price == market(order.side)) {
+            if (order.side == Side::Buy ? !asks_.empty() : !bids_.empty()) { order.eliminated = Elimination::Bounded; }   // every order opposite lies beyond its bound: what is left goes
+            else if (!(order.lifetime == Lifetime::Immediate)) { passivate(order); return; }
+        }
         if (order.qty == 0) return;
         if (order.lifetime == Lifetime::Immediate || order.price == market(order.side)) {   // never to rest: what is left goes
             if (replacing_ != 0) { replaced(order); }   // a replacement that traded nothing: its replace told first
@@ -288,8 +321,10 @@ public:
     // what it is to disclose from now on: it keeps its place and its id, unless the book would show
     // more of it than it does. False, and nothing changes, when no such order rests at that price
     // or the replace does more than that.
-    bool lower(std::uint64_t id, std::uint64_t now, std::int64_t price, std::uint64_t qty, std::uint64_t floor) {
-        return lowered(bids_, id, now, price, qty, floor) || lowered(asks_, id, now, price, qty, floor);
+    // One changing only the order's duration - at that price, for no more than its quantity - keeps
+    // its place too, taking the duration the replacement (by) states; one never to rest does not.
+    bool lower(std::uint64_t id, std::uint64_t now, std::int64_t price, std::uint64_t qty, std::uint64_t floor, const Order& by) {
+        return lowered(bids_, id, now, price, qty, floor, by) || lowered(asks_, id, now, price, qty, floor, by);
     }
 
     // A replace, raised as one event: the order replaced, as what of it now rests. Its old order is
@@ -298,10 +333,11 @@ public:
     // such order rests.
     bool take_replaced(std::uint64_t id) {
         Order removed{};
-        if (unstop(id, removed)) { replacing_ = id; told_replaced_ = 0; return true; }   // held aside by its trigger, which the book never showed
+        if (unstop(id, removed)) { replacing_ = id; told_replaced_ = 0; replaced_published_ = false; return true; }   // held aside by its trigger, which the book never showed
         if (!erase(bids_, id, removed) && !erase(asks_, id, removed)) return false;
         replacing_ = id;
         told_replaced_ = id;   // named on the replacement's first fill as it arrives: the book shows every order
+        replaced_published_ = removed.published;
         return true;
     }
 
@@ -312,21 +348,26 @@ public:
         order.qty = 0;
         const std::uint64_t id = replacing_;
         replacing_ = 0;
+        publishing_ = false;   // nothing of it is left to tell the feed of
         on_replaced_(id, order);
     }
 
     // A replacement that trades as it arrives, told replaced ahead of its first fill, as an order accepted is
     // told before anything made of it: all of it, as it arrived, said to have traded - its first fill names the
-    // order it replaced, which its feed deletes ahead of the fills. What it then rests is told as any order
-    // resting, which its feed publishes as a new order.
-    void acknowledge_replaced(const Order& in) {
+    // order it replaced. Its feed modifies the order it holds ahead of the fills, and is told of one it does
+    // not hold.
+    void acknowledge_replaced(Order& in) {
         Order told = in;
         told.traded_arriving = true;
         told.floor = 0;   // it has posted nothing: told whole, not at a floor's worth
         const std::uint64_t id = replacing_;
         replacing_ = 0;
         on_replaced_(id, told);
+        if (publishing_) { publishing_ = false; publish(in); }   // the feed did not hold the order replaced: it is told of this one
     }
+
+    // The last price the book traded at, as an order arrived or in a cross, 0 before it has.
+    std::int64_t traded() const { return traded_; }
 
     // The ticks this book's prices step by - its instrument's tick table - which an auction's
     // average is rounded to and a market order sweeps through. A book handed none steps by one.
@@ -373,6 +414,7 @@ public:
             const std::uint64_t id = replacing_;
             replacing_ = 0;
             on_replaced_(id, told);
+            order.published = false;   // the feed holds it no more, where it did
         }
         if (reached(order)) { release(order); settle(); }
         else stops_.push_back(order);
@@ -403,11 +445,17 @@ public:
     void release(Order order) {
         if (on_triggered_) on_triggered_(order);
         order.trigger = 0;
+        publish(order);   // in the book's trading now
+        const std::int64_t reach = order.price == market(order.side) ? market_bound(order.side) : order.price;   // how far it may trade: a market order within its range of the last trade
         if (order.side == Side::Buy)
-            cross(order, asks_, [&](std::int64_t level) { return level <= order.price; });
+            cross(order, asks_, [&](std::int64_t level) { return level <= reach; });
         else
-            cross(order, bids_, [&](std::int64_t level) { return level >= order.price; });
+            cross(order, bids_, [&](std::int64_t level) { return level >= reach; });
         if (order.qty == 0) return;
+        if (order.qty > 0 && order.price == market(order.side)) {
+            if (order.side == Side::Buy ? !asks_.empty() : !bids_.empty()) { order.eliminated = Elimination::Bounded; }   // every order opposite lies beyond its bound: what is left goes
+            else if (!(order.lifetime == Lifetime::Immediate)) { passivate(order); return; }
+        }
         if (order.lifetime == Lifetime::Immediate || order.price == market(order.side)) on_eliminated_(order);   // never to rest: what is left goes
         else rest(order);
     }
@@ -441,11 +489,80 @@ public:
     std::deque<Order> stops_;          // held aside by a trigger, in the order they were entered
     std::int64_t      stop_last_ = 0;  // the book's last trade, 0 before it has traded
     bool              settling_ = false;
+
+    // Publication. The feed is told of an order once, as it enters the book's trading and ahead of anything it
+    // trades. A market order is not told, nor one held aside by its trigger until it is released, nor what an
+    // auction collects until the auction has ended, when what it left is told. An order says whether the feed was
+    // told of it (published), so what becomes of one that was not can be kept from the feed too.
+
+    // How the owner is told an order enters the book's trading.
+    void published(std::function<void(const Order&)> told) { on_published_ = told; }
+
+    // An order told to the feed as it posts, showing its floor where it has one: once, and never one at the market price.
+    void publish(Order& order) {
+        if (order.published || order.price == market(order.side)) { return; }
+        order.published = true;
+        if (on_published_) { on_published_(posted(order)); }
+    }
+
+    // What an auction left of the orders it collected, told to the feed as the auction ends: the bids from the best
+    // down, then the asks from the best up, each price in time order, as each now stands.
+    void publish_collected() {
+        for (auto& [level, orders] : bids_) { for (Order& order : orders) { publish_resting(order); } }
+        for (auto& [level, orders] : asks_) { for (Order& order : orders) { publish_resting(order); } }
+    }
+
+    void publish_resting(Order& order) {
+        if (order.published || order.price == market(order.side)) { return; }
+        order.published = true;
+        if (on_published_) { on_published_(order); }
+    }
+
+    std::function<void(const Order&)> on_published_;
+    bool replaced_published_ = false;   // did the feed hold the order a replace takes the place of
+    bool publishing_ = false;           // is a replacement the feed does not hold to be told to it, once its replace is told
+
+    // How far from the book's last trade a market order may trade, its instrument's own.
+    void market_range(PriceRange range) { market_range_ = std::move(range); }
+
+    // The furthest price a market order may trade at: that range above the last trade for a buy and below it for a
+    // sell.
+    std::int64_t market_bound(Side side) const {
+        const std::int64_t range = market_range_.of(traded_);
+        return side == Side::Buy ? traded_ + range : traded_ - range;
+    }
+
+    // What is left of a market order, nothing left opposite it: it rests at the best price of its own side, or at the last
+    // trade's where that side is empty too, behind every order already there, its owner told the price it was given and the
+    // feed of it as an order entering then.
+    void passivate(Order order) {
+        const bool empty = order.side == Side::Buy ? bids_.empty() : asks_.empty();
+        order.price = empty ? traded_ : order.side == Side::Buy ? bids_.begin()->first : asks_.begin()->first;
+        order.carried = true;   // entered as a market order still: lowered, it loses its place
+        if (replacing_ != 0) { rest(order); return; }   // a replacement that traded nothing: its replace says the price
+        order.published = false;   // the feed holds none of a market order
+        auto& queue = order.side == Side::Buy ? bids_[order.price] : asks_[order.price];
+        queue.push_back(posted(order));
+        on_replaced_(order.id, queue.back());
+        publish_resting(queue.back());
+    }
+
+    PriceRange market_range_;
+    // How far a stop's limit price may be from its trigger price, its instrument's own, in steps by the trigger price.
+    void stop_range(PriceRange range) { stop_range_ = std::move(range); }
+
+    // Is a stop's limit price further from its trigger price than that? One stating no limit price is held to none.
+    bool trigger_distant(const Order& o) const {
+        if (o.trigger == 0 || o.price == market(o.side)) return false;
+        return (o.price > o.trigger ? o.price - o.trigger : o.trigger - o.price) > stop_range_.of(o.trigger);
+    }
+
+    PriceRange stop_range_;
     // An order held without crossing: an auction collects, and nothing trades until it uncrosses.
     // The book may stand crossed while it does.
     // An order never to rest has nothing it could trade with as it arrives, so it is eliminated - the
     // simulator's reading of a time in force no venue document here states for an auction.
-    void hold(Order order) { if (replacing_ == 0) on_accepted_(order); if (order.lifetime == Lifetime::Immediate) on_eliminated_(order); else rest(order); }
+    void hold(Order order) { if (replacing_ != 0) { order.published = replaced_published_; } if (replacing_ == 0) on_accepted_(order); if (order.lifetime == Lifetime::Immediate) on_eliminated_(order); else rest(order); }
 
     // The price an auction would cross at now, inside the band [floor, ceiling]. Of every price an
     // order is limited to - one beyond the band at the limit it is willing at, a buy above the
@@ -457,12 +574,9 @@ public:
     //   sellers are,
     //   then the nearest the reference price,
     //   then the higher price.
-    // Checked against a venue's feed rather than assumed. Over one captured trading day, wherever the
-    // book its feed showed was all the auction held, this is the price and quantity it published in
-    // 9,481 of 9,484 indicatives (opening, intraday and closing; band 10% of the reference, rounded
-    // in to a tick). Two that differ balance exactly, with no surplus to press either way, and the
-    // venue's choice between those prices is not this rule's; the third is not explained. One day
-    // was not enough to say more.
+    // Held to the venue's published indicatives rather than assumed (opening, intraday and closing;
+    // band 10% of the reference, rounded in to a tick). Where two prices balance exactly, with no
+    // surplus to press either way, the venue's choice between them is not this rule's.
     Indicative indicative(std::int64_t reference,
                           std::int64_t floor   = std::numeric_limits<std::int64_t>::min(),
                           std::int64_t ceiling = std::numeric_limits<std::int64_t>::max()) const {
@@ -516,6 +630,7 @@ public:
             const std::uint64_t fill = std::min({ buy.qty, sell.qty, left });
 
             on_trade_(Trade{ buy.id, sell.id, at.price, fill, ++matches_, cross });
+            traded_ = at.price;   // the last price it traded at, which a cross's price may be tested against
             stop_last_ = at.price;   // the book's last trade, which a stop's trigger is reached by
             buy.qty  -= fill;
             sell.qty -= fill;
@@ -534,8 +649,11 @@ public:
     // An order that may trade only at one price - trade at last, at the closing auction's: it
     // crosses what rests at exactly that price, and the rest of it rests there.
     void on_new_order_at(Order order, std::int64_t price) {
+        if (replacing_ != 0) { order.published = replaced_published_; }   // the feed holds it where it held the order replaced
         if (replacing_ == 0) on_accepted_(order);   // taken, before anything it makes of it - a replacement is said as the replace
         order.price = price;
+        if (replacing_ == 0) { publish(order); }   // the feed is told of it ahead of anything it trades
+        else { publishing_ = !order.published; }   // one the feed does not hold is told once its replace is
         if (order.side == Side::Buy)
             cross(order, asks_, [&](std::int64_t level) { return level == price; });
         else
@@ -567,9 +685,11 @@ private:
                 } else {
                     tell_held();
                     held_trade_ = Trade{ in.id, resting.id, best->first, fill, ++matches_ };
+                    held_trade_.aggressor_side = in.side;   // which side took it
                     if (replacing_ != 0) { held_trade_.replaced = told_replaced_; acknowledge_replaced(in); }   // a replacement's first fill as it arrives: the replace told first, and the fill naming the order it replaced
                     held_ = true;
                 }
+                traded_ = best->first;   // the last price it traded at, which a cross's price may be tested against
                 stop_last_ = best->first;   // the book's last trade, which a stop's trigger is reached by
                 in.qty -= fill;
                 resting.qty -= fill;
@@ -590,6 +710,7 @@ private:
         const std::uint64_t id = replacing_;
         replacing_ = 0;
         on_replaced_(id, o);
+        if (publishing_) { publishing_ = false; publish_resting(o.side == Side::Buy ? bids_[o.price].back() : asks_[o.price].back()); }   // the feed did not hold the order replaced: it is told of this one
     }
 
     template <typename Book>
@@ -609,13 +730,15 @@ private:
     }
 
     template <typename Book>
-    bool lowered(Book& book, std::uint64_t id, std::uint64_t now, std::int64_t price, std::uint64_t qty, std::uint64_t floor) {
+    bool lowered(Book& book, std::uint64_t id, std::uint64_t now, std::int64_t price, std::uint64_t qty, std::uint64_t floor, const Order& by) {
         (void)now;   // it keeps its own id
         const auto level = book.find(price);
         if (level == book.end()) return false;
         for (auto& o : level->second) {
             if (o.id != id) continue;
-            if (qty == 0 || qty >= o.qty) return false;
+            if (o.carried || o.price == market(o.side)) { return false; }   // entered as a market order: any change of its quantity gives it a new place
+            if (qty == 0 || qty > o.qty) return false;   // more than it holds loses its place
+            if (by.lifetime == Lifetime::Immediate) return false;   // one never to rest is given as any replace is
             const std::uint64_t part = floor >= qty ? 0 : floor;   // none, or all of it, shows it whole
             if (part != o.floor) {
                 const std::uint64_t shows = part > 0 ? part : qty;
@@ -625,6 +748,7 @@ private:
             }
             o.qty = qty;
             if (o.floor > 0 && o.qty <= o.display) { o.floor = 0; o.display = 0; }   // nothing behind it now: it stands as any shown order
+            o.lifetime = by.lifetime;   // the duration the replace states: its time in force
             on_replaced_(id, o);
             return true;
         }
@@ -648,4 +772,5 @@ private:
     std::int64_t  daily_reference_ = 0;
     std::int64_t  daily_lower_ = std::numeric_limits<std::int64_t>::min();
     std::int64_t  daily_upper_ = std::numeric_limits<std::int64_t>::max();
+    std::int64_t  traded_ = 0;   // the last price it traded at, 0 before it has
 };}

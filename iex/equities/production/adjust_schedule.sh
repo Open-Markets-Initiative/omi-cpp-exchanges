@@ -10,6 +10,7 @@
 #   openinglockout
 #   open
 #   halt
+#   accept
 #   resume
 #   preclose
 #   closinglockout
@@ -38,12 +39,13 @@ case "$change" in
     openinglockout) code=75 ;;
     open) code=79 ;;
     halt) code=72 ;;
+    accept) code=65 ;;
     resume) code=82 ;;
     preclose) code=76 ;;
     closinglockout) code=88 ;;
     close) code=67 ;;
     end) code=69 ;;
-    *) echo "$usage: <change> one of preopen openinglockin openinglockout open halt resume preclose closinglockout close end" >&2; exit 2 ;;
+    *) echo "$usage: <change> one of preopen openinglockin openinglockout open halt accept resume preclose closinglockout close end" >&2; exit 2 ;;
 esac
 if [ "$due" = suspend ]; then
     due=4294967295
@@ -66,7 +68,7 @@ case "${answer[2]:-}" in
         85) why="The message's type is no request market operations takes" ;;
         82) why="The reason is none the venue breaks a match for" ;;
         77) why="The message's length is not its type's" ;;
-        67) why="The change named is none the venue's schedule makes" ;;
+        67) why="The change named is none the venue's schedule makes, or its Ipc codes none of" ;;
         esac
         echo "refused: $why"; exit 1 ;;
     *) echo "no answer"; exit 1 ;;

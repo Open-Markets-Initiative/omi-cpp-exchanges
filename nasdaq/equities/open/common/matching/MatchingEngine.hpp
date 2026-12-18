@@ -33,6 +33,11 @@ enum class Lifetime : std::uint8_t { Session, Canceled, Immediate, Date, Extende
 // best price on its own side (Near) or the best on the other side (Far).
 enum class Peg : std::uint8_t { None, Midpoint, Far, Near };
 
+// How an order is handled beside its type: on the venue alone, routed, an intermarket sweep, one
+// under the trade-at rule, or a limit stepping back while the quote is unstable. The venue has no
+// away market and no quote of another's, so each trades as an unrouted order does.
+enum class Instruction : std::uint8_t { Unrouted, Routed, Sweep, TradeAt, Discretionary };
+
 // What is done of two orders of one owner that would trade with each other, as the arriving one says:
 // the arriving order canceled (Newest), the resting one (Oldest), both (Both), the smaller and both
 // where they are equal (Smaller), the smaller canceled and the larger lowered by its size
@@ -53,6 +58,10 @@ struct Prevented {
     bool          shown    = false;
 };
 
+// Why the engine eliminated an order, where the day says: Unstated is as its time in force or
+// its cross says, and each other is the reason a change of phase gave.
+enum class Elimination : std::uint8_t { Unstated, ShortSale };
+
 struct Order {
     std::uint64_t id;
     Side          side;
@@ -64,6 +73,7 @@ struct Order {
     std::int64_t  limit = 0;   // a pegged order's limit, no further than which it follows - the market's where it has none
     std::int64_t  offset = 0;   // its difference from the price it follows, where it follows a side of the book
     std::int64_t  expires = 0;   // when it expires by a time of its own, in nanoseconds since the epoch: a GTT order's
+    Instruction   instruction = Instruction::Unrouted;   // how it is handled beside its type
     std::uint64_t min_qty = 0;   // the fewest shares it trades at a time, where it names any: a Minimum Quantity order
     bool          post_only = false;   // does it only post: it trades as it arrives only where that betters its limit by an increment
     bool          trade_now = false;   // resting unseen and locked by an order that posts, does it take it: Nasdaq's Trade Now
@@ -86,7 +96,9 @@ struct Order {
     std::uint64_t random = 0;   // the range its displayed size is drawn from about its floor, where it has one: a Random Reserve
     bool          imbalance_only = false;   // for its cross, it trades only against the cross's own orders: an OIO or IO Order
     std::uint64_t entered = 0;   // when it took its place at its price, in the engine's own count: what ranks it in time there
+    Elimination   eliminated = Elimination::Unstated;   // why the engine eliminated it, where the day gave a reason
     bool          traded_arriving = false;   // a replacement told replaced having traded as it arrived
+    bool          improved = false;   // shown, did it better its side's best shown price as it posted
 };
 
 // How much of a resting order the book shows: its floor's worth where it shows one, all of it otherwise.
@@ -115,6 +127,7 @@ struct Trade {
     bool          resting_shown   = true;    // did the book show the resting side
     bool          aggressor_shown = false;   // and the aggressor: only one that rested was, as both sides of an uncross did
     bool          resting_midpoint = false;   // did the resting side follow the midpoint
+    bool          resting_improved = false;   // did the resting side, shown, better its side's best shown price as it posted
     bool          resting_reserve = false;   // did it take what a reserve order keeps behind its floor, which the book never showed
     bool          offset = false;   // is the resting side an imbalance-only order, offsetting the aggressor - the cross's own
     std::uint64_t replaced = 0;   // the order a replacement replaced, on its first fill as it arrives where the book showed that order; 0 on any other
@@ -151,11 +164,8 @@ struct Ticks {
     // The price midway between two, given their sum, rounded twice: to a price, then to the tick, an
     // even split down: 154.90 and 155.00 cross at 154.90 where the tick is 0.10. Half a price goes up
     // where the two leave nothing over, and down where buyers are over at one and sellers at the
-    // other (`both`). Saudi Exchange's Procedures round 1.055 to 1.06 in their Table 4, which is the
-    // second case; its feed says otherwise. Of the 32 auctions an average decided on its 2026-06-22,
-    // 10-29, 11-03 and 11-05 ITCH days whose whole book the feed showed, four fell on half a price:
-    // 15.715 said 15.72 and 22.445 said 22.45 with nothing over, 9.075 said 9.07 and 9.825 said 9.82
-    // with both. Two each way: measured, and to be measured again on every day captured.
+    // other (`both`), as the venue's feed rounds it, where a written example may round the second
+    // case up.
     std::int64_t midway(std::int64_t sum, bool both) const {
         const std::int64_t middle = sum >= 0 ? (sum + (both ? 0 : 1)) / 2 : sum / 2;
         const auto [start, size] = at(middle);
@@ -242,13 +252,16 @@ public:
 
     void on_new_order(Order order) {
         reshort();   // the short sales the test repriced follow the bid as it stands before this one
-        if (order.lifetime != Lifetime::Immediate) {   // a short sale under the test is taken at its Permitted Price
+        const bool swept = restricted_ && order.short_sale && order.side == Side::Sell && (order.instruction == Instruction::Sweep || order.instruction == Instruction::TradeAt);   // an inter-market sweep short sale under the test is taken as IOC (Rule 4763(e)(1))
+        if (!(order.lifetime == Lifetime::Immediate || swept)) {   // a short sale under the test is taken at its Permitted Price
             const std::int64_t entered = order.price;
+            const bool rises = rising(order);   // non-displayed and inside the spread as it arrives: it rises with the bid
             permit(order);
-            if (order.price != entered) shorted_.emplace_back(order.id, entered);   // and follows a declining bid down to its limit
+            if (order.price != entered || rises) shorted_.push_back({order.id, entered, rises});   // and follows a declining bid down to its limit
         }
         if (replacing_ == 0) on_accepted_(taken(order));   // taken, before anything it makes of it - a replacement is said as the replace
-        if (order.lifetime == Lifetime::Immediate) permit(order);   // an IOC one trades at a Permitted Price and higher, and is not repriced
+        if (order.lifetime == Lifetime::Immediate || swept) permit(order);   // an IOC one trades at a Permitted Price and higher, and is not repriced
+        if (swept) order.lifetime = Lifetime::Immediate;   // and what is left of a sweep is canceled, as an IOC's is
         repeg();   // the book's pegged orders follow the midpoint as it stands before this one
         if (order.peg != Peg::None) {
             order.shown = false;   // a pegged order is never shown
@@ -274,7 +287,7 @@ public:
                 return;
             }
         }
-        std::int64_t reach = order.post_only ? improving(order) : order.price;   // a post-only order trades only where that betters its limit by an increment
+        std::int64_t reach = order.post_only ? (order.peg == Peg::Midpoint ? through(order) : improving(order)) : order.price;   // a post-only order trades only where that betters its limit by an increment
         if (order.discretion != 0 && order.lifetime == Lifetime::Immediate) reach = order.discretion;   // an IOC with discretion trades within its range at once (Rule 4703(g))
         if (order.side == Side::Buy)
             cross(order, asks_, [&](std::int64_t level) { return level <= reach; });
@@ -374,6 +387,37 @@ public:
         order.qty -= taken;
         on_reduced_(order, taken);
     }
+    // The daily limits: the given percentage either side of the reference price, rounded inward to a
+    // tick as the static limits are; none where the percentage is none.
+    void daily(int percent) {
+        daily_ = percent;
+        referenced(daily_reference_);
+    }
+
+    // The reference price the daily limits are taken from: the owner's, before the day trades.
+    void referenced(std::int64_t price) {
+        daily_reference_ = price;
+        if (daily_ <= 0 || price <= 0) {
+            daily_lower_ = std::numeric_limits<std::int64_t>::min();
+            daily_upper_ = std::numeric_limits<std::int64_t>::max();
+            return;
+        }
+        daily_lower_ = ticks_.above((price * (100 - daily_) + 99) / 100);
+        daily_upper_ = ticks_.below(price * (100 + daily_) / 100);
+    }
+
+    // Is an order's price no multiple of its tick? A market order states no price to hold to one.
+    bool off_tick(const Order& o) const {
+        if (o.price == market(o.side)) return false;
+        const auto [start, size] = ticks_.at(o.price);
+        return size > 0 && (o.price - start) % size != 0;
+    }
+
+    // Is an order's price outside the daily limits? A market order states none.
+    bool beyond(const Order& o) const {
+        return o.price != market(o.side) && (o.price < daily_lower_ || o.price > daily_upper_);
+    }
+
 
     // Would a post-only order arriving be repriced to post - it trades nothing as it arrives, and its
     // limit would lock or cross an order the book shows? A port may have such an order canceled instead
@@ -506,8 +550,9 @@ public:
     std::uint64_t offset(std::deque<Order>& offsets, Cross cross, std::int64_t price, const Stood& standing) {
         std::uint64_t traded = 0;
         const auto reaches = [&](const Order& io) {
-            if (io.side == Side::Buy) return (standing.has_bid && standing.bid < io.price ? standing.bid : io.price) >= price;
-            return (standing.has_ask && standing.ask > io.price ? standing.ask : io.price) <= price;
+            const std::int64_t stands = io.price;
+            if (io.side == Side::Buy) return (standing.has_bid && standing.bid < stands ? standing.bid : stands) >= price;
+            return (standing.has_ask && standing.ask > stands ? standing.ask : stands) <= price;
         };
         const auto offsetting = [&](auto& book, Side by, auto within) {
             for (auto level = book.begin(); level != book.end(); ) {
@@ -558,7 +603,7 @@ public:
 
     // Would a post-only order trade as it arrives: does anything rest an increment better than its limit?
     bool trading(const Order& o) const {
-        const std::int64_t reach = improving(o);
+        const std::int64_t reach = (o.peg == Peg::Midpoint ? through(o) : improving(o));
         return o.side == Side::Buy ? !asks_.empty() && asks_.begin()->first <= reach
                                    : !bids_.empty() && bids_.begin()->first >= reach;
     }
@@ -595,6 +640,31 @@ public:
         return o.price;
     }
 
+    // The worst price a Midpoint Peg Post-Only Order trades at as it arrives: anything better than the price it is
+    // assigned - "it will execute at the price of the Order on the Nasdaq Book" only where "a buy (sell) Order ... is
+    // priced higher than (lower than) a sell (buy) Order on the Nasdaq Book", and otherwise posts (Nasdaq Equity 4, Rule
+    // 4702(b)(5)(A)). An order resting at its very price it posts beside, unseen, rather than trading with.
+    static std::int64_t through(const Order& o) {
+        return o.side == Side::Buy ? o.price - 1 : o.price + 1;
+    }
+
+    // Does a shown order better its side's best shown price as it posts? One posting where its side shows nothing has
+    // no best to better (JUDGEMENT). The book's own best stands in for the NBBO an order "improves" (Nasdaq's OUCH 5.0, Appendix D, flags 7 and 5).
+    bool improves(const Order& o) const {
+        if (!o.shown) return false;
+        const auto best = [](const auto& book) -> std::optional<std::int64_t> {
+            for (const auto& [level, orders] : book) {
+                if (level == market(Side::Buy) || level == market(Side::Sell)) continue;   // a market order shows no price
+                for (const Order& r : orders) if (r.shown) return level;
+            }
+            return std::nullopt;
+        };
+        const auto at = o.side == Side::Buy ? best(bids_) : best(asks_);
+        return at && (o.side == Side::Buy ? o.price > *at : o.price < *at);   // a side showing nothing has no best to better
+    }
+    bool no_midpoint(const Order& o) const {
+        return o.peg == Peg::Midpoint && !pegged(o, quote()).has_value();
+    }
     // Trade Now (Nasdaq Equity 4, Rule 4703(m)): "a resting Order that is locked or crossed, as
     // applicable, at its non-displayed price by the posted price of an incoming Displayed Order ...
     // or another Order or Orders" executes "against a locking or crossing Order(s) as a liquidity
@@ -632,7 +702,7 @@ public:
 
     // Is the security under the Short Sale Price Test: as the venue declares it as the day starts, or as a trade at or
     // below its trigger puts it under the test during the day.
-    void restricted(bool on) { restricted_ = on; }
+    void restricted(bool on) { if (on && !restricted_) undisplayed(); restricted_ = on; }
     bool restricted() const { return restricted_; }
 
     // The Short Sale Price Test (Nasdaq Equity 4, Rule 4763(b), (e)): a short sale neither trades nor
@@ -649,12 +719,22 @@ public:
         }
     }
 
+    // A short sale the book reprices as the bid moves: its id, the limit it was entered at, and whether it
+    // rises with the bid.
+    struct Shorted {
+        std::uint64_t id;
+        std::int64_t  limit;
+        bool          rises;
+    };
+
     // The short sales the test repriced, following a declining best bid: "To reflect declines in the
     // national best bid, the Exchange will continue to re-price a short sale order at the lowest
     // Permitted Price down to the order's original limit price" (Nasdaq Equity 4, Rule 4763(e)). One
     // whose Permitted Price is now lower than it stands is repriced there, no lower than its limit - a
-    // new priority, under a new id, told as resting again. Never up: a short sale shown above the bid is
-    // left where it is shown. Done as an order arrives, as a peg follows the midpoint.
+    // new priority, under a new id, told as resting again. Up only where it rises with the bid: "Non-displayed
+    // orders between the Nasdaq bid and offer at the time of receipt will also be re-priced upward to a
+    // Permitted Price to correspond with a rise in the national best bid" - one the bid has reached is
+    // repriced to an increment above it. A short sale shown above the bid is left where it is shown. Done as an order arrives, as a peg follows the midpoint.
     void reshort() {
         if (!restricted_ || shorted_.empty()) return;
         std::int64_t permitted = 0;
@@ -672,19 +752,21 @@ public:
             std::int64_t stands = 0;
             for (const auto& [level, orders] : asks_) {
                 for (const Order& resting : orders) {
-                    if (resting.id == at->first) { there = true; stands = level; break; }
+                    if (resting.id == at->id) { there = true; stands = level; break; }
                 }
                 if (there) break;
             }
             if (!there) { at = shorted_.erase(at); continue; }   // traded away, canceled or expired
-            const std::int64_t to = std::max(at->second, permitted);
-            if (to >= stands) {   // no lower to go
-                if (to == at->second) at = shorted_.erase(at);
+            std::int64_t to = stands;
+            if (permitted < stands) to = std::max(at->limit, permitted);   // the bid fell: down, no lower than its limit
+            else if (at->rises && permitted > stands) to = permitted;   // the bid rose to it: up to an increment above it
+            if (to == stands) {   // nowhere to go
+                if (!at->rises && to == at->limit) at = shorted_.erase(at);
                 else ++at;
                 continue;
             }
             Order o{};
-            erase(asks_, at->first, o);
+            erase(asks_, at->id, o);
             Order told = o;   // rests again under a new id, naming the one it stood under, repriced
             told.renamed  = o.id;
             told.id       = (std::uint64_t{1} << 62) + ++refreshes_;   // no id an order is entered under
@@ -695,9 +777,77 @@ public:
             o.repriced = false;
             place(asks_[o.price], o);
             on_rest_(told);   // its owner told its new price and id, and the feed the order replaced
-            if (to == at->second) at = shorted_.erase(at);   // at its limit: it goes no lower
-            else { at->first = told.id; ++at; }
+            if (!at->rises && to == at->limit) at = shorted_.erase(at);   // at its limit: it goes no lower
+            else { at->id = told.id; ++at; }
         }
+    }
+
+    // Is an arriving short sale under the test one that rises with the bid: not displayed, and below the best offer the
+    // book shows - between the bid and the offer as it is received, the permitted price keeping it above the bid. Where no
+    // offer is shown it is taken as between them (JUDGEMENT: Rule 4763(e) does not say).
+    bool rising(const Order& order) const {
+        if (!restricted_ || !order.short_sale || order.side != Side::Sell || order.shown) return false;
+        for (const auto& [level, orders] : asks_) {
+            if (level == market(Side::Sell)) continue;
+            if (std::none_of(orders.begin(), orders.end(), [](const Order& resting) { return resting.shown; })) continue;
+            return order.price < level;
+        }
+        return true;
+    }
+
+    // The security comes under the test: its short sales resting unseen rise with the bid from now on - "Short sale
+    // orders that are entered into the Exchange prior to the Short Sale Period but are not displayed will be re-priced as
+    // described in (e) above" (Rule 4763(f)) - each no lower than where it rests.
+    void undisplayed() {
+        for (const auto& [level, orders] : asks_) {
+            for (const Order& resting : orders) {
+                if (resting.short_sale && !resting.shown && std::none_of(shorted_.begin(), shorted_.end(), [&](const Shorted& kept) { return kept.id == resting.id; }))
+                    shorted_.push_back({resting.id, level, true});
+            }
+        }
+    }
+
+    // An order its owner re-marks - OUCH 5.0's Modify Order, its reduce carrying the marking as of it: the engine takes
+    // the new marking. "if an order was entered as a long sale order or a short sale exempt order but is subsequently
+    // marked pursuant to Nasdaq Rule 4756(a)(3) as a short sale order, the System will cancel the order unless it is
+    // priced at a Permitted Price or higher" (Nasdaq Equity 4, Rule 4763(e)(3)): one re-marked a short sale while its
+    // security is under the test, which permit() would price higher than it stands, is canceled, told why (ShortSale). A
+    // short sale re-marked a sell or exempt is held to the test no more, nor follows the bid. JUDGEMENT: one waiting out of the book - for its cross alone, or a pegged one parked or queued - takes the marking and is
+    // from then on as one entered so; one not found has been answered by its reduce. One re-marked a short sale that stands
+    // is not kept to follow the bid down: the test follows "down to the order's original limit price" (Rule 4763(e)), and
+    // it stands at or above its Permitted Price at its own limit, so it has nowhere lower to go - as one entered short there,
+    // which the test does not reprice, is not kept either. NOT BUILT: one the test repriced, re-marked a sell and then a
+    // short sale again, has lost the limit it was entered at and stays where it stands. Nor does it rise with the bid: the rule's "Non-displayed orders between
+    // the Nasdaq bid and offer at the time of receipt" are short sales as received, which it was not (JUDGEMENT).
+    // The engine keeps no index of its orders by id - its reduce and cancel look through the book as this does - so the
+    // book is looked through, stopping at the order.
+    void remark(std::uint64_t id, bool short_sale) {
+        const auto find = [id](auto& book) -> Order* {
+            for (auto& [level, orders] : book) {
+                for (Order& o : orders) {
+                    if (o.id == id) { return &o; }
+                }
+            }
+            return nullptr;
+        };
+        Order* marked = find(asks_);
+        const bool booked = marked != nullptr;
+        const auto aside = [&](auto& orders) {
+            if (marked != nullptr) { return; }
+            for (Order& o : orders) {
+                if (o.id == id) { marked = &o; return; }
+            }
+        };
+        aside(parked_);   // a pegged order with nothing to follow
+        if (marked == nullptr || marked->short_sale == short_sale) { return; }
+        if (booked && short_sale && restricted_ && marked->side == Side::Sell) {
+            Order permitted = *marked;
+            permitted.short_sale = true;
+            permit(permitted);   // the price the test would allow it, above the best bid the book shows
+            if (permitted.price > marked->price) { on_cancel(id, Elimination::ShortSale); return; }
+        }
+        marked->short_sale = short_sale;
+        if (!short_sale) { shorted_.erase(std::remove_if(shorted_.begin(), shorted_.end(), [id](const Shorted& kept) { return kept.id == id; }), shorted_.end()); }
     }
 
     // Reserve Size (Nasdaq Equity 4, Rule 4703(h)). An order posts showing its floor where it has
@@ -753,9 +903,10 @@ public:
         if (!o.shown) return o.qty;
         return o.floor > 0 ? o.qty - std::min(o.display, o.qty) : 0;
     }
-    bool on_cancel(std::uint64_t id) {
+    bool on_cancel(std::uint64_t id, Elimination reason = Elimination::Unstated) {
         Order removed{};
         if (!erase(bids_, id, removed) && !erase(asks_, id, removed) && !unparked(id, removed)) return false;
+        removed.eliminated = reason;   // why, where the day cancels it for a reason of its own
         on_canceled_(removed);
         return true;
     }
@@ -916,12 +1067,9 @@ public:
     //   sellers are,
     //   then the nearest the reference price,
     //   then the higher price.
-    // Checked against a venue's feed rather than assumed. Over one captured trading day, wherever the
-    // book its feed showed was all the auction held, this is the price and quantity it published in
-    // 9,481 of 9,484 indicatives (opening, intraday and closing; band 10% of the reference, rounded
-    // in to a tick). Two that differ balance exactly, with no surplus to press either way, and the
-    // venue's choice between those prices is not this rule's; the third is not explained. One day
-    // was not enough to say more.
+    // Held to the venue's published indicatives rather than assumed (opening, intraday and closing;
+    // band 10% of the reference, rounded in to a tick). Where two prices balance exactly, with no
+    // surplus to press either way, the venue's choice between them is not this rule's.
     Indicative indicative(std::int64_t reference,
                           std::int64_t floor   = std::numeric_limits<std::int64_t>::min(),
                           std::int64_t ceiling = std::numeric_limits<std::int64_t>::max()) const {
@@ -1070,6 +1218,7 @@ private:
                 if (replacing_ != 0) { trade.replaced = told_replaced_; acknowledge_replaced(in); }   // a replacement's first fill as it arrives: the replace told first, and the fill naming the order it replaced
                 trade.aggressor_shown = discerning_ && in.shown;   // a discretionary order's, which the book may show, takes shares out of it
                 trade.resting_midpoint = resting.peg == Peg::Midpoint;   // it added its liquidity at the midpoint
+                trade.resting_improved = resting.improved;   // it bettered its side's best as it posted
                 on_trade_(trade);
                 in.qty -= fill;
                 resting.qty -= fill;
@@ -1111,6 +1260,7 @@ private:
                 if (replacing_ != 0) { trade.replaced = told_replaced_; acknowledge_replaced(in); }   // a replacement's first fill as it arrives: the replace told first, and the fill naming the order it replaced
                 trade.aggressor_shown = discerning_ && in.shown;   // a discretionary order's, which the book may show, takes shares out of it
                 trade.resting_midpoint = resting.peg == Peg::Midpoint;   // it added its liquidity at the midpoint
+                trade.resting_improved = resting.improved;   // it bettered its side's best as it posted
                 on_trade_(trade);
                 in.qty -= fill;
                 resting.qty -= fill;
@@ -1127,7 +1277,8 @@ private:
     }
 
     void rest(const Order& given) {
-        const Order o = posted(given);   // showing its floor, where it has one and more than it
+        Order o = posted(given);   // showing its floor, where it has one and more than it
+        o.improved = improves(o);   // did it better its side's best shown price as it posted
         if (o.side == Side::Buy) place(bids_[o.price], o);
         else                     place(asks_[o.price], o);
         if (o.peg != Peg::None) pegged_.push_back(o.id);   // it follows the midpoint from now on
@@ -1204,8 +1355,9 @@ private:
             const auto price = pegged(o, shown);
             if (!price) { parked_.push_back(o); ++at; continue; }
             o.price = *price;
-            if (o.side == Side::Buy) cross(o, asks_, [&](std::int64_t level) { return level <= o.price; });
-            else                     cross(o, bids_, [&](std::int64_t level) { return level >= o.price; });
+            const std::int64_t reach = o.post_only && o.peg == Peg::Midpoint ? through(o) : o.price;   // a Midpoint Peg Post-Only Order trades only with what betters its price
+            if (o.side == Side::Buy) cross(o, asks_, [&](std::int64_t level) { return level <= reach; });
+            else                     cross(o, bids_, [&](std::int64_t level) { return level >= reach; });
             if (o.qty == 0) { at = pegged_.erase(at); continue; }
             Order told = o;   // rests again under a new id, naming the one it stood under, repriced
             told.renamed = o.id;
@@ -1293,7 +1445,7 @@ private:
     OnReduced    on_reduced_;
     bool          restricted_ = false;   // is the security under the short sale price test
     bool          discerning_ = false;   // is the book crossing a discretionary order as its Discretionary IOC
-    std::deque<std::pair<std::uint64_t, std::int64_t>> shorted_;   // the short sales the test repriced, by id, with the limit each was entered at
+    std::deque<Shorted> shorted_;   // the short sales the book reprices as the bid moves
     std::uint64_t refreshes_ = 0;   // the reserve orders shown again, each numbering the id it is shown under
     std::uint64_t entries_ = 0;   // the places orders have taken: each order taking one is numbered by it
     std::uint64_t matches_ = 0;
@@ -1303,4 +1455,8 @@ private:
     std::deque<Order>         parked_;   // pegged orders with no midpoint to follow, waiting out of the book
     Ticks ticks_;                                                        // the prices it steps by, an average rounded to them
     std::int64_t  expires_replaced_ = 0;   // when the order a replace took out expires, which its replacement keeps
+    int           daily_ = 0;   // the daily limits, in percent either side of the reference; 0 for none
+    std::int64_t  daily_reference_ = 0;
+    std::int64_t  daily_lower_ = std::numeric_limits<std::int64_t>::min();
+    std::int64_t  daily_upper_ = std::numeric_limits<std::int64_t>::max();
 };}

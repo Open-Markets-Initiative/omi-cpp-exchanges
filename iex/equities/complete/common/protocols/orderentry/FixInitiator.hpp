@@ -10,9 +10,9 @@
 #include <string_view>
 #include <vector>
 
-#include "FixText.hpp"
+#include "external/orderentry-fix/v3.12/FixText.hpp"
 
-namespace iexiexequities::order_entry {
+namespace iexequities::order_entry {
 
 // What an initiator is configured with:
 // the begin string its frames open with, and every field the
@@ -789,4 +789,4 @@ private:
     std::array<char, MaxBody + Room + Framing> frame_{};
 };
 
-}  // namespace iexiexequities::order_entry
+}  // namespace iexequities::order_entry

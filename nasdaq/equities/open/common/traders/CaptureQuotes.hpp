@@ -8,10 +8,10 @@
 #include <string_view>
 #include <vector>
 #include "Capture.hpp"
-#include "../protocols/marketdata/totalview/structs/PacketHeader.hpp"
-#include "../protocols/marketdata/totalview/structs/MessageHeader.hpp"
-#include "../protocols/marketdata/totalview/messages/AddOrderNoMpidAttributionMessage.hpp"
-#include "../protocols/marketdata/totalview/messages/AddOrderWithMpidAttributionMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/structs/PacketHeader.hpp"
+#include "external/totalview-itch/v5.0.2026/structs/MessageHeader.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/AddOrderNoMpidAttributionMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/AddOrderWithMpidAttributionMessage.hpp"
 
 namespace sim::traders {
 

@@ -1,22 +1,18 @@
-# nasdaq/equities
+# Nasdaq Equities
 
-Generated, as everything in this repository is: 1 simulator, each a standalone
+Generated, as everything in this repository is: 4 simulators, each a standalone
 project in a directory of its own. The repository's ReadMe lists every one, and how to build them.
+
+| Directory | What it holds |
+| --- | --- |
+| [protocols](protocols) | Nasdaq Stock Market external protocols and definitions |
 
 ## Exchanges
 
-| Simulator | Directory | Matching |
-| --- | --- | --- |
-| Nasdaq Stock Market Basic | [basic](basic) | Always open |
+**[Nasdaq Stock Market Basic](basic/ReadMe.md)**: Always open; its own ReadMe says what it speaks.
 
-## Protocols
+**[Nasdaq Stock Market Complete](complete/ReadMe.md)**: Trading day; its own ReadMe says what it speaks.
 
-### Nasdaq Stock Market Basic
+**[Nasdaq Stock Market Open](open/ReadMe.md)**: Always open; its own ReadMe says what it speaks.
 
-| Role | Model |
-| --- | --- |
-| Order Entry | Nasdaq.NsmEquities.Orders.Ouch.v5.0 |
-| Order Entry Session | Nasdaq.SoupBinTcp |
-| Market Data (TotalView) | Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 |
-| Always Open | Nasdaq.NsmEquities.Equities.Basic.TradingSession |
-| Internal Messaging | Nasdaq.NsmEquities.BasicMatchingEngine.Ipc.v2026 |
+**[Nasdaq Stock Market Production](production/ReadMe.md)**: Trading day; its own ReadMe says what it speaks.

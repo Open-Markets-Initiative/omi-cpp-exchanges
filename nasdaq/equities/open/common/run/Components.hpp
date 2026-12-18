@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <initializer_list>
 #include <string>
@@ -45,6 +46,16 @@ inline constexpr std::size_t ipc_slot_bytes = 3 + std::max({
     sizeof(ipc_ns::instrument_message),
 });
 
+// The links inside a cycle of the venue's components, by name: a gateway writes to the engine's sequencer, the engine
+// answers the gateway, and a trader and its gateway answer each other. Bounded links in a cycle can each be full at once,
+// every writer waiting on the next, and then nothing moves again; so a component waiting to write goes on taking what
+// these bring it (write_blocking), and only these - a link outside every cycle still slows its writer down.
+inline constexpr std::array<std::string_view, 17> cycled_links{ "gatewaymakerbasic -> sequencer", "gatewaytakerbasic -> sequencer", "gatewayreplay -> sequencer", "gatewayrequests -> sequencer", "sequencer -> engine", "engine -> gatewaymakerbasic", "engine -> gatewaytakerbasic", "engine -> gatewayreplay", "engine -> gatewayrequests", "gatewaymakerbasic -> makerbasic", "makerbasic -> gatewaymakerbasic", "gatewaytakerbasic -> takerbasic", "takerbasic -> gatewaytakerbasic", "gatewayreplay -> replay", "replay -> gatewayreplay", "gatewayrequests -> requests", "requests -> gatewayrequests" };
+
+inline bool in_cycle(const std::string_view link) {
+    return std::find(cycled_links.begin(), cycled_links.end(), link) != cycled_links.end();
+}
+
 // What a bystander needs of a link: whether everything written has been read. Components never
 // go through this — it is how quiesce inspects links whose messages are different sizes.
 class Link {
@@ -60,6 +71,84 @@ public:
     // trader's login, written while the gateway was still coming up, waited for ever. So every
     // component calls this on the links it writes to, once a turn, whichever deployment it is in.
     virtual void deliver() {}
+
+    // Reader side, while its reader waits to write: take everything waiting on the link off it and keep it, to be read
+    // in turn, so its writer is never left waiting on a reader that is itself waiting. True when it took any. Only a
+    // link inside a cycle is ever asked (Waiting).
+    virtual bool spill() { return false; }
+};
+
+namespace detail {
+
+// The links inside a cycle the component on this thread reads: what it goes on taking while it waits to write.
+inline std::vector<Link*>& waited_on() {
+    thread_local std::vector<Link*> links;
+    return links;
+}
+
+}
+
+// What a link's reader holds of it, where the link is inside a cycle (in_cycle): the messages taken off it while the
+// reader waited to write, read before anything still on the link, and the one being handled, taken off before it is
+// handled so the reader frees its room even while handling it waits. A link outside every cycle holds nothing.
+class Waiting {
+public:
+    explicit Waiting(const std::string& link) : cycled_(in_cycle(link)) {}
+
+    // A link gone is no longer waited on by the thread that read it, where that thread is the one letting it go: a
+    // test reads a venue's links on its own thread, and the next test's would otherwise be waited on beside them.
+    ~Waiting() {
+        if (joined_) {
+            auto& links = detail::waited_on();
+            links.erase(std::remove(links.begin(), links.end(), link_), links.end());
+        }
+    }
+
+    Waiting(const Waiting&)            = delete;
+    Waiting& operator=(const Waiting&) = delete;
+
+    bool cycled() const { return cycled_; }
+
+    // The first read says which thread reads the link, and that thread goes on taking from it while it waits.
+    void reading(Link* link) {
+        if (cycled_ && !joined_) {
+            joined_ = true;
+            link_   = link;
+            detail::waited_on().push_back(link);
+        }
+    }
+
+    // Is anything taken off the link still to be read? Asked from another thread too, so counted apart.
+    bool holds() const { return held_count_.load(std::memory_order_acquire) != 0; }
+
+    void keep(const std::string_view message) {
+        held_.emplace_back(message);
+        held_count_.fetch_add(1, std::memory_order_release);
+    }
+
+    // Hands the oldest message taken off the link to `reader`. False when none is held.
+    template <typename Reader>
+    bool hand(Reader& reader) {
+        if (held_.empty()) return false;
+        reader(std::string_view(held_.front()));
+        held_.pop_front();
+        held_count_.fetch_sub(1, std::memory_order_release);
+        return true;
+    }
+
+    // The message being handled, kept here rather than in the link's room.
+    std::string_view taken(const char* data, const std::size_t length) {
+        current_.assign(data, length);
+        return current_;
+    }
+
+private:
+    const bool               cycled_;
+    bool                     joined_ = false;
+    Link*                    link_   = nullptr;
+    std::deque<std::string>  held_;
+    std::atomic<std::size_t> held_count_{0};
+    std::string              current_;
 };
 
 // A component that is a process of its own says it has begun reading its links, as it enters its
@@ -135,7 +224,7 @@ public:
     // The widest message a slot holds, framing included.
     static constexpr std::size_t slot_bytes = Slot;
 
-    explicit Queue(std::string name) : name_(std::move(name)) {}
+    explicit Queue(std::string name) : name_(std::move(name)), waiting_(name_) {}
 
     Queue(const Queue&)            = delete;
     Queue& operator=(const Queue&) = delete;
@@ -157,19 +246,40 @@ public:
         return true;
     }
 
-    // Reader side: hands one message to `reader`. False when the queue is empty.
+    // Reader side: hands one message to `reader`. False when the queue is empty. Inside a cycle, what was taken off it
+    // while its reader waited comes first, and a message is taken off before it is handled (Waiting).
     template <typename Reader>
     bool read(Reader&& reader) {
+        waiting_.reading(this);
+        if (waiting_.hand(reader)) return true;
+
         const auto read = read_.load(std::memory_order_relaxed);
         if (read == written_.load(std::memory_order_acquire)) return false;
 
         const auto& slot = slots_[read & (Slots - 1)];
-        reader(std::string_view(slot.bytes.data(), slot.length));
+        if (!waiting_.cycled()) {
+            reader(std::string_view(slot.bytes.data(), slot.length));
+            read_.store(read + 1, std::memory_order_release);
+            return true;
+        }
+        const auto taken = waiting_.taken(slot.bytes.data(), slot.length);
         read_.store(read + 1, std::memory_order_release);
+        reader(taken);
         return true;
     }
 
-    bool          drained() const override { return read_.load(std::memory_order_acquire) == written_.load(std::memory_order_acquire); }
+    bool spill() override {
+        bool took = false;
+        for (auto read = read_.load(std::memory_order_relaxed); read != written_.load(std::memory_order_acquire); ++read) {
+            const auto& slot = slots_[read & (Slots - 1)];
+            waiting_.keep(std::string_view(slot.bytes.data(), slot.length));
+            read_.store(read + 1, std::memory_order_release);
+            took = true;
+        }
+        return took;
+    }
+
+    bool          drained() const override { return !waiting_.holds() && read_.load(std::memory_order_acquire) == written_.load(std::memory_order_acquire); }
     std::uint64_t written() const { return written_.load(std::memory_order_relaxed); }
     std::uint64_t read()    const { return read_.load(std::memory_order_relaxed); }
 
@@ -188,6 +298,7 @@ private:
     alignas(64) std::atomic<std::uint64_t> written_{0};
     alignas(64) std::atomic<std::uint64_t> read_{0};
     std::atomic<bool>                    closed_{false};
+    Waiting                              waiting_;
 };
 
 // The links between the exchange's own components carry ipc frames.
@@ -315,6 +426,10 @@ inline bool quiesce(std::initializer_list<const Link*>      queues,
 // unread anyway; components that write to each other would otherwise wait on each other for
 // ever as they stop.
 //
+// While it waits, the writer goes on taking what the links inside a cycle with it bring (Waiting):
+// otherwise a gateway waiting on its engine's sequencer stops reading the engine, the engine waits
+// on the gateway, the sequencer on the engine, and the venue stops for good with nothing said.
+//
 // Any link with a write() will do, which is what lets the same call serve both versions of a
 // venue: a Queue inside the single binary, and a SharedRing between the component processes.
 template <typename Link>
@@ -325,7 +440,9 @@ inline void write_blocking(Link& link, const char* data, std::size_t length)
         if constexpr (requires { link.closed(); }) {
             if (link.closed()) return;
         }
-        std::this_thread::yield();
+        bool took = false;
+        for (sim::Link* const waited : detail::waited_on()) { took = waited->spill() || took; }
+        if (!took) std::this_thread::yield();
     }
 }
 

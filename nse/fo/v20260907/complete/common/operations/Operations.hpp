@@ -1,0 +1,157 @@
+#pragma once
+
+#include "protocols/ipc/IpcBus.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <cerrno>
+
+namespace sim::components {
+
+// The venue's market operations as a component: what its supervisor asks - a person, speaking the supervisor's
+// protocol (NseIndia.NseFo.Supervisor.Ipc.v2026) on a port of its own - put in order with the orders bound for the
+// engines, as the venue's own Break Trade, and the supervisor answered. Market control runs apart from matching, as
+// real venues run it: an operator's action reaches the engines through their sequencers, as an order does.
+//
+// Each request is framed as the venue's Ipc frames a message: a two-byte little-endian length of the bytes after it,
+// then a one-character type. A Break Trade ('B') names a match - its number as the venue told its
+// fills - and a reason, one of break_reasons; it is asked of the venue and answered Asked ('A'), naming the match.
+// Anything else is answered Refused ('R'), naming the match where it could be read and why: a type no
+// request ('U'), a reason the venue breaks for none of ('R'), a length not its type's ('M'). The engine says the
+// Trade Broken, or refuses a number it gave no match. One supervisor at a time, a new one replacing the last; nothing
+// here waits. It listens on every interface, as a link does: on a container network the supervisor is elsewhere.
+template <typename Emit>
+class Operations {
+public:
+    explicit Operations(Emit emit) : emit_(std::move(emit)) {}
+
+    ~Operations() {
+        if (supervisor_ >= 0) ::close(supervisor_);
+        if (listener_ >= 0) ::close(listener_);
+    }
+
+    Operations(const Operations&)            = delete;
+    Operations& operator=(const Operations&) = delete;
+
+    // Listen for the supervisor on the port the venue's settings give; none where 0.
+    void supervise(int port) {
+        if (port <= 0) return;
+        listener_ = ::socket(AF_INET, SOCK_STREAM, 0);
+        if (listener_ < 0) { std::printf("OPERATIONS: no socket\n"); return; }
+        int yes = 1;
+        ::setsockopt(listener_, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
+        sockaddr_in where{};
+        where.sin_family      = AF_INET;
+        where.sin_port        = htons(static_cast<std::uint16_t>(port));
+        where.sin_addr.s_addr = htonl(INADDR_ANY);
+        if (::bind(listener_, reinterpret_cast<sockaddr*>(&where), sizeof where) != 0 || ::listen(listener_, 1) != 0) {
+            std::printf("OPERATIONS: cannot listen on port %d\n", port);
+            ::close(listener_);
+            listener_ = -1;
+            return;
+        }
+        ::fcntl(listener_, F_SETFL, ::fcntl(listener_, F_GETFL, 0) | O_NONBLOCK);
+        std::printf("OPERATIONS listening for the supervisor on port %d\n", port);
+    }
+
+    // One pass: a supervisor newly connected taken, what it sent read, and each whole request it holds answered.
+    // False where nothing came.
+    bool step() {
+        if (listener_ < 0) return false;
+        if (const int taken = ::accept(listener_, nullptr, nullptr); taken >= 0) {   // a new supervisor replaces the last
+            if (supervisor_ >= 0) ::close(supervisor_);
+            supervisor_ = taken;
+            ::fcntl(supervisor_, F_SETFL, ::fcntl(supervisor_, F_GETFL, 0) | O_NONBLOCK);
+            heard_.clear();
+        }
+        if (supervisor_ < 0) return false;
+        char bytes[512];
+        const auto got = ::recv(supervisor_, bytes, sizeof bytes, 0);
+        if (got < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return false;
+        if (got <= 0) {   // gone
+            ::close(supervisor_);
+            supervisor_ = -1;
+            return false;
+        }
+        heard_.append(bytes, static_cast<std::size_t>(got));
+        while (heard_.size() >= header) {
+            const std::size_t length = static_cast<unsigned char>(heard_[0]) | (static_cast<std::size_t>(static_cast<unsigned char>(heard_[1])) << 8);
+            if (length == 0 || length > longest) {   // no request is so long, or holds no type: nothing after it can be framed
+                refuse(0, malformed);
+                heard_.clear();
+                break;
+            }
+            if (heard_.size() < 2 + length) break;
+            request(heard_[2], std::string_view(heard_).substr(header, length - 1));
+            heard_.erase(0, 2 + length);
+        }
+        return true;
+    }
+
+    // How many requests it asked of the venue, and how many it refused.
+    std::size_t asked() const { return asked_; }
+    std::size_t refused() const { return refused_; }
+
+private:
+    static constexpr std::size_t header  = 3;     // the length's two bytes and the type
+    static constexpr std::size_t longest = 4096;  // no request is longer
+
+    static constexpr char break_trade = 'B';
+    static constexpr char asked_type  = 'A';
+    static constexpr char refused_type = 'R';
+    static constexpr std::size_t break_trade_size = 9;   // after its type: the match's number, then the reason
+
+    static constexpr char unknown_request = 'U';
+    static constexpr char unknown_reason  = 'R';
+    static constexpr char malformed       = 'M';
+
+    // One request the supervisor sent, by its type and the bytes after it: asked of the venue, or refused.
+    void request(char type, std::string_view body) {
+        if (type != break_trade) { refuse(0, unknown_request); return; }
+        if (body.size() != break_trade_size) { refuse(0, malformed); return; }
+        std::uint64_t match = 0;
+        for (std::size_t at = 0; at < 8; ++at) match |= static_cast<std::uint64_t>(static_cast<unsigned char>(body[at])) << (8 * at);
+        const char reason = body[8];
+        if (sim::break_reasons.find(reason) == std::string_view::npos) { refuse(match, unknown_reason); return; }
+        sim::emit_break_trade(emit_, match, reason);
+        ++asked_;
+        answer(asked_type, match, nullptr);
+    }
+
+    void refuse(std::uint64_t match, char why) {
+        ++refused_;
+        answer(refused_type, match, &why);
+    }
+
+    // An answer, framed as a request is: Asked naming the match, or Refused naming it and why.
+    void answer(char type, std::uint64_t match, const char* why) const {
+        char frame[header + 9];
+        const std::size_t length = 1 + 8 + (why ? 1 : 0);
+        frame[0] = static_cast<char>(length & 0xff);
+        frame[1] = static_cast<char>(length >> 8);
+        frame[2] = type;
+        for (std::size_t at = 0; at < 8; ++at) frame[header + at] = static_cast<char>((match >> (8 * at)) & 0xff);
+        if (why) frame[header + 8] = *why;
+        (void)::send(supervisor_, frame, 2 + length, MSG_NOSIGNAL);
+    }
+
+    Emit        emit_;
+    int         listener_   = -1;   // the supervisor's port, where the settings give one
+    int         supervisor_ = -1;   // the supervisor connected, or none
+    std::string heard_;             // what it sent of a request not yet whole
+    std::size_t asked_   = 0;
+    std::size_t refused_ = 0;
+};
+
+}

@@ -5,7 +5,7 @@
 #include <cstring>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
 // branch_buy_value_limit
 struct branch_buy_value_limit {

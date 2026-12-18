@@ -9,24 +9,24 @@
 #include <optional>
 #include <string_view>
 #include <type_traits>
-#include "structs/NewOrderMessage.hpp"
-#include "structs/CancelOrderMessage.hpp"
-#include "structs/TradeMessage.hpp"
-#include "structs/OrderRestedMessage.hpp"
-#include "structs/OrderCanceledMessage.hpp"
-#include "structs/OrderAcceptedMessage.hpp"
-#include "structs/OrderEliminatedMessage.hpp"
-#include "structs/ReplaceOrderMessage.hpp"
-#include "structs/OrderReplacedMessage.hpp"
-#include "structs/OrderRefusedMessage.hpp"
-#include "structs/PhaseAnnouncedMessage.hpp"
-#include "structs/PhaseRequestMessage.hpp"
+#include "protocols/ipc/structs/NewOrderMessage.hpp"
+#include "protocols/ipc/structs/CancelOrderMessage.hpp"
+#include "protocols/ipc/structs/TradeMessage.hpp"
+#include "protocols/ipc/structs/OrderRestedMessage.hpp"
+#include "protocols/ipc/structs/OrderCanceledMessage.hpp"
+#include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
+#include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
+#include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
+#include "protocols/ipc/structs/OrderReplacedMessage.hpp"
+#include "protocols/ipc/structs/OrderRefusedMessage.hpp"
+#include "protocols/ipc/structs/PhaseAnnouncedMessage.hpp"
+#include "protocols/ipc/structs/PhaseRequestMessage.hpp"
 #include "MatchingEngine.hpp"
 #include "TradingPhases.hpp"
 
 namespace sim {
 
-namespace ipc_ns = nse::nsefo::basicmatchingengine::ipc::v2026_basic;
+namespace ipc_ns = nseindia::nsefo::basicmatchingengine::ipc::v2026_basic;
 
 // How long an order lives, by the code of its time in force, as the venue codes it; none for a code that means nothing to the engine yet.
 template <typename Code>
@@ -331,6 +331,7 @@ inline void emit_trade(Emit& emit, const matching::Trade& trade) {
     m.execution_id.set(trade.match_id);
     m.price.set(trade.price);
     m.quantity.set(static_cast<std::uint32_t>(trade.qty));
+    m.aggressor_side.set(static_cast<std::remove_cvref_t<decltype(m.aggressor_side.get().value())>>(trade.aggressor_side == matching::Side::Buy ? 'B' : 'S'));
     m.replaced_order_id.set(trade.replaced);
     detail_ipc::emit_framed(emit, IpcType::Trade, m);
 }

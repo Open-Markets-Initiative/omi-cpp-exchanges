@@ -17,6 +17,8 @@ x-component: &component
     build:
         context: ..
         dockerfile: Dockerfile
+        additional_contexts:
+            protocols: ../../protocols
     image: iex-venue:latest
     init: true
     # The image's own CMD is the single binary's; a service names its component instead.
@@ -27,7 +29,7 @@ x-component: &component
 
 services:
 
-    # MakerBasic's order entry: a gateway for each trader, each publishing a port of
+    # MakerBasic's order entry: one of the gateways the venue names, each publishing a port of
     # its own to the host, their orders meeting only in the engine's sequencer.
     gatewaymakerbasic:
         <<: *component
@@ -37,7 +39,7 @@ services:
         ports:
             - "9211:9211"   # MakerBasic's order entry
 
-    # TakerBasic's order entry: a gateway for each trader, each publishing a port of
+    # TakerBasic's order entry: one of the gateways the venue names, each publishing a port of
     # its own to the host, their orders meeting only in the engine's sequencer.
     gatewaytakerbasic:
         <<: *component
@@ -144,13 +146,43 @@ services:
         ports:
             - "11581:11581"   # DeepPlusSnap, over Tcp
 
+    # Recovery: the retransmission of Deep. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    deepgapfill:
+        <<: *component
+        entrypoint: ["./iex_distributed_deepgapfill"]
+        labels:
+            iex.tier: "recovery"
+        ports:
+            - "11582:11582"   # DeepGapFill, over Tcp
+
+    # Recovery: the retransmission of Tops. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    topsgapfill:
+        <<: *component
+        entrypoint: ["./iex_distributed_topsgapfill"]
+        labels:
+            iex.tier: "recovery"
+        ports:
+            - "11583:11583"   # TopsGapFill, over Tcp
+
+    # Recovery: the retransmission of DeepPlus. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    deepplusgapfill:
+        <<: *component
+        entrypoint: ["./iex_distributed_deepplusgapfill"]
+        labels:
+            iex.tier: "recovery"
+        ports:
+            - "11584:11584"   # DeepPlusGapFill, over Tcp
+
     # A trader of the venue's own: MakerBasic, a makerbasic. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.
     makerbasic:
         <<: *component
         entrypoint: ["./iex_distributed_makerbasic"]
         labels:
-            iex.tier: "clients"
+            iex.tier: "participants"
 
     # A trader of the venue's own: TakerBasic, a takerbasic. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.
@@ -158,7 +190,7 @@ services:
         <<: *component
         entrypoint: ["./iex_distributed_takerbasic"]
         labels:
-            iex.tier: "clients"
+            iex.tier: "participants"
 
 networks:
     # A network of their own, so the only thing a component can reach is another component.

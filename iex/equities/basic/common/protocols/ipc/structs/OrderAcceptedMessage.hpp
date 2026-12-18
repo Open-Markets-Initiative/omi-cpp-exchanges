@@ -1,38 +1,12 @@
 #pragma once
 
-#include <cstddef>
+#include "internal/matchingengine-ipc/v2026/structs/OrderAcceptedMessage.hpp"
 #include "../types/Timestamp.hpp"
 #include "../types/OrderId.hpp"
 #include "../types/Symbol.hpp"
 
 namespace iex::iexequities::basicmatchingengine::ipc::v2026 {
 
-namespace ipc_basicmatchingengine = ::iex::iexequities::basicmatchingengine::ipc::v2026;
+using ::iex::iexequities::matchingengine::ipc::v2026::order_accepted_message;
 
-#pragma pack(push, 1)
-
-struct order_accepted_message {
-
-    ipc_basicmatchingengine::timestamp timestamp;
-    ipc_basicmatchingengine::order_id order_id;
-    ipc_basicmatchingengine::symbol symbol;
-
-    // parse method
-    static order_accepted_message* parse(std::byte* buffer) {
-        return reinterpret_cast<order_accepted_message*>(buffer);
-    }
-
-    // parse method const
-    static const order_accepted_message* parse(const std::byte* buffer) {
-        return reinterpret_cast<const order_accepted_message*>(buffer);
-    }
-};
-
-// layout verification
-static_assert(offsetof(order_accepted_message, timestamp) == 0, "unexpected offset of order_accepted_message::timestamp");
-static_assert(offsetof(order_accepted_message, order_id) == 8, "unexpected offset of order_accepted_message::order_id");
-static_assert(offsetof(order_accepted_message, symbol) == 16, "unexpected offset of order_accepted_message::symbol");
-static_assert(sizeof(order_accepted_message) == 24, "unexpected sizeof order_accepted_message");
-
-#pragma pack(pop)
 }

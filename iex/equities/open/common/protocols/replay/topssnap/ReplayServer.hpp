@@ -14,21 +14,21 @@
 #include <utility>
 #include <vector>
 #include "../../../run/Clock.hpp"
-#include "structs/MessageHeader.hpp"
-#include "messages/SnapshotRequestMessage.hpp"
-#include "messages/SnapshotStartMessage.hpp"
-#include "messages/ErrorResponseMessage.hpp"
-#include "messages/SnapshotDataMessage.hpp"
-#include "messages/SnapshotEndMessage.hpp"
-#include "../../marketdata/tops/structs/IextpHeader.hpp"
-#include "../../marketdata/tops/messages/SecurityDirectoryMessage.hpp"
-#include "../../marketdata/tops/messages/SystemEventMessage.hpp"
-#include "../../marketdata/tops/messages/TradingStatusMessage.hpp"
-#include "../../marketdata/tops/messages/OperationalHaltStatusMessage.hpp"
-#include "../../marketdata/tops/messages/ShortSalePriceTestStatusMessage.hpp"
-#include "../../marketdata/tops/messages/OfficialPriceMessage.hpp"
-#include "../../marketdata/tops/messages/QuoteUpdateMessage.hpp"
-#include "../../marketdata/tops/messages/RetailLiquidityIndicatorMessage.hpp"
+#include "external/tops-snap/v1.6/structs/MessageHeader.hpp"
+#include "external/tops-snap/v1.6/messages/application/SnapshotRequestMessage.hpp"
+#include "external/tops-snap/v1.6/messages/application/SnapshotStartMessage.hpp"
+#include "external/tops-snap/v1.6/messages/application/ErrorResponseMessage.hpp"
+#include "external/tops-snap/v1.6/messages/application/SnapshotDataMessage.hpp"
+#include "external/tops-snap/v1.6/messages/application/SnapshotEndMessage.hpp"
+#include "external/tops-iextp/v1.66/structs/IextpHeader.hpp"
+#include "external/tops-iextp/v1.66/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/SystemEventMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/TradingStatusMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/OperationalHaltStatusMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/ShortSalePriceTestStatusMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/OfficialPriceMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/QuoteUpdateMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/RetailLiquidityIndicatorMessage.hpp"
 
 namespace sim::replay::topssnap {
 
@@ -145,7 +145,7 @@ public:
     // The time: the loop calls it.
     // A connection that has asked nothing 10 second(s) after it opened is let go, answered nothing.
     void tick() {
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = sim::clock::paced();
         for (auto& [number, client] : clients_) if (client->state == State::waiting && now >= client->due) client->state = State::ended;
     }
 
@@ -186,7 +186,7 @@ private:
     // Waiting to ask.
     void wait(Client& client) {
         client.state = State::waiting;
-        client.due = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        client.due = sim::clock::paced() + std::chrono::seconds(10);
     }
 
     // Is the request one this service serves? None where it is; the reason it is refused where it is not.

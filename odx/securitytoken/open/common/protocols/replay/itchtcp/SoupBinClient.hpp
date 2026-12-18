@@ -8,13 +8,13 @@
 #include <string_view>
 #include <type_traits>
 #include "SoupBinSession.hpp"
-#include "../../marketdata/itch/messages/LogoutRequest.hpp"
-#include "../../marketdata/itch/messages/LoginRequestPacket.hpp"
-#include "../../marketdata/itch/messages/LoginAcceptedPacket.hpp"
-#include "../../marketdata/itch/messages/LoginRejectedPacket.hpp"
-#include "../../marketdata/itch/messages/SequencedDataPacket.hpp"
-#include "../../marketdata/itch/messages/EndOfSession.hpp"
-#include "../../marketdata/itch/messages/ClientHeartbeat.hpp"
+#include "external/pts-itch/v1.2/messages/session/LogoutRequest.hpp"
+#include "external/pts-itch/v1.2/messages/session/LoginRequestPacket.hpp"
+#include "external/pts-itch/v1.2/messages/session/LoginAcceptedPacket.hpp"
+#include "external/pts-itch/v1.2/messages/session/LoginRejectedPacket.hpp"
+#include "external/pts-itch/v1.2/messages/session/SequencedDataPacket.hpp"
+#include "external/pts-itch/v1.2/messages/session/EndOfSession.hpp"
+#include "external/pts-itch/v1.2/messages/session/ClientHeartbeat.hpp"
 
 namespace sim::replay::itchtcp::soupbin {
 
@@ -150,6 +150,12 @@ private:
             while (buffer_.size() - at >= sizeof(protocol::server_packet_header)) {
                 const auto* header = protocol::server_packet_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
                 const std::size_t whole = header->packet_length.get().value() + 2;
+                if (whole < sizeof(protocol::server_packet_header)) {
+                    // A frame shorter than its own header: nothing after it on this connection can be found.
+                    buffer_.clear();
+                    pending_.clear();
+                    break;
+                }
                 if (buffer_.size() - at < whole) break;
                 on_packet(static_cast<code>(header->server_packet_type.get().value()), buffer_.data() + at, whole);
                 at += whole;

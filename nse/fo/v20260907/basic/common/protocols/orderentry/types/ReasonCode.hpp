@@ -9,7 +9,7 @@
 #include <type_traits>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
 // reason_code
 struct reason_code {

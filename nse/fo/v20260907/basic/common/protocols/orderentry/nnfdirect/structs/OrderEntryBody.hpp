@@ -28,7 +28,7 @@
 #include "../types/VolumeFilledToday.hpp"
 #include "../types/Price.hpp"
 #include "../types/TriggerPrice.hpp"
-#include "../types/GoodTillDate.hpp"
+#include "../structs/GoodTillDate.hpp"
 #include "../types/EntryDateTime.hpp"
 #include "../types/MinimumFillAonVolume.hpp"
 #include "../types/LastModified.hpp"
@@ -54,9 +54,9 @@
 #include "../types/LastActivityReference.hpp"
 #include "../types/Reserved52.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
-namespace nnfdirect_orderentry = ::nse::nsefo::orderentry::nnfdirect::v9_50_basic;
+namespace nnfdirect_orderentry = ::nseindia::nsefo::orderentry::nnfdirect::v9_50_basic;
 
 #pragma pack(push, 1)
 

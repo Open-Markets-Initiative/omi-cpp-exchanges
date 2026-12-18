@@ -67,8 +67,9 @@ class Engine {
         // why the phase refused it, as its chart says
         void operator()(const matching::Order& order, matching::Reason reason) const {
             switch (reason) {
-                case matching::Reason::Type: sim::emit_refused(self->emit_, order, sim::Refusal::Type); return;
                 case matching::Reason::Lifetime: sim::emit_refused(self->emit_, order, sim::Refusal::Lifetime); return;
+                case matching::Reason::Tick: sim::emit_refused(self->emit_, order, sim::Refusal::Tick); return;
+                case matching::Reason::Type: sim::emit_refused(self->emit_, order, sim::Refusal::Type); return;
             }
         }
     };
@@ -81,7 +82,7 @@ public:
           trades_(trades),
           book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnEliminated{this}, OnAccepted{this}, OnReplaced{this}),
           day_(book_, OnRefused{this}),
-          server_(day_, OnRefused{ this }) {}
+          server_(day_, OnRefused{ this }) { book_.ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } }); }
 
     // The callbacks hold the component itself, so it stays where it was built.
     Engine(const Engine&)            = delete;
@@ -146,6 +147,9 @@ public:
             std::printf("INSTRUMENT %.*s is none this engine trades: not said on\n", static_cast<int>(instrument.size()), instrument.data());
             return;
         }
+        // Its listing's tier and previous close, which its book's price bands' Percentage Parameter is chosen by, and the
+        // prices that parameter is chosen and capped by and its bands rounded to, in the book's units (Trade.PriceBandSource OwnTrades).
+        book_.band_listed(static_cast<std::int64_t>(m->luld_tier.get().value_or(static_cast<std::remove_cvref_t<decltype(m->luld_tier.get())>::value_type>(255))), static_cast<std::int64_t>(m->reference.get().value_or(0)), 30000LL, 7500LL, 1500LL, 100LL);
         emit_(message.data(), message.size());
     }
 
@@ -153,6 +157,7 @@ public:
 private:
     void matched(const matching::Trade& trade) {
         trades_.fetch_add(1, std::memory_order_relaxed);
+        book_.band_traded(trade.price);   // a price its book's price bands' reference is the mean of
         std::printf("TRADE aggressor=%llu resting=%llu px=%lld qty=%llu\n",
                     (unsigned long long)trade.aggressor_id, (unsigned long long)trade.resting_id,
                     (long long)trade.price, (unsigned long long)trade.qty);

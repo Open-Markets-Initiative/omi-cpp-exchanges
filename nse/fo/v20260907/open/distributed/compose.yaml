@@ -17,6 +17,8 @@ x-component: &component
     build:
         context: ..
         dockerfile: Dockerfile
+        additional_contexts:
+            protocols: ../../protocols
     image: nse-venue:latest
     init: true
     # The image's own CMD is the single binary's; a service names its component instead.
@@ -59,7 +61,7 @@ services:
         <<: *component
         entrypoint: ["./nse_distributed_makerbasic"]
         labels:
-            nse.tier: "clients"
+            nse.tier: "participants"
 
     # A trader of the venue's own: TakerBasic, a takerbasic. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.
@@ -67,7 +69,7 @@ services:
         <<: *component
         entrypoint: ["./nse_distributed_takerbasic"]
         labels:
-            nse.tier: "clients"
+            nse.tier: "participants"
 
 networks:
     # A network of their own, so the only thing a component can reach is another component.

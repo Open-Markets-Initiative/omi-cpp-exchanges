@@ -8,13 +8,13 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include "./messages/SignOnRequestInMessage.hpp"
-#include "./messages/SignOnRequestOutMessage.hpp"
-#include "./structs/MessageHeader.hpp"
+#include "protocols/orderentry/messages/application/SignOnRequestInMessage.hpp"
+#include "protocols/orderentry/messages/application/SignOnRequestOutMessage.hpp"
+#include "protocols/orderentry/structs/MessageHeader.hpp"
 
 namespace sim::orderentry::nnf {
 
-namespace protocol = ::nse::nsefo::orderentry::nnf::v9_50;
+namespace protocol = ::nseindia::nsefo::orderentry::nnf::v9_50;
 
 // The type of a packet code, as the model types the field it is read from: a letter
 // in SoupBin, a number in Nnf.
@@ -28,7 +28,7 @@ template <typename Code, bool = std::is_enum_v<Code>> struct wire_code { using t
 template <typename Code> struct wire_code<Code, true> { using type = std::underlying_type_t<Code>; };
 using code = typename wire_code<std::remove_cvref_t<decltype(std::declval<const protocol::message_header&>().transaction_code.get().value())>>::type;
 
-// Packet type codes, as the branch rules of Nse.NseFo.OrderEntry.Nnf.v9.50 select them.
+// Packet type codes, as the branch rules of NseIndia.NseFo.OrderEntry.Nnf.v9.50 select them.
 // One flat set, because the same struct is read from both ends: a client reading a
 // code called "received" would be reading the server's word for what it sends.
 struct Code {
@@ -76,6 +76,11 @@ public:
         while (buffer_.size() - at >= sizeof(protocol::message_header)) {
             const auto* header = protocol::message_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
             const std::size_t whole = header->message_length.get().value();
+            if (whole < sizeof(protocol::message_header)) {
+                // A frame shorter than its own header: nothing after it on this connection can be found.
+                buffer_.clear();
+                return;
+            }
             if (buffer_.size() - at < whole) break;
             on_packet(static_cast<code>(header->transaction_code.get().value()), buffer_.data() + at, whole);
             at += whole;

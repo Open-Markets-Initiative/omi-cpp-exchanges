@@ -3,15 +3,15 @@
 #include <ostream>
 #include <string_view>
 
-#include "SystemEventMessage.hpp"
-#include "SecurityDirectoryMessage.hpp"
-#include "TradingStatusMessage.hpp"
-#include "RetailLiquidityIndicatorMessage.hpp"
-#include "OperationalHaltStatusMessage.hpp"
-#include "ShortSalePriceTestStatusMessage.hpp"
-#include "AddOrderMessage.hpp"
-#include "OrderDeleteMessage.hpp"
-#include "OrderExecutedMessage.hpp"
+#include "application/SystemEventMessage.hpp"
+#include "application/SecurityDirectoryMessage.hpp"
+#include "application/TradingStatusMessage.hpp"
+#include "application/RetailLiquidityIndicatorMessage.hpp"
+#include "application/OperationalHaltStatusMessage.hpp"
+#include "application/ShortSalePriceTestStatusMessage.hpp"
+#include "application/AddOrderMessage.hpp"
+#include "application/OrderDeleteMessage.hpp"
+#include "application/OrderExecutedMessage.hpp"
 #include "../structs/IextpHeader.hpp"
 #include "../structs/MessageHeader.hpp"
 

@@ -70,15 +70,26 @@ kill -0 $launcher 2>/dev/null && ran=yes || ran=no
 # cannot trap a signal that was ignored when it started. The launcher waits for each component to
 # exit, a minute at most each, so it is waited on for as long as that could take.
 kill -TERM $launcher 2>/dev/null
+
+# And asked again once it has begun, as a second Ctrl-C asks it: it still stops every component (checked below).
+for _ in $(seq 1 200); do grep -q 'launch: stopping' "$out" 2>/dev/null && break; kill -0 $launcher 2>/dev/null || break; sleep 0.05; done
+kill -TERM $launcher 2>/dev/null
 for _ in $(seq 1 720); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
 trades=$(number "nse-engine: stopped" 1)
 events=$(number "nse-engine: stopped" 2)
+mtbt_told=$(number "nse-engine: wrote to mtbt" 1)
 mtbt_read=$(number "nse-mtbt: stopped" 1)
 mtbt_published=$(number "nse-mtbt: stopped" 2)
 makerbasic_entered=$(number "nse-makerbasic: stopped" 1)
 takerbasic_entered=$(number "nse-takerbasic: stopped" 1)
+makerbasic_answered=$(number "nse-makerbasic: cancels answered" 1)
+makerbasic_canceled=$(number "nse-makerbasic: cancels answered" 2)
+makerbasic_confirmed=$(number "nse-makerbasic: cancels answered" 3)
+takerbasic_answered=$(number "nse-takerbasic: cancels answered" 1)
+takerbasic_canceled=$(number "nse-takerbasic: cancels answered" 2)
+takerbasic_confirmed=$(number "nse-takerbasic: cancels answered" 3)
 echo "verify: what the venue did"
 same "the venue stayed up until it was asked to stop" "$ran" yes
 quiet "stopped on its own" "no component stopped on its own"
@@ -92,9 +103,13 @@ said "nse-takerbasic: stopped" "takerbasic ran and stopped cleanly"
 echo "verify: what it carried"
 atleast "the engine matched trades" "$trades" 1
 atleast "the engine emitted events" "$events" 1
-same "mtbt read what the engine emitted" "$mtbt_read" "$events"
+same "mtbt read what the engine wrote to it" "$mtbt_read" "$mtbt_told"
 atleast "makerbasic entered orders" "$makerbasic_entered" 1
 atleast "takerbasic entered orders" "$takerbasic_entered" 1
+same "makerbasic had every cancel answered under the number its order was confirmed with" "$makerbasic_answered" "$makerbasic_canceled"
+if [ "${makerbasic_canceled:-0}" -gt 0 ]; then atleast "makerbasic had cancels confirmed" "$makerbasic_confirmed" 1; fi
+same "takerbasic had every cancel answered under the number its order was confirmed with" "$takerbasic_answered" "$takerbasic_canceled"
+if [ "${takerbasic_canceled:-0}" -gt 0 ]; then atleast "takerbasic had cancels confirmed" "$takerbasic_confirmed" 1; fi
 
 echo "verify: what it did not lose"
 quiet "gap(s) on" "no link reported a gap"

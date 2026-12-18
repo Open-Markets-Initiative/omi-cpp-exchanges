@@ -75,7 +75,9 @@ class Engine {
                 case matching::Reason::DisclosedImmediate: sim::emit_refused(self->emit_, order, sim::Refusal::DisclosedImmediate); return;
                 case matching::Reason::TriggerTick: sim::emit_refused(self->emit_, order, sim::Refusal::TriggerTick); return;
                 case matching::Reason::Trigger: sim::emit_refused(self->emit_, order, sim::Refusal::Trigger); return;
+                case matching::Reason::Distance: sim::emit_refused(self->emit_, order, sim::Refusal::Distance); return;
                 case matching::Reason::Reached: sim::emit_refused(self->emit_, order, sim::Refusal::Reached); return;
+                case matching::Reason::Untraded: sim::emit_refused(self->emit_, order, sim::Refusal::Untraded); return;
             }
         }
     };
@@ -88,7 +90,7 @@ public:
           trades_(trades),
           book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnEliminated{this}, OnAccepted{this}, OnReplaced{this}),
           day_(book_, OnRefused{this}),
-          server_(day_, OnRefused{ this }) { book_.ticked(matching::Ticks{ { { 0, 5 } } });  book_.referenced(sim::instrument_reference);  book_.daily(10);  book_.triggered([this](const matching::Order& order) { sim::emit_triggered(emit_, order); }); }
+          server_(day_, OnRefused{ this }) { book_.ticked(matching::Ticks{ { { -4611686018427387900, 20 } } });  book_.referenced(sim::instrument_reference);  book_.daily(10);  book_.market_range(matching::PriceRange{ { { 0LL, 0LL, 10000LL }, { 1000000LL, 100LL, 0LL } } });  book_.stop_range(matching::PriceRange{ { { 0LL, 0LL, 20000LL }, { 1000000LL, 200LL, 0LL } } });  book_.triggered([this](const matching::Order& order) { sim::emit_triggered(emit_, order); });  book_.published([this](const matching::Order& order) { sim::emit_published(emit_, order); }); }
 
     // The callbacks hold the component itself, so it stays where it was built.
     Engine(const Engine&)            = delete;

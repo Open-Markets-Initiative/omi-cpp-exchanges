@@ -1,0 +1,47 @@
+#pragma once
+
+#include <cstddef>
+#include "../types/Timestamp.hpp"
+#include "../types/Sequence.hpp"
+#include "../types/OrderId.hpp"
+#include "../types/Symbol.hpp"
+#include "../types/Quantity.hpp"
+#include "../types/ShortSale.hpp"
+
+namespace nasdaq::nsmequities::openouchgatewayinboundsequencer::ipc::v2026 {
+
+namespace ipc_openouchgatewayinboundsequencer = ::nasdaq::nsmequities::openouchgatewayinboundsequencer::ipc::v2026;
+
+#pragma pack(push, 1)
+
+struct reduce_order_message {
+
+    ipc_openouchgatewayinboundsequencer::timestamp timestamp;
+    ipc_openouchgatewayinboundsequencer::sequence sequence;
+    ipc_openouchgatewayinboundsequencer::order_id order_id;
+    ipc_openouchgatewayinboundsequencer::symbol symbol;
+    ipc_openouchgatewayinboundsequencer::quantity quantity;
+    ipc_openouchgatewayinboundsequencer::short_sale short_sale;
+
+    // parse method
+    static reduce_order_message* parse(std::byte* buffer) {
+        return reinterpret_cast<reduce_order_message*>(buffer);
+    }
+
+    // parse method const
+    static const reduce_order_message* parse(const std::byte* buffer) {
+        return reinterpret_cast<const reduce_order_message*>(buffer);
+    }
+};
+
+// layout verification
+static_assert(offsetof(reduce_order_message, timestamp) == 0, "unexpected offset of reduce_order_message::timestamp");
+static_assert(offsetof(reduce_order_message, sequence) == 8, "unexpected offset of reduce_order_message::sequence");
+static_assert(offsetof(reduce_order_message, order_id) == 16, "unexpected offset of reduce_order_message::order_id");
+static_assert(offsetof(reduce_order_message, symbol) == 24, "unexpected offset of reduce_order_message::symbol");
+static_assert(offsetof(reduce_order_message, quantity) == 32, "unexpected offset of reduce_order_message::quantity");
+static_assert(offsetof(reduce_order_message, short_sale) == 36, "unexpected offset of reduce_order_message::short_sale");
+static_assert(sizeof(reduce_order_message) == 37, "unexpected sizeof reduce_order_message");
+
+#pragma pack(pop)
+}

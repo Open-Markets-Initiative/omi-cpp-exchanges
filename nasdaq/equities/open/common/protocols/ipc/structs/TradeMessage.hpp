@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstddef>
+#include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
 #include "../types/Timestamp.hpp"
 #include "../types/AggressorOrderId.hpp"
 #include "../types/RestingOrderId.hpp"
@@ -15,57 +15,11 @@
 #include "../types/ReplacedOrderId.hpp"
 #include "../types/RestingReserve.hpp"
 #include "../types/AggressorExecutionId.hpp"
+#include "../types/MarketSession.hpp"
+#include "../types/RestingImproved.hpp"
 
 namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
+using ::nasdaq::nsmequities::matchingengine::ipc::v2026::trade_message;
 
-#pragma pack(push, 1)
-
-struct trade_message {
-
-    ipc_openmatchingengine::timestamp timestamp;
-    ipc_openmatchingengine::aggressor_order_id aggressor_order_id;
-    ipc_openmatchingengine::resting_order_id resting_order_id;
-    ipc_openmatchingengine::execution_id execution_id;
-    ipc_openmatchingengine::symbol symbol;
-    ipc_openmatchingengine::price price;
-    ipc_openmatchingengine::quantity quantity;
-    ipc_openmatchingengine::auction auction;
-    ipc_openmatchingengine::resting_display resting_display;
-    ipc_openmatchingengine::aggressor_display aggressor_display;
-    ipc_openmatchingengine::resting_midpoint resting_midpoint;
-    ipc_openmatchingengine::replaced_order_id replaced_order_id;
-    ipc_openmatchingengine::resting_reserve resting_reserve;
-    ipc_openmatchingengine::aggressor_execution_id aggressor_execution_id;
-
-    // parse method
-    static trade_message* parse(std::byte* buffer) {
-        return reinterpret_cast<trade_message*>(buffer);
-    }
-
-    // parse method const
-    static const trade_message* parse(const std::byte* buffer) {
-        return reinterpret_cast<const trade_message*>(buffer);
-    }
-};
-
-// layout verification
-static_assert(offsetof(trade_message, timestamp) == 0, "unexpected offset of trade_message::timestamp");
-static_assert(offsetof(trade_message, aggressor_order_id) == 8, "unexpected offset of trade_message::aggressor_order_id");
-static_assert(offsetof(trade_message, resting_order_id) == 16, "unexpected offset of trade_message::resting_order_id");
-static_assert(offsetof(trade_message, execution_id) == 24, "unexpected offset of trade_message::execution_id");
-static_assert(offsetof(trade_message, symbol) == 32, "unexpected offset of trade_message::symbol");
-static_assert(offsetof(trade_message, price) == 40, "unexpected offset of trade_message::price");
-static_assert(offsetof(trade_message, quantity) == 48, "unexpected offset of trade_message::quantity");
-static_assert(offsetof(trade_message, auction) == 52, "unexpected offset of trade_message::auction");
-static_assert(offsetof(trade_message, resting_display) == 53, "unexpected offset of trade_message::resting_display");
-static_assert(offsetof(trade_message, aggressor_display) == 54, "unexpected offset of trade_message::aggressor_display");
-static_assert(offsetof(trade_message, resting_midpoint) == 55, "unexpected offset of trade_message::resting_midpoint");
-static_assert(offsetof(trade_message, replaced_order_id) == 56, "unexpected offset of trade_message::replaced_order_id");
-static_assert(offsetof(trade_message, resting_reserve) == 64, "unexpected offset of trade_message::resting_reserve");
-static_assert(offsetof(trade_message, aggressor_execution_id) == 65, "unexpected offset of trade_message::aggressor_execution_id");
-static_assert(sizeof(trade_message) == 73, "unexpected sizeof trade_message");
-
-#pragma pack(pop)
 }

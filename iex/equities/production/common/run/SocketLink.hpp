@@ -88,8 +88,12 @@ public:
     // The first message on a link is never a gap: a reader that joins a writer already running has
     // not lost anything, it simply was not there. After that every discontinuity counts, including
     // the one a restarted peer causes by numbering from the beginning again.
+    //
+    // Inside a cycle, a message is taken off before it is handled (Waiting): handling it may wait to write, and a reader
+    // waiting goes on receiving (spill), which may move what it would be handled from.
     template <typename Reader>
     bool read(Reader&& reader) {
+        waiting_.reading(this);
         accept();
         receive();
 
@@ -107,10 +111,26 @@ public:
         if (expected_ != 0 && at != expected_) { gaps_ += 1; }
         expected_ = at + 1;
 
-        reader(std::string_view(buffer_.data() + 4 + 8, size - 8));
-        buffer_.erase(0, 4 + size);
+        if (!waiting_.cycled()) {
+            reader(std::string_view(buffer_.data() + 4 + 8, size - 8));
+            buffer_.erase(0, 4 + size); uncount(4 + size);
+            ++read_;
+            return true;
+        }
+        const auto taken = waiting_.taken(buffer_.data() + 4 + 8, size - 8);
+        buffer_.erase(0, 4 + size); uncount(4 + size);
         ++read_;
+        reader(taken);
         return true;
+    }
+
+    // Reader side, while its reader waits to write: everything the peer has sent is received, so the peer is never left
+    // waiting on a reader that is itself waiting. What arrives stays in the buffer, read in turn.
+    bool spill() override {
+        accept();
+        const auto before = buffer_.size();
+        receive();
+        return buffer_.size() != before;
     }
 
     // Carries on sending, and keeps trying to reach a peer that is not there yet. Called once a
@@ -118,6 +138,19 @@ public:
     // would otherwise never touch its socket again - and then a message buffered before its peer
     // was up would wait for ever. That is not a theory: a venue whose components all start at once
     // lost a trader's login exactly so, and the trader sat waiting to be admitted.
+    // Reader side: the whole messages received and not yet read - what a gateway measures its backlog by
+    // (sim::backlog). Counted from where it last looked, so each frame is counted once.
+    std::size_t waiting() override {
+        while (buffer_.size() - counted_ >= 4) {
+            std::uint32_t size = 0;
+            std::memcpy(&size, buffer_.data() + counted_, 4);
+            if (buffer_.size() - counted_ - 4 < size) { break; }
+            counted_ += 4 + size;
+            ++frames_;
+        }
+        return frames_;
+    }
+
     void deliver() override { flush(); }
 
     // Everything written has been handed to the kernel. It is not a promise that the far end has
@@ -233,29 +266,29 @@ private:
     }
 
     // Hands as much of the buffer to the kernel as it will take. A short write is normal on a
-    // socket, so what is left stays at the front of the queue for next time.
+    // socket, so a frame stays at the front of the queue, whole, until the last of it has gone, and
+    // a frame the connection broke in the middle of is sent again from its start on the next one:
+    // the reader let go of the part it had (hang_up), and reads the new connection from a frame.
     void flush() {
         dial();
         if (peer_ < 0) { return; }
 
         while (!pending_.empty()) {
             auto& frame = pending_.front();
-            const auto sent = ::send(peer_, frame.data(), frame.size(), MSG_NOSIGNAL);
+            const auto took = ::send(peer_, frame.data() + sent_, frame.size() - sent_, MSG_NOSIGNAL);
 
-            if (sent < 0) {
+            if (took < 0) {
                 if (errno == EAGAIN || errno == EWOULDBLOCK) { return; }
                 reset("the peer went away mid-write");
                 return;
             }
 
-            if (static_cast<std::size_t>(sent) < frame.size()) {
-                frame.erase(0, static_cast<std::size_t>(sent));
-                pending_bytes_ -= static_cast<std::size_t>(sent);
-                return;
-            }
+            sent_ += static_cast<std::size_t>(took);
+            if (sent_ < frame.size()) { return; }
 
             pending_bytes_ -= frame.size();
             pending_.pop_front();
+            sent_ = 0;
         }
     }
 
@@ -315,6 +348,9 @@ private:
         (void)why;
         if (peer_ >= 0) { ::close(peer_); peer_ = -1; }
         buffer_.clear();
+        counted_ = 0;
+        frames_  = 0;
+        sent_ = 0;   // the frame it was in the middle of sending goes whole to whoever joins next
     }
 
     std::string              name_;
@@ -327,11 +363,21 @@ private:
     std::string              buffer_;
     std::deque<std::string>  pending_;
     std::size_t              pending_bytes_ = 0;
+    std::size_t              sent_     = 0;       // how much of the frame at the front has gone to this peer
     std::uint64_t            written_  = 0;
     std::uint64_t            read_     = 0;
     std::uint64_t            expected_ = 0;
     std::uint64_t            gaps_     = 0;
     std::chrono::steady_clock::time_point dialled_{};
+    Waiting                  waiting_{name_};
+    std::size_t              counted_  = 0;   // the bytes at the front of the buffer counted as whole frames
+    std::size_t              frames_   = 0;   // how many whole frames they are
+
+    // A frame read is no longer counted: the count goes with the bytes it was counted in.
+    void uncount(const std::size_t read) {
+        if (counted_ >= read) { counted_ -= read; --frames_; }
+        else                  { counted_ = 0;     frames_ = 0; }
+    }
 };
 
 // The same two link kinds the other adapters have, between machines instead.

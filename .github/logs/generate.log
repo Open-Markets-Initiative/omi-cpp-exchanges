@@ -2,20 +2,20 @@ Generate Omi C++ Exchanges GitHub Repository
   Exchanges:    5, as 15 simulators
   Exchange:   Investors Exchange Equities Basic
   Exchange:   Investors Exchange Equities Complete
+    Unrouted: Iex.IexEquities.MatchingEngine.Ipc.v2026's Order Rested Message marks the end of an event, which no route's Ipc marks for itself yet
   Exchange:   Investors Exchange Equities Open
+    Unrouted: Iex.IexEquities.MatchingEngine.Ipc.v2026's Order Rested Message marks the end of an event, which no route's Ipc marks for itself yet
   Exchange:   Investors Exchange Equities Production
+    Unrouted: Iex.IexEquities.MatchingEngine.Ipc.v2026's Order Rested Message marks the end of an event, which no route's Ipc marks for itself yet
   Exchange:   Nasdaq Stock Market Basic
   Exchange:   Nasdaq Stock Market Complete
-    Skipped:  sequencer's instrument_message: model 'Nasdaq.NsmEquities.InstrumentStore.Ipc.v2026' is not in the library (OmiModels), and this exchange declares it
   Exchange:   Nasdaq Stock Market Open
-    Skipped:  sequencer's instrument_message: model 'Nasdaq.NsmEquities.InstrumentStore.Ipc.v2026' is not in the library (OmiModels), and this exchange declares it
   Exchange:   Nasdaq Stock Market Production
-    Skipped:  sequencer's instrument_message: model 'Nasdaq.NsmEquities.InstrumentStore.Ipc.v2026' is not in the library (OmiModels), and this exchange declares it
   Exchange:   Nse Futures and Options Basic
   Exchange:   Nse Futures and Options Complete
   Exchange:   Nse Futures and Options
+  Exchange:   Odx Equities Complete
   Exchange:   Odx Equities Open
-  Exchange:   Odx Equities Session
+  Exchange:   Odx Security Token Complete
   Exchange:   Odx Security Token Open
-  Exchange:   Odx Security Token Session
-  Done:         6429 generated files across 12 simulators of 5 exchanges and 0 replays + ReadMe.md + CMakeLists.txt + .github/workflows/build.yml
+  Done:         9038 generated files across 15 simulators of 5 exchanges and 0 replays + ReadMe.md + CMakeLists.txt + .github/workflows/build.yml

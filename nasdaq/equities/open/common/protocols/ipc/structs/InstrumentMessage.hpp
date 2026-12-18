@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstddef>
+#include "internal/matchingengine-ipc/v2026/structs/InstrumentMessage.hpp"
 #include "../types/Timestamp.hpp"
 #include "../types/Sequence.hpp"
 #include "../types/Symbol.hpp"
@@ -38,94 +38,6 @@
 
 namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
+using ::nasdaq::nsmequities::matchingengine::ipc::v2026::instrument_message;
 
-#pragma pack(push, 1)
-
-struct instrument_message {
-
-    ipc_openmatchingengine::timestamp timestamp;
-    ipc_openmatchingengine::sequence sequence;
-    ipc_openmatchingengine::symbol symbol;
-    ipc_openmatchingengine::locate locate;
-    ipc_openmatchingengine::reference reference;
-    ipc_openmatchingengine::round_lot round_lot;
-    ipc_openmatchingengine::round_lots_only round_lots_only;
-    ipc_openmatchingengine::market_category market_category;
-    ipc_openmatchingengine::financial_status financial_status;
-    ipc_openmatchingengine::issue_classification issue_classification;
-    ipc_openmatchingengine::issue_sub_type issue_sub_type;
-    ipc_openmatchingengine::authenticity authenticity;
-    ipc_openmatchingengine::short_sale_threshold short_sale_threshold;
-    ipc_openmatchingengine::short_sale_restricted short_sale_restricted;
-    ipc_openmatchingengine::reg_sho reg_sho;
-    ipc_openmatchingengine::ipo_flag ipo_flag;
-    ipc_openmatchingengine::ipo_price ipo_price;
-    ipc_openmatchingengine::luld_tier luld_tier;
-    ipc_openmatchingengine::luld_reference luld_reference;
-    ipc_openmatchingengine::luld_upper luld_upper;
-    ipc_openmatchingengine::luld_lower luld_lower;
-    ipc_openmatchingengine::etp_flag etp_flag;
-    ipc_openmatchingengine::etp_leverage etp_leverage;
-    ipc_openmatchingengine::inverse inverse;
-    ipc_openmatchingengine::market_maker market_maker;
-    ipc_openmatchingengine::primary_market_maker primary_market_maker;
-    ipc_openmatchingengine::market_maker_mode market_maker_mode;
-    ipc_openmatchingengine::market_participant_state market_participant_state;
-    ipc_openmatchingengine::mwcb_level_1 mwcb_level_1;
-    ipc_openmatchingengine::mwcb_level_2 mwcb_level_2;
-    ipc_openmatchingengine::mwcb_level_3 mwcb_level_3;
-    ipc_openmatchingengine::average_daily_volume average_daily_volume;
-    ipc_openmatchingengine::listed listed;
-    ipc_openmatchingengine::engine engine;
-
-    // parse method
-    static instrument_message* parse(std::byte* buffer) {
-        return reinterpret_cast<instrument_message*>(buffer);
-    }
-
-    // parse method const
-    static const instrument_message* parse(const std::byte* buffer) {
-        return reinterpret_cast<const instrument_message*>(buffer);
-    }
-};
-
-// layout verification
-static_assert(offsetof(instrument_message, timestamp) == 0, "unexpected offset of instrument_message::timestamp");
-static_assert(offsetof(instrument_message, sequence) == 8, "unexpected offset of instrument_message::sequence");
-static_assert(offsetof(instrument_message, symbol) == 16, "unexpected offset of instrument_message::symbol");
-static_assert(offsetof(instrument_message, locate) == 24, "unexpected offset of instrument_message::locate");
-static_assert(offsetof(instrument_message, reference) == 26, "unexpected offset of instrument_message::reference");
-static_assert(offsetof(instrument_message, round_lot) == 30, "unexpected offset of instrument_message::round_lot");
-static_assert(offsetof(instrument_message, round_lots_only) == 34, "unexpected offset of instrument_message::round_lots_only");
-static_assert(offsetof(instrument_message, market_category) == 35, "unexpected offset of instrument_message::market_category");
-static_assert(offsetof(instrument_message, financial_status) == 36, "unexpected offset of instrument_message::financial_status");
-static_assert(offsetof(instrument_message, issue_classification) == 37, "unexpected offset of instrument_message::issue_classification");
-static_assert(offsetof(instrument_message, issue_sub_type) == 38, "unexpected offset of instrument_message::issue_sub_type");
-static_assert(offsetof(instrument_message, authenticity) == 40, "unexpected offset of instrument_message::authenticity");
-static_assert(offsetof(instrument_message, short_sale_threshold) == 41, "unexpected offset of instrument_message::short_sale_threshold");
-static_assert(offsetof(instrument_message, short_sale_restricted) == 42, "unexpected offset of instrument_message::short_sale_restricted");
-static_assert(offsetof(instrument_message, reg_sho) == 43, "unexpected offset of instrument_message::reg_sho");
-static_assert(offsetof(instrument_message, ipo_flag) == 44, "unexpected offset of instrument_message::ipo_flag");
-static_assert(offsetof(instrument_message, ipo_price) == 45, "unexpected offset of instrument_message::ipo_price");
-static_assert(offsetof(instrument_message, luld_tier) == 49, "unexpected offset of instrument_message::luld_tier");
-static_assert(offsetof(instrument_message, luld_reference) == 50, "unexpected offset of instrument_message::luld_reference");
-static_assert(offsetof(instrument_message, luld_upper) == 54, "unexpected offset of instrument_message::luld_upper");
-static_assert(offsetof(instrument_message, luld_lower) == 58, "unexpected offset of instrument_message::luld_lower");
-static_assert(offsetof(instrument_message, etp_flag) == 62, "unexpected offset of instrument_message::etp_flag");
-static_assert(offsetof(instrument_message, etp_leverage) == 63, "unexpected offset of instrument_message::etp_leverage");
-static_assert(offsetof(instrument_message, inverse) == 67, "unexpected offset of instrument_message::inverse");
-static_assert(offsetof(instrument_message, market_maker) == 68, "unexpected offset of instrument_message::market_maker");
-static_assert(offsetof(instrument_message, primary_market_maker) == 72, "unexpected offset of instrument_message::primary_market_maker");
-static_assert(offsetof(instrument_message, market_maker_mode) == 73, "unexpected offset of instrument_message::market_maker_mode");
-static_assert(offsetof(instrument_message, market_participant_state) == 74, "unexpected offset of instrument_message::market_participant_state");
-static_assert(offsetof(instrument_message, mwcb_level_1) == 75, "unexpected offset of instrument_message::mwcb_level_1");
-static_assert(offsetof(instrument_message, mwcb_level_2) == 83, "unexpected offset of instrument_message::mwcb_level_2");
-static_assert(offsetof(instrument_message, mwcb_level_3) == 91, "unexpected offset of instrument_message::mwcb_level_3");
-static_assert(offsetof(instrument_message, average_daily_volume) == 99, "unexpected offset of instrument_message::average_daily_volume");
-static_assert(offsetof(instrument_message, listed) == 107, "unexpected offset of instrument_message::listed");
-static_assert(offsetof(instrument_message, engine) == 111, "unexpected offset of instrument_message::engine");
-static_assert(sizeof(instrument_message) == 112, "unexpected sizeof instrument_message");
-
-#pragma pack(pop)
 }

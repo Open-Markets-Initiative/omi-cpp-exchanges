@@ -5,9 +5,9 @@
 
 #include "../structs/MessageHeader.hpp"
 
-namespace nse::nsefo::basicmatchingengine::ipc::v2026_basic {
+namespace nseindia::nsefo::basicmatchingengine::ipc::v2026_basic {
 
-namespace ipc_basicmatchingengine = ::nse::nsefo::basicmatchingengine::ipc::v2026_basic;
+namespace ipc_basicmatchingengine = ::nseindia::nsefo::basicmatchingengine::ipc::v2026_basic;
 
 inline std::ostream& operator<<(std::ostream& os, const message_header& value) {
     os << "message_length=" << value.message_length.get().value()

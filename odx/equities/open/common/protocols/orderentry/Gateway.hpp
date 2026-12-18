@@ -14,30 +14,30 @@
 #include <utility>
 #include <vector>
 #include <chrono>
-#include "messages/EnterOrderMessage.hpp"
-#include "messages/CancelOrderMessage.hpp"
-#include "messages/ReplaceOrderMessage.hpp"
-#include "messages/SystemEventMessage.hpp"
-#include "messages/OrderAcceptedMessage.hpp"
-#include "messages/OrderReplacedMessage.hpp"
-#include "messages/OrderExecutedMessage.hpp"
-#include "messages/OrderCanceledMessage.hpp"
-#include "messages/OrderRejectedMessage.hpp"
-#include "structs/ServerPacketHeader.hpp"
-#include "structs/ClientPacketHeader.hpp"
-#include "messages/UnsequencedDataPacket.hpp"
+#include "external/pts-ouch/v2.0/messages/application/EnterOrderMessage.hpp"
+#include "external/pts-ouch/v2.0/messages/application/CancelOrderMessage.hpp"
+#include "external/pts-ouch/v2.0/messages/application/ReplaceOrderMessage.hpp"
+#include "external/pts-ouch/v2.0/messages/application/SystemEventMessage.hpp"
+#include "external/pts-ouch/v2.0/messages/application/OrderAcceptedMessage.hpp"
+#include "external/pts-ouch/v2.0/messages/application/OrderReplacedMessage.hpp"
+#include "external/pts-ouch/v2.0/messages/application/OrderExecutedMessage.hpp"
+#include "external/pts-ouch/v2.0/messages/application/OrderCanceledMessage.hpp"
+#include "external/pts-ouch/v2.0/messages/application/OrderRejectedMessage.hpp"
+#include "external/pts-ouch/v2.0/structs/ServerPacketHeader.hpp"
+#include "external/pts-ouch/v2.0/structs/ClientPacketHeader.hpp"
+#include "external/pts-ouch/v2.0/messages/session/UnsequencedDataPacket.hpp"
 #include "SoupBinSession.hpp"
 #include "../ipc/IpcBus.hpp"
-#include "../ipc/structs/NewOrderMessage.hpp"
-#include "../ipc/structs/CancelOrderMessage.hpp"
-#include "../ipc/structs/ReplaceOrderMessage.hpp"
-#include "../ipc/structs/PhaseAnnouncedMessage.hpp"
-#include "../ipc/structs/TradeMessage.hpp"
-#include "../ipc/structs/OrderCanceledMessage.hpp"
-#include "../ipc/structs/OrderEliminatedMessage.hpp"
-#include "../ipc/structs/OrderRefusedMessage.hpp"
-#include "../ipc/structs/OrderAcceptedMessage.hpp"
-#include "../ipc/structs/OrderReplacedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/NewOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CancelOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ReplaceOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PhaseAnnouncedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderEliminatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRefusedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderAcceptedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderReplacedMessage.hpp"
 
 namespace sim::orderentry {
 
@@ -371,7 +371,7 @@ class Gateway {
 public:
     using Send = std::function<void(const char*, std::size_t)>;
 
-    // One of the venue's gateways, a gateway for each trader. Each numbers the orders it admits
+    // One of the venue's gateways, each named by the venue. Each numbers the orders it admits
     // in an interleave of its own - the k-th of n gateways k, k + n, k + 2n ... - so no two of them
     // give one number, and none has to ask another what it gave. The simulator's own scheme:
     // Nasdaq's feeds show orders numbered by the engine as they arrive, not by any gateway.
@@ -471,7 +471,7 @@ private:
         Gateway& gateway;
         std::size_t index;
         Send send;
-        soupbin::Session<Send, Client> session;
+        soupbin::Session<Send, Client, sim::clock::Nanos> session;
 
         Client(Gateway& owner, std::size_t at, Send writer) : gateway(owner), index(at), send(std::move(writer)), session("ODXOUCH001", send, *this) {}
 
@@ -605,6 +605,8 @@ private:
     std::size_t next_client_ = 0;   // session numbers, never reused
     std::map<std::string, std::string, std::less<>> credentials_;
     std::size_t account_;   // the Account its port is bound to: the gateway's place among the venue's gateways
+    // The states both ways reach, one writing: each kept by the one thread that owns this gateway and runs both ways, so none needs a lock or a fence.
+    // Orders: in by Store, FindOrder, MarkOrder; out by Respond; read In and Out, written In and Out.
     std::map<std::uint64_t, Order> orders_;
     std::map<std::uint64_t, std::uint64_t> references_;   // each open order, by the reference the Account entered it under
     std::uint64_t next_id_;   // the number the next order admitted is given

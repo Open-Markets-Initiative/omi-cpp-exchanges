@@ -4,6 +4,17 @@ project(iex_simulator CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# The venue's date and times of day are kept by the C++20 time zone database, looked for by compiling
+# what is called of it: GCC 13 has it without saying so in __cpp_lib_chrono.
+include(CheckCXXSourceCompiles)
+check_cxx_source_compiles("
+#include <chrono>
+#include <string_view>
+int main() { return std::chrono::locate_zone(std::string_view())->name().empty(); }" HAS_TIME_ZONE_DATABASE)
+if(NOT HAS_TIME_ZONE_DATABASE)
+    message(FATAL_ERROR "${CMAKE_CXX_COMPILER} (${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}) has no C++20 time zone database (std::chrono::locate_zone), which the venue's date and times of day are kept by. GCC 13 or newer has it: name one with -DCMAKE_CXX_COMPILER=<compiler>.")
+endif()
+
 # Header-only components live in subdirectories (fix/ matching/ feed/) alongside the
 # Advanced write-path headers (structs/ types/ messages/) and the per-feed dirs. Put the
 # project root and every subdirectory on the include path so headers resolve however
@@ -15,6 +26,17 @@ foreach(entry ${SIM_ENTRIES})
         list(APPEND SIM_INCLUDE_DIRS ${entry})
     endif()
 endforeach()
+
+# The venue's protocols, written once for every simulator of the venue: each protocol version an INTERFACE
+# library, included from the protocols root ("external/genium-fix/v1.26/...").
+set(IEX_PROTOCOLS ${CMAKE_CURRENT_SOURCE_DIR}/../protocols CACHE PATH "The iex protocols")
+add_subdirectory(${IEX_PROTOCOLS}/external/orderentry-fix/v3.12 protocols/external/orderentry-fix/v3.12)
+add_subdirectory(${IEX_PROTOCOLS}/internal/matchingengine-ipc/v2026 protocols/internal/matchingengine-ipc/v2026)
+add_subdirectory(${IEX_PROTOCOLS}/internal/basicfixgatewayinboundsequencer-ipc/v2026 protocols/internal/basicfixgatewayinboundsequencer-ipc/v2026)
+add_subdirectory(${IEX_PROTOCOLS}/internal/basicinboundsequencermatchingengine-ipc/v2026 protocols/internal/basicinboundsequencermatchingengine-ipc/v2026)
+add_subdirectory(${IEX_PROTOCOLS}/internal/basicmatchingenginefixgateway-ipc/v2026 protocols/internal/basicmatchingenginefixgateway-ipc/v2026)
+add_subdirectory(${IEX_PROTOCOLS}/internal/basicmatchingenginedeepplusfeed-ipc/v2026 protocols/internal/basicmatchingenginedeepplusfeed-ipc/v2026)
+link_libraries(iex_equities_orderentry_fix_v3_12 iex_equities_matchingengine_ipc_v2026 iex_equities_basicfixgatewayinboundsequencer_ipc_v2026 iex_equities_basicinboundsequencermatchingengine_ipc_v2026 iex_equities_basicmatchingenginefixgateway_ipc_v2026 iex_equities_basicmatchingenginedeepplusfeed_ipc_v2026)
 
 add_executable(iex_simulator process/main.cpp)
 target_include_directories(iex_simulator PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
@@ -37,6 +59,19 @@ add_executable(simulator_tests common/tests/SimulatorTests.cpp)
 target_include_directories(simulator_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(simulator_tests PRIVATE Boost::headers Threads::Threads)
 add_test(NAME simulator_tests COMMAND simulator_tests)
+
+# The tests of the links inside a cycle of the single process: listed, and taken off while their reader waits to write.
+add_executable(cycle_tests common/tests/CycleTests.cpp)
+target_include_directories(cycle_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(cycle_tests PRIVATE Boost::headers Threads::Threads)
+add_test(NAME cycle_tests COMMAND cycle_tests)
+
+# The startup run of the single process, as it is shipped: it has to end within its time with its report, settle, and -
+# where the venue's traders pair a maker with a taker - trade. A component left unstarted hangs it, which only this would see.
+add_test(NAME startup_run COMMAND iex_simulator --config ${CMAKE_CURRENT_SOURCE_DIR}/simulator.ini)
+set_tests_properties(startup_run PROPERTIES TIMEOUT 120
+    PASS_REGULAR_EXPRESSION "iex-simulator: [0-9]+ trades matched"
+    FAIL_REGULAR_EXPRESSION "did not settle;iex-simulator: 0 trades matched")
 
 # The per-component version (system/): every component is its own process, and the links between
 # them are rings in shared memory rather than queues in one process's own. The rings have to exist

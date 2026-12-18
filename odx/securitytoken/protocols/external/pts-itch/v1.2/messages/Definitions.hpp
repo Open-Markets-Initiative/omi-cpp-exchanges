@@ -1,0 +1,27 @@
+#pragma once
+
+#include "../structs/ClientPacketHeader.hpp"
+#include "../structs/ServerPacketHeader.hpp"
+
+#include "session/DebugPacket.hpp"
+#include "session/LoginRequestPacket.hpp"
+#include "session/UnsequencedDataPacket.hpp"
+#include "session/LoginAcceptedPacket.hpp"
+#include "session/LoginRejectedPacket.hpp"
+#include "session/SequencedDataPacket.hpp"
+#include "application/SecondsMessage.hpp"
+#include "application/SystemEventMessage.hpp"
+#include "application/PriceTickSizeMessage.hpp"
+#include "application/OrderbookDirectoryMessage.hpp"
+#include "application/TradingStateMessage.hpp"
+#include "application/OrderAddedMessage.hpp"
+#include "application/OrderExecutedWithPriceMessage.hpp"
+#include "application/OrderDeletedMessage.hpp"
+#include "application/OrderReplacedMessage.hpp"
+#include "application/OrderBookStateMessage.hpp"
+#include "application/EquilibriumPriceUpdateMessage.hpp"
+
+#include "../messages/session/ClientHeartbeat.hpp"
+#include "../messages/session/LogoutRequest.hpp"
+#include "../messages/session/ServerHeartbeat.hpp"
+#include "../messages/session/EndOfSession.hpp"

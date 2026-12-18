@@ -5,9 +5,9 @@
 #include "../types/StreamId.hpp"
 #include "../types/SequenceNumber.hpp"
 
-namespace nse::nsefo::mtbt::tbt::v7_1 {
+namespace nseindia::nsefo::mtbt::tbt::v7_1 {
 
-namespace tbt_mtbt = ::nse::nsefo::mtbt::tbt::v7_1;
+namespace tbt_mtbt = ::nseindia::nsefo::mtbt::tbt::v7_1;
 
 #pragma pack(push, 1)
 

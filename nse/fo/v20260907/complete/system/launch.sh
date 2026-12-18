@@ -60,19 +60,6 @@ start() {
     echo "launch: $1 is not reading its links after 120 s - starting the rest anyway" >&2
 }
 
-# Consumers before producers, so nothing writes to a link nobody is reading yet.
-start gateway "$@"
-start gatewaynnfdirect "$@"
-start engine "$@"
-start sequencer "$@"
-start day "$@"
-start mtbt "$@"
-start recovery "$@"
-start snapshot "$@"
-start makerbasic "$@"
-start takerbasic "$@"
-start directmaker "$@"
-
 # Taking it down. Writers before readers, by the venue's links: each one gone before whoever reads
 # from it is asked to stop, so that nothing is still being written to a component that has stopped.
 # Each is waited on until it has exited - a loaded machine can take seconds - and only after a
@@ -81,9 +68,12 @@ start directmaker "$@"
 # This runs from the signal handler rather than setting a flag for the loop to notice, because a
 # flag is only read between sleeps and a venue should come down when it is asked to.
 down() {
-    trap - INT TERM
+    # Asked again while it stops them - a second Ctrl-C, a service manager that will not wait - it goes on: a
+    # launcher ended here would leave running every component it had not come to yet.
+    trap '' INT TERM
 
-    for index in 4 10 9 8 3 2 1 0 5 7 6; do
+    for index in 5 4 11 10 9 3 2 1 0 6 8 7; do
+        [ "$index" -lt "${#pids[@]}" ] || continue   # asked to stop before it was started
         pid="${pids[$index]}"
         name="${names[$index]}"
         if kill -0 "$pid" 2>/dev/null; then
@@ -110,9 +100,24 @@ down() {
     exit 0
 }
 
+# From before the first is started, so that one asked to stop while it starts them stops those it has.
 trap down INT TERM
 
-echo "launch: 11 components up — Ctrl-C to stop"
+# Consumers before producers, so nothing writes to a link nobody is reading yet.
+start gateway "$@"
+start gatewaynnfdirect "$@"
+start engine "$@"
+start sequencer "$@"
+start operations "$@"
+start scheduler "$@"
+start mtbt "$@"
+start recovery "$@"
+start snapshot "$@"
+start makerbasic "$@"
+start takerbasic "$@"
+start directmaker "$@"
+
+echo "launch: 12 components up — Ctrl-C to stop"
 
 while :; do
     # A component that dies on its own takes the venue with it: a venue missing one of its parts

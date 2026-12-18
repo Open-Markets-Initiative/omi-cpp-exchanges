@@ -54,6 +54,7 @@ sed -e '/^\[schedule\]/,/^\[/ s|^preopen = .*|preopen = 0|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.open = .*|iexlisted.open = 4|' \
     -e '/^\[schedule\]/,/^\[/ s|^noniexlisted.open = .*|noniexlisted.open = 4|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.halt = .*|iexlisted.halt = 8|' \
+    -e '/^\[schedule\]/,/^\[/ s|^iexlisted.accept = .*|iexlisted.accept = 9|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.resume = .*|iexlisted.resume = 10|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.preclose = .*|iexlisted.preclose = 14|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.closinglockout = .*|iexlisted.closinglockout = 18|' \
@@ -87,6 +88,10 @@ kill -0 $launcher 2>/dev/null && ran=yes || ran=no
 # SIGTERM, not SIGINT: a script started as a background job inherits SIGINT ignored, and bash
 # cannot trap a signal that was ignored when it started. The launcher waits for each component to
 # exit, a minute at most each, so it is waited on for as long as that could take.
+kill -TERM $launcher 2>/dev/null
+
+# And asked again once it has begun, as a second Ctrl-C asks it: it still stops every component (checked below).
+for _ in $(seq 1 200); do grep -q 'launch: stopping' "$out" 2>/dev/null && break; kill -0 $launcher 2>/dev/null || break; sleep 0.05; done
 kill -TERM $launcher 2>/dev/null
 for _ in $(seq 1 2280); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1

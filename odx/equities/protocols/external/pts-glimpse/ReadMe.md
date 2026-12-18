@@ -1,0 +1,8 @@
+# Odx Equities pts-glimpse
+
+Generated: every version of the protocol the simulators beside it speak or its dissectors read, each in a
+directory of its own.
+
+| Version | Model |
+| --- | --- |
+| [v2.0](v2.0) | Odx.OdxEquities.Pts.Glimpse.v2.0 |

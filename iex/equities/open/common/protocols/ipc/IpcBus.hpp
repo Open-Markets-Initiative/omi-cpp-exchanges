@@ -9,29 +9,30 @@
 #include <optional>
 #include <string_view>
 #include <type_traits>
-#include "structs/NewOrderMessage.hpp"
-#include "structs/CancelOrderMessage.hpp"
-#include "structs/TradeMessage.hpp"
-#include "structs/OrderRestedMessage.hpp"
-#include "structs/OrderCanceledMessage.hpp"
-#include "structs/OrderAcceptedMessage.hpp"
-#include "structs/OrderEliminatedMessage.hpp"
-#include "structs/ReplaceOrderMessage.hpp"
-#include "structs/OrderReplacedMessage.hpp"
-#include "structs/BookRequestMessage.hpp"
-#include "structs/BookOrderMessage.hpp"
-#include "structs/BookEndMessage.hpp"
-#include "structs/BreakTradeMessage.hpp"
-#include "structs/TradeBrokenMessage.hpp"
-#include "structs/InstrumentMessage.hpp"
-#include "structs/CancelRefusedMessage.hpp"
-#include "structs/OrderRefusedMessage.hpp"
-#include "structs/PhaseAnnouncedMessage.hpp"
-#include "structs/PhaseRequestMessage.hpp"
-#include "structs/CrossCompletedMessage.hpp"
-#include "structs/ImbalanceRequestMessage.hpp"
-#include "structs/ImbalanceIndicatedMessage.hpp"
-#include "structs/ClockMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/NewOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CancelOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRestedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderAcceptedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderEliminatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ReplaceOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderReplacedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BookRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BookOrderMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BookEndMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/BreakTradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeBrokenMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PriceTestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/InstrumentMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CancelRefusedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRefusedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PhaseAnnouncedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/PhaseRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/CrossCompletedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ImbalanceRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ImbalanceIndicatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ClockMessage.hpp"
 #include "MatchingEngine.hpp"
 #include "TradingPhases.hpp"
 
@@ -126,7 +127,7 @@ constexpr std::optional<matching::Cross> cross_of(Code code) {
 
 
 // Why the engine refused an order: its type, or how long it lives, is none the engine has.
-enum class Refusal { Type, Lifetime, Phase, Cross, Quantity };
+enum class Refusal { Type, Lifetime, Phase, Cross, Quantity, Tick };
 
 // What a server built straight over a book - a test's - does with an order it refuses, with
 // nobody to tell: says so, as the engine does of an order for an instrument it does not trade.
@@ -165,8 +166,10 @@ struct IpcType {
     static constexpr char BookEnd            = 'V';
     static constexpr char BreakTrade         = 'k';
     static constexpr char TradeBroken        = 'b';
+    static constexpr char PriceTest          = 'r';
     static constexpr char Instrument         = 'i';
     static constexpr char AdjustSchedule     = 's';
+    static constexpr char MakeChange         = 'h';
 };
 
 // The instrument the engine trades — stamped on the symbol field of every Ipc message.
@@ -395,6 +398,7 @@ public:
                     static_cast<std::int64_t>(m->expire_time.get().value()),
                     *instruction,
                     static_cast<std::uint64_t>(m->min_qty.get().value()),
+                    static_cast<char>(m->short_sale.get().value()) == '5',
                     static_cast<std::uint64_t>(m->self_match_group.get().value()),
                     prevention_of(m->self_match_modifier.get().value()).value_or(matching::Prevention::None),
                 });
@@ -439,6 +443,7 @@ public:
                     0,
                     *instruction,
                     static_cast<std::uint64_t>(m->min_qty.get().value()),
+                    static_cast<char>(m->short_sale.get().value()) == '5',
                     static_cast<std::uint64_t>(m->self_match_group.get().value()),
                     prevention_of(m->self_match_modifier.get().value()).value_or(matching::Prevention::None),
                 };
@@ -722,7 +727,7 @@ inline void emit_refused(Emit& emit, const matching::Order& order, Refusal reaso
     ipc_ns::order_refused_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
-    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Type ? 'T' : reason == Refusal::Lifetime ? 'L' : reason == Refusal::Phase ? 'P' : reason == Refusal::Cross ? 'C' : 'Q'));
+    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Type ? 'T' : reason == Refusal::Lifetime ? 'L' : reason == Refusal::Phase ? 'P' : reason == Refusal::Cross ? 'C' : reason == Refusal::Quantity ? 'Q' : 'I'));
     detail_ipc::emit_framed(emit, IpcType::OrderRefused, m);
 }
 

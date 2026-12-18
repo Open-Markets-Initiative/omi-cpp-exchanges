@@ -8,13 +8,13 @@
 #include <string_view>
 #include <type_traits>
 #include "SoupBinSession.hpp"
-#include "../../marketdata/totalview/messages/LogoutRequestPacket.hpp"
-#include "../../marketdata/totalview/messages/LoginRequestPacket.hpp"
-#include "../../marketdata/totalview/messages/LoginAcceptedPacket.hpp"
-#include "../../marketdata/totalview/messages/LoginRejectedPacket.hpp"
-#include "../../marketdata/totalview/messages/SequencedDataPacket.hpp"
-#include "../../marketdata/totalview/messages/EndOfSessionPacket.hpp"
-#include "../../marketdata/totalview/messages/ClientHeartbeatPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/LogoutRequestPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/LoginRequestPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/LoginAcceptedPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/LoginRejectedPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/SequencedDataPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/EndOfSessionPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/ClientHeartbeatPacket.hpp"
 
 namespace sim::replay::totalviewtcp::soupbin {
 
@@ -150,6 +150,12 @@ private:
             while (buffer_.size() - at >= sizeof(protocol::server_packet_header)) {
                 const auto* header = protocol::server_packet_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
                 const std::size_t whole = header->packet_length.get().value() + 2;
+                if (whole < sizeof(protocol::server_packet_header)) {
+                    // A frame shorter than its own header: nothing after it on this connection can be found.
+                    buffer_.clear();
+                    pending_.clear();
+                    break;
+                }
                 if (buffer_.size() - at < whole) break;
                 on_packet(static_cast<code>(header->server_packet_type.get().value()), buffer_.data() + at, whole);
                 at += whole;

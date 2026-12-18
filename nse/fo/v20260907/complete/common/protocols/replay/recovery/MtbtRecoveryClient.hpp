@@ -5,13 +5,13 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include "structs/StreamHeader.hpp"
-#include "messages/TickDataRecoveryRequestMessage.hpp"
-#include "messages/TickDataRecoveryResponseMessage.hpp"
+#include "external/recovery-tbt/v7.1/structs/StreamHeader.hpp"
+#include "external/recovery-tbt/v7.1/messages/application/TickDataRecoveryRequestMessage.hpp"
+#include "external/recovery-tbt/v7.1/messages/application/TickDataRecoveryResponseMessage.hpp"
 
 namespace sim::replay::recovery::mtbtrecovery {
 
-namespace replay_ns = ::nse::nsefo::recovery::tbt::v7_1;
+namespace replay_ns = ::nseindia::nsefo::recovery::tbt::v7_1;
 
 // The client side of Nse Mtbt Recovery: it asks once, by tick_data_recovery_request_message, is answered by tick_data_recovery_response_message,
 // and is then served each message of the run behind 'Stream Header'.
@@ -39,6 +39,11 @@ public:
             if (state_ == State::asked) {
                 if (left < sizeof(replay_ns::stream_header)) break;
                 const std::size_t whole = static_cast<std::size_t>(replay_ns::stream_header::parse(reinterpret_cast<const std::byte*>(at))->message_length.get().value());
+                if (whole < sizeof(replay_ns::stream_header) + sizeof(replay_ns::tick_data_recovery_response_message)) {   // shorter than its own header: nothing after it on this connection can be found
+                    pending_.clear();
+                    read_ = 0;
+                    return;
+                }
                 if (left < whole) break;
                 const auto& answer = *replay_ns::tick_data_recovery_response_message::parse(reinterpret_cast<const std::byte*>(at + sizeof(replay_ns::stream_header)));
                 const bool accepted = static_cast<char>(answer.fields.request_status.get().value()) == 'S';
@@ -50,6 +55,11 @@ public:
             if (state_ != State::receiving) break;
             if (left < sizeof(replay_ns::stream_header)) break;
             const std::size_t whole = static_cast<std::size_t>(replay_ns::stream_header::parse(reinterpret_cast<const std::byte*>(at))->message_length.get().value());
+            if (whole < sizeof(replay_ns::stream_header)) {   // shorter than its own header: nothing after it on this connection can be found
+                pending_.clear();
+                read_ = 0;
+                return;
+            }
             if (left < whole) break;
             const auto* header = replay_ns::stream_header::parse(reinterpret_cast<const std::byte*>(at));
             handler_.message(static_cast<std::uint64_t>(header->sequence_number.get().value()), std::string_view(at, whole));

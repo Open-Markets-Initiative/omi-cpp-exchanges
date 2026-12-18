@@ -1,0 +1,145 @@
+# Scenario EngineFailover of the Nasdaq Stock Market Production venue (Replay.md case 5), laid over compose.yaml by run.sh beside
+# this: every component runs the image of binaries already built (nasdaq-scenario:latest, made by run.sh from
+# ../Dockerfile), and publishes no port, so a scenario run shares nothing with the host but its build.
+
+services:
+
+    gatewaymakerbasic:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    gatewaytakerbasic:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    gatewayreplay:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    gatewayrequests:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    gatewaymakersecond:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    gatewaytakersecond:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    gatewayfixmaker:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    gatewayfixtaker:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    boarda:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    boardb:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    outbound:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    sequencera:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    sequencerb:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    store:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    standbya:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    standbyb:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    operations:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    totalview:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    glimpse:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    totalviewtcp:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    makerbasic:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    takerbasic:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    replay:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    requests:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    makersecond:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    takersecond:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    fixmaker:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    fixtaker:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []

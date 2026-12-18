@@ -9,9 +9,9 @@ digraph nasdaq {
     node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
     edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
 
-    // The outside world: what reaches the venue and what leaves it.
-    clients [label = "clients", shape = note, fillcolor = "#fdf6e3"];
-    totalview_out [label = "TotalView\nUdp multicast", shape = note, fillcolor = "#fdf6e3"];
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
 
     // The components, each its own process in the separated versions and its own thread in the single binary.
     gatewaymakerbasic [label = "gatewaymakerbasic\norder entry"];
@@ -24,40 +24,28 @@ digraph nasdaq {
     totalview [label = "totalview\nfeed"];
     glimpse [label = "glimpse\nreplay"];
     totalviewtcp [label = "totalviewtcp\nreplay"];
-    makerbasic [label = "makerbasic\ntrader"];
-    takerbasic [label = "takerbasic\ntrader"];
-    replay [label = "replay\ntrader"];
-    requests [label = "requests\ntrader"];
 
-    // Order entry arrives over Tcp, whichever version is running.
-    clients -> gatewaymakerbasic [label = "SoupBin Tcp"];
-    clients -> gatewaytakerbasic [label = "SoupBin Tcp"];
-    clients -> gatewayreplay [label = "SoupBin Tcp"];
-    clients -> gatewayrequests [label = "SoupBin Tcp"];
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gatewaymakerbasic [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewaytakerbasic [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewayreplay [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewayrequests [label = "Orders Ouch v5.0 Tcp", dir = both];
+    totalview -> marketdata [label = "TotalView Itch v5.0.2026 Udp"];
+    glimpse -> marketdata [label = "TotalView Glimpse v5.0.2026 Tcp"];
+    totalviewtcp -> marketdata [label = "TotalView Itch v5.0.2026 Tcp"];
 
-    // Between the components: a queue in one process, a ring across several, a socket across machines.
-    gatewaymakerbasic -> sequencer [label = "ipc ring"];
-    gatewaytakerbasic -> sequencer [label = "ipc ring"];
-    gatewayreplay -> sequencer [label = "ipc ring"];
-    gatewayrequests -> sequencer [label = "ipc ring"];
-    store -> sequencer [label = "ipc ring"];
-    sequencer -> engine [label = "ipc ring"];
-    engine -> gatewaymakerbasic [label = "ipc ring"];
-    engine -> gatewaytakerbasic [label = "ipc ring"];
-    engine -> gatewayreplay [label = "ipc ring"];
-    engine -> gatewayrequests [label = "ipc ring"];
-    engine -> totalview [label = "ipc ring"];
-    totalview -> glimpse [label = "messages ring"];
-    totalview -> totalviewtcp [label = "messages ring"];
-    gatewaymakerbasic -> makerbasic [label = "messages ring"];
-    makerbasic -> gatewaymakerbasic [label = "messages ring"];
-    gatewaytakerbasic -> takerbasic [label = "messages ring"];
-    takerbasic -> gatewaytakerbasic [label = "messages ring"];
-    gatewayreplay -> replay [label = "messages ring"];
-    replay -> gatewayreplay [label = "messages ring"];
-    gatewayrequests -> requests [label = "messages ring"];
-    requests -> gatewayrequests [label = "messages ring"];
-
-    // And out: each feed publishes and records what it is given.
-    totalview -> totalview_out [style = dashed];
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gatewaymakerbasic -> sequencer [label = "OpenOuchGatewayInboundSequencer Ipc v2026 ring"];
+    gatewaytakerbasic -> sequencer [label = "OpenOuchGatewayInboundSequencer Ipc v2026 ring"];
+    gatewayreplay -> sequencer [label = "OpenOuchGatewayInboundSequencer Ipc v2026 ring"];
+    gatewayrequests -> sequencer [label = "OpenOuchGatewayInboundSequencer Ipc v2026 ring"];
+    store -> sequencer [label = "OpenInstrumentsStoreInboundSequencer Ipc v2026 ring"];
+    sequencer -> engine [label = "OpenInboundSequencerMatchingEngine Ipc v2026 ring"];
+    engine -> gatewaymakerbasic [label = "OpenMatchingEngineOuchGateway Ipc v2026 ring"];
+    engine -> gatewaytakerbasic [label = "OpenMatchingEngineOuchGateway Ipc v2026 ring"];
+    engine -> gatewayreplay [label = "OpenMatchingEngineOuchGateway Ipc v2026 ring"];
+    engine -> gatewayrequests [label = "OpenMatchingEngineOuchGateway Ipc v2026 ring"];
+    engine -> totalview [label = "OpenMatchingEngineTotalViewFeed Ipc v2026 ring"];
+    totalview -> glimpse [label = "TotalView Itch v5.0.2026 ring"];
+    totalview -> totalviewtcp [label = "TotalView Itch v5.0.2026 ring"];
 }

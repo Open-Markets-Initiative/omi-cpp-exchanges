@@ -80,11 +80,16 @@ kill -0 $launcher 2>/dev/null && ran=yes || ran=no
 # cannot trap a signal that was ignored when it started. The launcher waits for each component to
 # exit, a minute at most each, so it is waited on for as long as that could take.
 kill -TERM $launcher 2>/dev/null
+
+# And asked again once it has begun, as a second Ctrl-C asks it: it still stops every component (checked below).
+for _ in $(seq 1 200); do grep -q 'launch: stopping' "$out" 2>/dev/null && break; kill -0 $launcher 2>/dev/null || break; sleep 0.05; done
+kill -TERM $launcher 2>/dev/null
 for _ in $(seq 1 1560); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
 trades=$(number "odx-engine: stopped" 1)
 events=$(number "odx-engine: stopped" 2)
+itch_told=$(number "odx-engine: wrote to itch" 1)
 itch_read=$(number "odx-itch: stopped" 1)
 itch_published=$(number "odx-itch: stopped" 2)
 glimpse_held=$(number "odx-glimpse: stopped" 1)
@@ -101,7 +106,7 @@ said "odx-gatewaytakerbasic: stopped" "gatewaytakerbasic ran and stopped cleanly
 said "odx-gatewayreplay: stopped" "gatewayreplay ran and stopped cleanly"
 said "odx-engine: stopped" "engine ran and stopped cleanly"
 said "odx-sequencer: stopped" "sequencer ran and stopped cleanly"
-said "odx-day: stopped" "day ran and stopped cleanly"
+said "odx-scheduler: stopped" "scheduler ran and stopped cleanly"
 said "odx-itch: stopped" "itch ran and stopped cleanly"
 said "odx-glimpse: stopped" "glimpse ran and stopped cleanly"
 said "odx-itchtcp: stopped" "itchtcp ran and stopped cleanly"
@@ -111,7 +116,7 @@ said "odx-replay: stopped" "replay ran and stopped cleanly"
 echo "verify: what it carried"
 atleast "the engine matched trades" "$trades" 1
 atleast "the engine emitted events" "$events" 1
-same "itch read what the engine emitted" "$itch_read" "$events"
+same "itch read what the engine wrote to it" "$itch_read" "$itch_told"
 same "glimpse holds what itch published" "$glimpse_held" "$itch_published"
 same "itchtcp holds what itch published" "$itchtcp_held" "$itch_published"
 atleast "makerbasic entered orders" "$makerbasic_entered" 1

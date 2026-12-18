@@ -1,0 +1,10 @@
+#pragma once
+
+#include "internal/matchingengine-ipc/v2026.session/types/RestingOrderId.hpp"
+#include "../cache/Required.hpp"
+
+namespace nseindia::nsefo::complete::v20260907::matchingenginennfgateway::ipc::v2026 {
+
+using ::nseindia::nsefo::matchingengine::ipc::v2026_session::resting_order_id;
+
+}

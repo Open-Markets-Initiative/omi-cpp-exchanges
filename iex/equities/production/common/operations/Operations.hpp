@@ -29,6 +29,8 @@ namespace sim::components {
 // fills - and a reason, one of break_reasons; it is asked of the venue and answered Asked ('A'), naming the match.
 // An Adjust Schedule ('S') moves a change of the venue's schedule not yet made, or holds it, and is
 // answered Asked naming no match; a change the schedule does not make is refused ('C').
+// A Make Change ('C') makes a change of phase now, of one security's day or of every day, for a reason, and is
+// answered Asked naming no match; a change the venue's Ipc codes none of is refused ('C').
 // Anything else is answered Refused ('R'), naming the match where it could be read and why: a type no
 // request ('U'), a reason the venue breaks for none of ('R'), a length not its type's ('M'). The engine says the
 // Trade Broken, or refuses a number it gave no match. One supervisor at a time, a new one replacing the last; nothing
@@ -122,7 +124,7 @@ private:
     static constexpr char unknown_change = 'C';
 
     // The changes the venue's schedule makes, by their codes in its Ipc: the only ones an adjustment may name.
-    static constexpr std::string_view scheduled = "PIKOHRLXCE";
+    static constexpr std::string_view scheduled = "PIKOHARLXCE";
 
     // An operator's adjustment of the schedule: the change named, moved to `due` seconds after the day starts or held,
     // asked of each engine's sequencer, which holds the schedule, and answered Asked naming no match. A change the
@@ -137,10 +139,31 @@ private:
         ++asked_;
         answer(asked_type, 0, nullptr);
     }
+    static constexpr char make_change = 'C';
+    static constexpr std::size_t make_change_size = 13;   // after its type: the change's code, the reason, then the security
+
+    // An operator's change of phase made now: the change the venue's Ipc codes body[0], for the reason after it - none
+    // where blank - in the day of the one security it names, or in every day where it names none; asked of each engine's
+    // sequencer, whose schedule makes it as it makes its own changes, and answered Asked naming no match. A change the
+    // venue's Ipc codes none of is refused; what a day makes of a change its phase does not take is the day's.
+    void make(std::string_view body) {
+        if (body.size() != make_change_size) { refuse(0, malformed); return; }
+        const char change = body[0];
+        if (!sim::phase_change(change)) { refuse(0, unknown_change); return; }
+        sim::emit_make_change(emit_, change, stated(body.substr(1, 4)), stated(body.substr(5, 8)));
+        ++asked_;
+        answer(asked_type, 0, nullptr);
+    }
+    // Text a request holds - a security's symbol, a reason - without the spaces it is padded with; none where blank.
+    static std::string_view stated(std::string_view text) {
+        while (!text.empty() && (text.back() == ' ' || text.back() == '\0')) text.remove_suffix(1);
+        return text;
+    }
 
     // One request the supervisor sent, by its type and the bytes after it: asked of the venue, or refused.
     void request(char type, std::string_view body) {
         if (type == adjust_schedule) { adjust(body); return; }
+        if (type == make_change) { make(body); return; }
         if (type != break_trade) { refuse(0, unknown_request); return; }
         if (body.size() != break_trade_size) { refuse(0, malformed); return; }
         std::uint64_t match = 0;

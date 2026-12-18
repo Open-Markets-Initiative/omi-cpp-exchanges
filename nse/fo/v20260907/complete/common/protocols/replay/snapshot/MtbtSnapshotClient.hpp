@@ -5,16 +5,16 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include "structs/SnapshotHeader.hpp"
-#include "structs/StreamHeader.hpp"
-#include "messages/OrderBookSnapshotRecoveryRequestMessage.hpp"
-#include "messages/OrderBookSnapshotRecoveryResponseMessage.hpp"
-#include "messages/NewOrderMessage.hpp"
-#include "messages/NewSpreadOrderMessage.hpp"
+#include "external/snapshot-tbt/v7.1/structs/SnapshotHeader.hpp"
+#include "external/snapshot-tbt/v7.1/structs/StreamHeader.hpp"
+#include "external/snapshot-tbt/v7.1/messages/application/OrderBookSnapshotRecoveryRequestMessage.hpp"
+#include "external/snapshot-tbt/v7.1/messages/application/OrderBookSnapshotRecoveryResponseMessage.hpp"
+#include "external/snapshot-tbt/v7.1/messages/application/NewOrderMessage.hpp"
+#include "external/snapshot-tbt/v7.1/messages/application/NewSpreadOrderMessage.hpp"
 
 namespace sim::replay::snapshot::mtbtsnapshot {
 
-namespace replay_ns = ::nse::nsefo::snapshot::tbt::v7_1;
+namespace replay_ns = ::nseindia::nsefo::snapshot::tbt::v7_1;
 
 // The client side of Nse Mtbt Snapshot: it asks once, by order_book_snapshot_recovery_request_message, is answered by order_book_snapshot_recovery_response_message,
 // and is then served the book as one buffer behind 'Snapshot Header'.
@@ -40,6 +40,11 @@ public:
             if (state_ == State::asked) {
                 if (left < sizeof(replay_ns::stream_header)) break;
                 const std::size_t whole = static_cast<std::size_t>(replay_ns::stream_header::parse(reinterpret_cast<const std::byte*>(at))->message_length.get().value());
+                if (whole < sizeof(replay_ns::stream_header) + sizeof(replay_ns::order_book_snapshot_recovery_response_message)) {   // shorter than its own header: nothing after it on this connection can be found
+                    pending_.clear();
+                    read_ = 0;
+                    return;
+                }
                 if (left < whole) break;
                 const auto& answer = *replay_ns::order_book_snapshot_recovery_response_message::parse(reinterpret_cast<const std::byte*>(at + sizeof(replay_ns::stream_header)));
                 const bool accepted = static_cast<char>(answer.fields.request_status.get().value()) == 'S';
@@ -51,6 +56,11 @@ public:
             if (state_ != State::receiving) break;
             if (left < sizeof(replay_ns::snapshot_header)) break;
             const std::size_t whole = static_cast<std::size_t>(replay_ns::snapshot_header::parse(reinterpret_cast<const std::byte*>(at))->size.get().value());
+            if (whole < sizeof(replay_ns::snapshot_header)) {   // shorter than its own header: nothing after it on this connection can be found
+                pending_.clear();
+                read_ = 0;
+                return;
+            }
             if (left < whole) break;
             const auto* header = replay_ns::snapshot_header::parse(reinterpret_cast<const std::byte*>(at));
             handler_.snapshot(static_cast<std::uint64_t>(header->last_sequence_number.get().value()), static_cast<std::uint64_t>(header->number_of_records.get().value()));

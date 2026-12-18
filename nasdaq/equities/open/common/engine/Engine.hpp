@@ -75,6 +75,8 @@ class Engine {
             switch (reason) {
                 case matching::Reason::Lifetime: sim::emit_refused(self->emit_, order, sim::Refusal::Lifetime); return;
                 case matching::Reason::Type: sim::emit_refused(self->emit_, order, sim::Refusal::Type); return;
+                case matching::Reason::Tick: sim::emit_refused(self->emit_, order, sim::Refusal::Tick); return;
+                case matching::Reason::Midpoint: sim::emit_refused(self->emit_, order, sim::Refusal::Midpoint); return;
                 case matching::Reason::Slid: sim::emit_refused(self->emit_, order, sim::Refusal::Slid); return;
                 case matching::Reason::FatFinger: sim::emit_refused(self->emit_, order, sim::Refusal::FatFinger); return;
                 case matching::Reason::LimitProtection: sim::emit_refused(self->emit_, order, sim::Refusal::LimitProtection); return;
@@ -166,7 +168,15 @@ private:
         std::printf("TRADE aggressor=%llu resting=%llu px=%lld qty=%llu\n",
                     (unsigned long long)trade.aggressor_id, (unsigned long long)trade.resting_id,
                     (long long)trade.price, (unsigned long long)trade.qty);
-        sim::emit_trade(emit_, trade);
+        sim::emit_trade(emit_, trade, session());
+    }
+
+    // The market session the day of a book is in, as the Ipc codes it: the value it marks with each phase.
+    std::int64_t session() {
+        switch (day_.phase()) {
+            case matching::Phase::Continuous: return 'R';
+        }
+        return 'R';
     }
 
     // What the engine says, held from an order's acknowledgement until the order's arrival is done,

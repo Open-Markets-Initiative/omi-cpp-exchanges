@@ -3,29 +3,30 @@
 #include <ostream>
 #include <string_view>
 
-#include "SignOnRequestInMessage.hpp"
-#include "OrderEntryRequestMessage.hpp"
-#include "OrderModificationRequestMessage.hpp"
-#include "OrderCancellationRequestMessage.hpp"
-#include "ExchangePortfolioRequestMessage.hpp"
-#include "SignOnRequestOutMessage.hpp"
-#include "SignOffRequestOutMessage.hpp"
-#include "OrderConfirmationMessage.hpp"
-#include "OrderModificationConfirmationMessage.hpp"
-#include "SpreadOrderResponseMessage.hpp"
-#include "TradeConfirmationMessage.hpp"
-#include "OrderCancellationConfirmationMessage.hpp"
-#include "ExchangePortfolioResponseMessage.hpp"
-#include "ErrorResponseMessage.hpp"
-#include "BranchOrderValueLimitUpdateResponseMessage.hpp"
-#include "ResetUserPasswordResponseMessage.hpp"
-#include "InvalidMessageLengthResponseMessage.hpp"
+#include "application/SignOnRequestInMessage.hpp"
+#include "application/OrderEntryRequestMessage.hpp"
+#include "application/OrderModificationRequestMessage.hpp"
+#include "application/OrderCancellationRequestMessage.hpp"
+#include "application/ExchangePortfolioRequestMessage.hpp"
+#include "application/SignOnRequestOutMessage.hpp"
+#include "application/SignOffRequestOutMessage.hpp"
+#include "application/OrderConfirmationMessage.hpp"
+#include "application/OrderModificationConfirmationMessage.hpp"
+#include "application/OrderResponseMessage.hpp"
+#include "application/SpreadOrderResponseMessage.hpp"
+#include "application/TradeConfirmationMessage.hpp"
+#include "application/OrderCancellationConfirmationMessage.hpp"
+#include "application/ExchangePortfolioResponseMessage.hpp"
+#include "application/ErrorResponseMessage.hpp"
+#include "application/BranchOrderValueLimitUpdateResponseMessage.hpp"
+#include "application/ResetUserPasswordResponseMessage.hpp"
+#include "application/InvalidMessageLengthResponseMessage.hpp"
 #include "../structs/PacketHeader.hpp"
 #include "../structs/MessageHeader.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
-namespace nnfdirect_orderentry = ::nse::nsefo::orderentry::nnfdirect::v9_50_basic;
+namespace nnfdirect_orderentry = ::nseindia::nsefo::orderentry::nnfdirect::v9_50_basic;
 
 inline std::ostream& operator<<(std::ostream& os, const packet_header& value) {
     os << "packet_length=" << value.packet_length.get().value()
@@ -100,7 +101,8 @@ inline std::ostream& operator<<(std::ostream& os, const order_entry_request_mess
        << ",order_entry_body.volume_filled_today=" << msg.fields.order_entry_body.volume_filled_today.get().value()
        << ",order_entry_body.price=" << msg.fields.order_entry_body.price.get().value()
        << ",order_entry_body.trigger_price=" << msg.fields.order_entry_body.trigger_price.get().value()
-       << ",order_entry_body.good_till_date=" << msg.fields.order_entry_body.good_till_date.get().value()
+       << ",order_entry_body.good_till_date.good_till_date_seconds=" << msg.fields.order_entry_body.good_till_date.good_till_date_seconds.get().value()
+       << ",order_entry_body.good_till_date.good_till_days=" << (msg.fields.order_entry_body.good_till_date.good_till_days.get().has_value() ? std::to_string(msg.fields.order_entry_body.good_till_date.good_till_days.get().value()) : std::string_view("null"))
        << ",order_entry_body.entry_date_time=" << msg.fields.order_entry_body.entry_date_time.get().value()
        << ",order_entry_body.minimum_fill_aon_volume=" << msg.fields.order_entry_body.minimum_fill_aon_volume.get().value()
        << ",order_entry_body.last_modified=" << msg.fields.order_entry_body.last_modified.get().value()
@@ -150,7 +152,8 @@ inline std::ostream& operator<<(std::ostream& os, const order_modification_reque
        << ",order_entry_body.volume_filled_today=" << msg.fields.order_entry_body.volume_filled_today.get().value()
        << ",order_entry_body.price=" << msg.fields.order_entry_body.price.get().value()
        << ",order_entry_body.trigger_price=" << msg.fields.order_entry_body.trigger_price.get().value()
-       << ",order_entry_body.good_till_date=" << msg.fields.order_entry_body.good_till_date.get().value()
+       << ",order_entry_body.good_till_date.good_till_date_seconds=" << msg.fields.order_entry_body.good_till_date.good_till_date_seconds.get().value()
+       << ",order_entry_body.good_till_date.good_till_days=" << (msg.fields.order_entry_body.good_till_date.good_till_days.get().has_value() ? std::to_string(msg.fields.order_entry_body.good_till_date.good_till_days.get().value()) : std::string_view("null"))
        << ",order_entry_body.entry_date_time=" << msg.fields.order_entry_body.entry_date_time.get().value()
        << ",order_entry_body.minimum_fill_aon_volume=" << msg.fields.order_entry_body.minimum_fill_aon_volume.get().value()
        << ",order_entry_body.last_modified=" << msg.fields.order_entry_body.last_modified.get().value()
@@ -200,7 +203,8 @@ inline std::ostream& operator<<(std::ostream& os, const order_cancellation_reque
        << ",order_entry_body.volume_filled_today=" << msg.fields.order_entry_body.volume_filled_today.get().value()
        << ",order_entry_body.price=" << msg.fields.order_entry_body.price.get().value()
        << ",order_entry_body.trigger_price=" << msg.fields.order_entry_body.trigger_price.get().value()
-       << ",order_entry_body.good_till_date=" << msg.fields.order_entry_body.good_till_date.get().value()
+       << ",order_entry_body.good_till_date.good_till_date_seconds=" << msg.fields.order_entry_body.good_till_date.good_till_date_seconds.get().value()
+       << ",order_entry_body.good_till_date.good_till_days=" << (msg.fields.order_entry_body.good_till_date.good_till_days.get().has_value() ? std::to_string(msg.fields.order_entry_body.good_till_date.good_till_days.get().value()) : std::string_view("null"))
        << ",order_entry_body.entry_date_time=" << msg.fields.order_entry_body.entry_date_time.get().value()
        << ",order_entry_body.minimum_fill_aon_volume=" << msg.fields.order_entry_body.minimum_fill_aon_volume.get().value()
        << ",order_entry_body.last_modified=" << msg.fields.order_entry_body.last_modified.get().value()
@@ -285,7 +289,8 @@ inline std::ostream& operator<<(std::ostream& os, const order_confirmation_messa
        << ",order_entry_body.volume_filled_today=" << msg.fields.order_entry_body.volume_filled_today.get().value()
        << ",order_entry_body.price=" << msg.fields.order_entry_body.price.get().value()
        << ",order_entry_body.trigger_price=" << msg.fields.order_entry_body.trigger_price.get().value()
-       << ",order_entry_body.good_till_date=" << msg.fields.order_entry_body.good_till_date.get().value()
+       << ",order_entry_body.good_till_date.good_till_date_seconds=" << msg.fields.order_entry_body.good_till_date.good_till_date_seconds.get().value()
+       << ",order_entry_body.good_till_date.good_till_days=" << (msg.fields.order_entry_body.good_till_date.good_till_days.get().has_value() ? std::to_string(msg.fields.order_entry_body.good_till_date.good_till_days.get().value()) : std::string_view("null"))
        << ",order_entry_body.entry_date_time=" << msg.fields.order_entry_body.entry_date_time.get().value()
        << ",order_entry_body.minimum_fill_aon_volume=" << msg.fields.order_entry_body.minimum_fill_aon_volume.get().value()
        << ",order_entry_body.last_modified=" << msg.fields.order_entry_body.last_modified.get().value()
@@ -335,7 +340,59 @@ inline std::ostream& operator<<(std::ostream& os, const order_modification_confi
        << ",order_entry_body.volume_filled_today=" << msg.fields.order_entry_body.volume_filled_today.get().value()
        << ",order_entry_body.price=" << msg.fields.order_entry_body.price.get().value()
        << ",order_entry_body.trigger_price=" << msg.fields.order_entry_body.trigger_price.get().value()
-       << ",order_entry_body.good_till_date=" << msg.fields.order_entry_body.good_till_date.get().value()
+       << ",order_entry_body.good_till_date.good_till_date_seconds=" << msg.fields.order_entry_body.good_till_date.good_till_date_seconds.get().value()
+       << ",order_entry_body.good_till_date.good_till_days=" << (msg.fields.order_entry_body.good_till_date.good_till_days.get().has_value() ? std::to_string(msg.fields.order_entry_body.good_till_date.good_till_days.get().value()) : std::string_view("null"))
+       << ",order_entry_body.entry_date_time=" << msg.fields.order_entry_body.entry_date_time.get().value()
+       << ",order_entry_body.minimum_fill_aon_volume=" << msg.fields.order_entry_body.minimum_fill_aon_volume.get().value()
+       << ",order_entry_body.last_modified=" << msg.fields.order_entry_body.last_modified.get().value()
+       << ",order_entry_body.st_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.st_order_flags.get().value())
+       << ",order_entry_body.branch_id=" << msg.fields.order_entry_body.branch_id.get().value()
+       << ",order_entry_body.trader_id=" << msg.fields.order_entry_body.trader_id.get().value()
+       << ",order_entry_body.broker_id=\"" << (msg.fields.order_entry_body.broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.broker_id.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.c_ord_filler=\"" << msg.fields.order_entry_body.c_ord_filler.get_trimmed().value() << '"'
+       << ",order_entry_body.open_close=\"" << msg.fields.order_entry_body.open_close.get().value() << '"'
+       << ",order_entry_body.settlor=\"" << (msg.fields.order_entry_body.settlor.get_trimmed().has_value() ? msg.fields.order_entry_body.settlor.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.pro_client_indicator=" << msg.fields.order_entry_body.pro_client_indicator.get().value()
+       << ",order_entry_body.settlement_period=" << msg.fields.order_entry_body.settlement_period.get().value()
+       << ",order_entry_body.additional_order_flags=" << static_cast<unsigned>(msg.fields.order_entry_body.additional_order_flags.get().value())
+       << ",order_entry_body.nnf_field=" << msg.fields.order_entry_body.nnf_field.get().value()
+       << ",order_entry_body.mkt_replay=" << msg.fields.order_entry_body.mkt_replay.get().value()
+       << ",order_entry_body.pan=\"" << msg.fields.order_entry_body.pan.get_trimmed().value() << '"'
+       << ",order_entry_body.algo_id=" << msg.fields.order_entry_body.algo_id.get().value()
+       << ",order_entry_body.last_activity_reference=" << msg.fields.order_entry_body.last_activity_reference.get().value()
+       ;
+    return os;
+}
+
+inline std::ostream& operator<<(std::ostream& os, const order_response_message& msg) {
+    os << "order_entry_body.participant_type=\"" << (msg.fields.order_entry_body.participant_type.get().has_value() ? nnfdirect_orderentry::participant_type::to_string(msg.fields.order_entry_body.participant_type.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.competitor_period=" << msg.fields.order_entry_body.competitor_period.get().value()
+       << ",order_entry_body.solicitor_period=" << msg.fields.order_entry_body.solicitor_period.get().value()
+       << ",order_entry_body.modified_cancelled_by=\"" << (msg.fields.order_entry_body.modified_cancelled_by.get().has_value() ? nnfdirect_orderentry::modified_cancelled_by::to_string(msg.fields.order_entry_body.modified_cancelled_by.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.reason_code=\"" << (msg.fields.order_entry_body.reason_code.get().has_value() ? nnfdirect_orderentry::reason_code::to_string(msg.fields.order_entry_body.reason_code.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.token_no=" << msg.fields.order_entry_body.token_no.get().value()
+       << ",order_entry_body.contract_desc.instrument_name=\"" << msg.fields.order_entry_body.contract_desc.instrument_name.get_trimmed().value() << '"'
+       << ",order_entry_body.contract_desc.symbol=\"" << msg.fields.order_entry_body.contract_desc.symbol.get_trimmed().value() << '"'
+       << ",order_entry_body.contract_desc.expiry_date=" << msg.fields.order_entry_body.contract_desc.expiry_date.get().value()
+       << ",order_entry_body.contract_desc.strike_price=" << msg.fields.order_entry_body.contract_desc.strike_price.get().value()
+       << ",order_entry_body.contract_desc.option_type=\"" << (msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().has_value() ? msg.fields.order_entry_body.contract_desc.option_type.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.contract_desc.ca_level=" << msg.fields.order_entry_body.contract_desc.ca_level.get().value()
+       << ",order_entry_body.counter_party_broker_id=\"" << (msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().has_value() ? msg.fields.order_entry_body.counter_party_broker_id.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.closeout_flag=\"" << (msg.fields.order_entry_body.closeout_flag.get().has_value() ? std::string(1, msg.fields.order_entry_body.closeout_flag.get().value()) : std::string_view("null")) << '"'
+       << ",order_entry_body.order_type=" << msg.fields.order_entry_body.order_type.get().value()
+       << ",order_entry_body.order_number=" << msg.fields.order_entry_body.order_number.get().value()
+       << ",order_entry_body.account_number=\"" << (msg.fields.order_entry_body.account_number.get_trimmed().has_value() ? msg.fields.order_entry_body.account_number.get_trimmed().value() : std::string_view("null")) << '"'
+       << ",order_entry_body.book_type=\"" << nnfdirect_orderentry::book_type::to_string(msg.fields.order_entry_body.book_type.get().value()) << '"'
+       << ",order_entry_body.buy_sell_indicator=\"" << nnfdirect_orderentry::buy_sell_indicator::to_string(msg.fields.order_entry_body.buy_sell_indicator.get().value()) << '"'
+       << ",order_entry_body.disclosed_volume=" << msg.fields.order_entry_body.disclosed_volume.get().value()
+       << ",order_entry_body.disclosed_volume_remaining=" << msg.fields.order_entry_body.disclosed_volume_remaining.get().value()
+       << ",order_entry_body.total_volume_remaining=" << msg.fields.order_entry_body.total_volume_remaining.get().value()
+       << ",order_entry_body.volume=" << msg.fields.order_entry_body.volume.get().value()
+       << ",order_entry_body.volume_filled_today=" << msg.fields.order_entry_body.volume_filled_today.get().value()
+       << ",order_entry_body.price=" << msg.fields.order_entry_body.price.get().value()
+       << ",order_entry_body.trigger_price=" << msg.fields.order_entry_body.trigger_price.get().value()
+       << ",order_entry_body.good_till_date.good_till_date_seconds=" << msg.fields.order_entry_body.good_till_date.good_till_date_seconds.get().value()
+       << ",order_entry_body.good_till_date.good_till_days=" << (msg.fields.order_entry_body.good_till_date.good_till_days.get().has_value() ? std::to_string(msg.fields.order_entry_body.good_till_date.good_till_days.get().value()) : std::string_view("null"))
        << ",order_entry_body.entry_date_time=" << msg.fields.order_entry_body.entry_date_time.get().value()
        << ",order_entry_body.minimum_fill_aon_volume=" << msg.fields.order_entry_body.minimum_fill_aon_volume.get().value()
        << ",order_entry_body.last_modified=" << msg.fields.order_entry_body.last_modified.get().value()
@@ -386,7 +443,8 @@ inline std::ostream& operator<<(std::ostream& os, const spread_order_response_me
        << ",spread_order_body.volume_filled_today_1=" << msg.fields.spread_order_body.volume_filled_today_1.get().value()
        << ",spread_order_body.price_1=" << msg.fields.spread_order_body.price_1.get().value()
        << ",spread_order_body.trigger_price_1=" << msg.fields.spread_order_body.trigger_price_1.get().value()
-       << ",spread_order_body.good_till_date_1=" << msg.fields.spread_order_body.good_till_date_1.get().value()
+       << ",spread_order_body.good_till_date_1.good_till_date_seconds=" << msg.fields.spread_order_body.good_till_date_1.good_till_date_seconds.get().value()
+       << ",spread_order_body.good_till_date_1.good_till_days=" << (msg.fields.spread_order_body.good_till_date_1.good_till_days.get().has_value() ? std::to_string(msg.fields.spread_order_body.good_till_date_1.good_till_days.get().value()) : std::string_view("null"))
        << ",spread_order_body.entry_date_time_1=" << msg.fields.spread_order_body.entry_date_time_1.get().value()
        << ",spread_order_body.min_fill_aon_1=" << msg.fields.spread_order_body.min_fill_aon_1.get().value()
        << ",spread_order_body.last_modified_1=" << msg.fields.spread_order_body.last_modified_1.get().value()
@@ -464,7 +522,8 @@ inline std::ostream& operator<<(std::ostream& os, const trade_confirmation_messa
        << ",disclosed_volume_remaining=" << msg.fields.disclosed_volume_remaining.get().value()
        << ",price=" << msg.fields.price.get().value()
        << ",st_order_flags=" << static_cast<unsigned>(msg.fields.st_order_flags.get().value())
-       << ",good_till_date=" << msg.fields.good_till_date.get().value()
+       << ",good_till_date.good_till_date_seconds=" << msg.fields.good_till_date.good_till_date_seconds.get().value()
+       << ",good_till_date.good_till_days=" << (msg.fields.good_till_date.good_till_days.get().has_value() ? std::to_string(msg.fields.good_till_date.good_till_days.get().value()) : std::string_view("null"))
        << ",fill_number=" << msg.fields.fill_number.get().value()
        << ",fill_quantity=" << msg.fields.fill_quantity.get().value()
        << ",fill_price=" << msg.fields.fill_price.get().value()

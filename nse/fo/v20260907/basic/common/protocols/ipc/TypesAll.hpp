@@ -16,6 +16,7 @@
 #include "types/RestingOrderId.hpp"
 #include "types/ExecutionId.hpp"
 #include "types/ReplacedOrderId.hpp"
+#include "types/AggressorSide.hpp"
 #include "types/ReplacementId.hpp"
 #include "types/Arrival.hpp"
 #include "types/RefusalReason.hpp"

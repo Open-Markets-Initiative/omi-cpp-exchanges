@@ -5,7 +5,7 @@
 #include <cstring>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
 // counter_trader_order_number
 struct counter_trader_order_number {

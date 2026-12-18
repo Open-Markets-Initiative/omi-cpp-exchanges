@@ -7,16 +7,16 @@
 #include <string_view>
 #include <type_traits>
 #include "NnfDirectSession.hpp"
-#include "./messages/HeartbeatMessage.hpp"
-#include "./messages/BoxSignOffMessage.hpp"
-#include "./messages/SecureBoxRegistrationRequestInMessage.hpp"
-#include "./messages/SecureBoxRegistrationResponseOutMessage.hpp"
-#include "./messages/BoxSignOnRequestInMessage.hpp"
-#include "./messages/BoxSignOnRequestOutMessage.hpp"
-#include "./messages/SignOnRequestInMessage.hpp"
-#include "./messages/SignOffRequestInMessage.hpp"
-#include "./messages/SignOnRequestOutMessage.hpp"
-#include "./messages/SignOffRequestOutMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/session/HeartbeatMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/application/BoxSignOffMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/application/SecureBoxRegistrationRequestInMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/session/SecureBoxRegistrationResponseOutMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/application/BoxSignOnRequestInMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/application/BoxSignOnRequestOutMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/application/SignOnRequestInMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/session/SignOffRequestInMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/application/SignOnRequestOutMessage.hpp"
+#include "external/orderentry-nnfdirect/v9.50/messages/application/SignOffRequestOutMessage.hpp"
 
 namespace sim::orderentry::nnfdirect::nnfdirect {
 
@@ -141,10 +141,11 @@ private:
                 const auto* frame = protocol::packet_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
                 const std::size_t whole = frame->packet_length.get().value();
                 if (whole < sizeof(protocol::packet_header) + 16 + sizeof(protocol::message_header)) {
-                    // A frame too short to hold a message: nothing after it on this connection can be found.
+                    // A frame shorter than its own header: nothing after it on this connection can be found.
                     buffer_.clear();
+                    pending_.clear();
                     on_unverified();
-                    busy_ = false; return;
+                    break;
                 }
                 if (buffer_.size() - at < whole) break;
                 sequence_ = frame->packet_sequence_number.get().value();

@@ -12,14 +12,15 @@ RUN apt-get update \
 
 WORKDIR /src
 COPY . ./
+COPY --from=protocols . /protocols/
 
-RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release \
+RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release -DNSE_PROTOCOLS=/protocols \
  && cmake --build /build --parallel
 
 FROM ubuntu:24.04
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libboost-program-options1.83.0 \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libboost-program-options1.83.0 tzdata \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /venue

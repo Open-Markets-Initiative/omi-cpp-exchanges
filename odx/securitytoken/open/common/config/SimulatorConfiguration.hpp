@@ -19,7 +19,7 @@ struct Endpoint { std::string host; unsigned short port; };
 
 struct RuntimeConfig {
     Endpoint order_entry;
-    // Each trader's gateway listens on a port of its own, on the order entry's host.
+    // Each gateway the venue names listens on a port of its own, on the order entry's host.
     unsigned short gatewaymakerbasic_port;
     unsigned short gatewaytakerbasic_port;
     Endpoint itch_feed;
@@ -56,17 +56,21 @@ struct RuntimeConfig {
 inline constexpr std::array<std::string_view, 1> day_keys{ { "start" } };
 
 // The trading day's times as the settings give them, one a change: the seconds after a served venue starts that
-// it is asked for; off, and it is not asked for this run; or another change's key and the seconds after or before
-// it, apart from the key - "end - 10", "preopen + 5" - or the key alone, for the same time. Each is resolved here,
-// once, to seconds. Anything else is refused, naming the key and what it was given: a name no change has, changes
-// timed from each other round a circle, a change timed from one that is off, or a time before the day starts.
+// it is asked for; a time of day, HH:MM or HH:MM:SS, the seconds after the [clock] start `start` it falls - where the
+// venue's day ends at the [clock] end `end`, on or before its start as a time of day, a time before the start is on the
+// next calendar day, inside the day from start to end (a time that is both the start and the end of a whole day's
+// window is its start: a change at its end is given in seconds); off, and
+// it is not asked for this run; or another change's key and the seconds after or before it, apart from the key -
+// "end - 10", "preopen + 5" - or the key alone, for the same time. Each is resolved here, once, to seconds. Anything
+// else is refused, naming the key and what it was given: a name no change has, changes timed from each other round a
+// circle, a change timed from one that is off, or a time before the day starts.
 template <std::size_t Count>
 inline void resolve_day(const std::array<std::string_view, Count>& keys, const std::array<std::string, Count>& given,
-                        std::array<int, Count>& at, std::array<bool, Count>& off) {
+                        std::array<int, Count>& at, std::array<bool, Count>& off, std::string_view start, std::string_view end) {
     constexpr std::size_t none = Count;          // timed from no other change: seconds after the day starts
     std::array<std::size_t, Count> from{};       // the change each is timed from, or none
     std::array<long long, Count> seconds{};      // and the seconds after it, or before it where less than 0
-    const std::string forms = "a time is the seconds after the day starts, off, or another [day] key and the seconds after or before it, apart from the key: <key> + <seconds>, <key> - <seconds>";
+    const std::string forms = "a time is the seconds after the day starts, a time of day HH:MM or HH:MM:SS, off, or another [day] key and the seconds after or before it, apart from the key: <key> + <seconds>, <key> - <seconds>";
     const auto refuse = [&](std::size_t change, const std::string& why) {
         throw std::runtime_error("[day] " + std::string(keys[change]) + " = " + given[change] + ": " + why);
     };
@@ -74,6 +78,24 @@ inline void resolve_day(const std::array<std::string_view, Count>& keys, const s
         while (!text.empty() && (text.front() == ' ' || text.front() == '\t')) text.remove_prefix(1);
         while (!text.empty() && (text.back() == ' ' || text.back() == '\t')) text.remove_suffix(1);
         return text;
+    };
+    const auto time_of_day = [](std::string_view text, long long& read) {   // HH:MM or HH:MM:SS, as seconds after midnight
+        long long parts[3] = { 0, 0, 0 };
+        std::size_t part = 0, figures = 0;
+        for (const char figure : text) {
+            if (figure == ':') {
+                if (figures == 0 || ++part > 2) return false;
+                figures = 0;
+            } else if (figure >= '0' && figure <= '9' && figures < 2) {
+                parts[part] = parts[part] * 10 + (figure - '0');
+                ++figures;
+            } else {
+                return false;
+            }
+        }
+        if (part == 0 || figures == 0 || parts[0] > 23 || parts[1] > 59 || parts[2] > 59) return false;
+        read = parts[0] * 3600 + parts[1] * 60 + parts[2];
+        return true;
     };
     const auto digits = [](std::string_view text, long long& read) {   // seconds, as at most nine digits
         if (text.empty() || text.size() > 9) return false;
@@ -91,6 +113,22 @@ inline void resolve_day(const std::array<std::string_view, Count>& keys, const s
         from[change] = none;
         off[change] = text == "off";
         if (off[change] || digits(text, seconds[change])) continue;
+        if (text.find(':') != std::string_view::npos) {   // a time of day: the seconds after the day's [clock] start
+            long long begins = 0;
+            if (!time_of_day(text, seconds[change])) refuse(change, "a time of day is HH:MM or HH:MM:SS");
+            if (!time_of_day(start, begins)) refuse(change, "a time of day is read from the [clock] start, and that is '" + std::string(start) + "', no time of day");
+            if (!end.empty()) {   // the day's window, from its start to its end, past midnight where the end is at or before the start
+                long long ends = 0;
+                if (!time_of_day(end, ends)) refuse(change, "a time of day is read against the [clock] end, and that is '" + std::string(end) + "', no time of day");
+                const long long length = (ends - begins + 86400 - 1) % 86400 + 1;
+                seconds[change] = (seconds[change] - begins + 86400) % 86400;
+                if (seconds[change] > length) refuse(change, "that is outside the day, from [clock] start " + std::string(start) + " to [clock] end " + std::string(end));
+                continue;
+            }
+            if (seconds[change] < begins) refuse(change, "that is before the day starts, at [clock] start " + std::string(start) + "; a day running past midnight is timed in seconds");
+            seconds[change] -= begins;
+            continue;
+        }
         if (text.size() > 1 && text.front() == '-' && digits(text.substr(1), seconds[change])) refuse(change, "a time is 0 or more seconds after the day starts");
         const auto apart = text.find_first_of(" \t");
         const std::string_view name = text.substr(0, apart);
@@ -144,6 +182,13 @@ inline void resolve_day(const std::array<std::string_view, Count>& keys, const s
             state[chain[link]] = 2;
         }
     }
+}
+
+// The same, for a venue declaring no [clock] end: its day does not cross midnight, its times of day on the day it starts.
+template <std::size_t Count>
+inline void resolve_day(const std::array<std::string_view, Count>& keys, const std::array<std::string, Count>& given,
+                        std::array<int, Count>& at, std::array<bool, Count>& off, std::string_view start) {
+    resolve_day(keys, given, at, off, start, std::string_view{});
 }
 
 // Parse [--config <file>] (default simulator.ini); missing file / keys keep the generated defaults.
@@ -206,7 +251,7 @@ inline RuntimeConfig load_config(int argc, char** argv) {
     // The trading day's times, resolved to seconds or refused by name before anything starts.
     // The venue's clock, as the settings say, set before anything is stamped.
     try {
-        sim::resolve_day(day_keys, c.day_given, c.day_at, c.day_off);
+        sim::resolve_day(day_keys, c.day_given, c.day_at, c.day_off, c.clock_start);
         sim::clock::check_speed(path, c.clock_mode, c.clock_speed);   // refused by name: a whole number, 1 or more
         sim::clock::use(c.clock_mode, c.clock_start, c.clock_zone, c.clock_speed);
     }

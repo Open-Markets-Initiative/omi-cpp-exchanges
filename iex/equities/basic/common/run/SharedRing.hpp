@@ -111,19 +111,40 @@ public:
         return true;
     }
 
-    // Reader side: hands one message to `reader`. False when the ring is empty.
+    // Reader side: hands one message to `reader`. False when the ring is empty. Inside a cycle, what was taken off it
+    // while its reader waited comes first, and a message is taken off before it is handled (Waiting).
     template <typename Reader>
     bool read(Reader&& reader) {
+        waiting_.reading(this);
+        if (waiting_.hand(reader)) return true;
+
         const auto read = layout_->read.load(std::memory_order_relaxed);
         if (read == layout_->written.load(std::memory_order_acquire)) return false;
 
         const auto& slot = layout_->cells[read & (Slots - 1)];
-        reader(std::string_view(slot.bytes, slot.length));
+        if (!waiting_.cycled()) {
+            reader(std::string_view(slot.bytes, slot.length));
+            layout_->read.store(read + 1, std::memory_order_release);
+            return true;
+        }
+        const auto taken = waiting_.taken(slot.bytes, slot.length);
         layout_->read.store(read + 1, std::memory_order_release);
+        reader(taken);
         return true;
     }
 
-    bool          drained() const override { return layout_->read.load(std::memory_order_acquire) == layout_->written.load(std::memory_order_acquire); }
+    bool spill() override {
+        bool took = false;
+        for (auto read = layout_->read.load(std::memory_order_relaxed); read != layout_->written.load(std::memory_order_acquire); ++read) {
+            const auto& slot = layout_->cells[read & (Slots - 1)];
+            waiting_.keep(std::string_view(slot.bytes, slot.length));
+            layout_->read.store(read + 1, std::memory_order_release);
+            took = true;
+        }
+        return took;
+    }
+
+    bool          drained() const override { return !waiting_.holds() && layout_->read.load(std::memory_order_acquire) == layout_->written.load(std::memory_order_acquire); }
     std::uint64_t written() const { return layout_->written.load(std::memory_order_relaxed); }
     std::uint64_t read()    const { return layout_->read.load(std::memory_order_relaxed); }
 
@@ -208,6 +229,7 @@ private:
     End         end_;
     int         descriptor_ = -1;
     Layout*     layout_     = nullptr;
+    Waiting     waiting_{name_};
 };
 
 // The same two link kinds the single-process venue has, between processes instead.

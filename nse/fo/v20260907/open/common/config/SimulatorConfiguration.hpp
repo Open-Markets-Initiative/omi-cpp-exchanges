@@ -62,7 +62,7 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("clock.mode", po::value<std::string>(&c.clock_mode)->default_value("Elapsed"))
         ("clock.start", po::value<std::string>(&c.clock_start)->default_value("00:00:00"))
         ("clock.speed", po::value<int>(&c.clock_speed)->default_value(1))
-        ("clock.zone", po::value<std::string>(&c.clock_zone)->default_value("UTC"));
+        ("clock.zone", po::value<std::string>(&c.clock_zone)->default_value("Asia/Kolkata"));
 
     std::string path = "simulator.ini";
     for (int i = 1; i + 1 < argc; ++i)

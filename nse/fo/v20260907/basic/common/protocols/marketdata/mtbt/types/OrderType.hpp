@@ -7,7 +7,7 @@
 #include <string_view>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::mtbt::tbt::v7_1 {
+namespace nseindia::nsefo::mtbt::tbt::v7_1 {
 
 // order_type
 struct order_type {

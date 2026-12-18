@@ -7,11 +7,11 @@
 #include <string_view>
 #include <type_traits>
 #include "NnfSession.hpp"
-#include "./messages/HeartbeatMessage.hpp"
-#include "./messages/SignOffRequestInMessage.hpp"
-#include "./messages/SignOnRequestInMessage.hpp"
-#include "./messages/SignOnRequestOutMessage.hpp"
-#include "./messages/SignOffRequestOutMessage.hpp"
+#include "external/orderentry-nnf/v9.50/messages/session/HeartbeatMessage.hpp"
+#include "external/orderentry-nnf/v9.50/messages/session/SignOffRequestInMessage.hpp"
+#include "external/orderentry-nnf/v9.50/messages/application/SignOnRequestInMessage.hpp"
+#include "external/orderentry-nnf/v9.50/messages/application/SignOnRequestOutMessage.hpp"
+#include "external/orderentry-nnf/v9.50/messages/application/SignOffRequestOutMessage.hpp"
 
 namespace sim::orderentry::nnf {
 
@@ -86,6 +86,12 @@ private:
             while (buffer_.size() - at >= sizeof(protocol::message_header)) {
                 const auto* header = protocol::message_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
                 const std::size_t whole = header->message_length.get().value();
+                if (whole < sizeof(protocol::message_header)) {
+                    // A frame shorter than its own header: nothing after it on this connection can be found.
+                    buffer_.clear();
+                    pending_.clear();
+                    break;
+                }
                 if (buffer_.size() - at < whole) break;
                 on_packet(static_cast<code>(header->transaction_code.get().value()), buffer_.data() + at, whole);
                 at += whole;

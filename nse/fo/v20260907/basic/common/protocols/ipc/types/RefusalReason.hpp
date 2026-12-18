@@ -7,7 +7,7 @@
 #include <string_view>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::basicmatchingengine::ipc::v2026_basic {
+namespace nseindia::nsefo::basicmatchingengine::ipc::v2026_basic {
 
 // refusal_reason
 struct refusal_reason {

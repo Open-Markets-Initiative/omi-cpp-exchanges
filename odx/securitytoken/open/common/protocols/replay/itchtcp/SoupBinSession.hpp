@@ -9,11 +9,11 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include "../../marketdata/itch/messages/LoginRequestPacket.hpp"
-#include "../../marketdata/itch/messages/LoginRejectedPacket.hpp"
-#include "../../marketdata/itch/messages/LoginAcceptedPacket.hpp"
-#include "../../marketdata/itch/structs/ClientPacketHeader.hpp"
-#include "../../marketdata/itch/structs/ServerPacketHeader.hpp"
+#include "external/pts-itch/v1.2/messages/session/LoginRequestPacket.hpp"
+#include "external/pts-itch/v1.2/messages/session/LoginRejectedPacket.hpp"
+#include "external/pts-itch/v1.2/messages/session/LoginAcceptedPacket.hpp"
+#include "external/pts-itch/v1.2/structs/ClientPacketHeader.hpp"
+#include "external/pts-itch/v1.2/structs/ServerPacketHeader.hpp"
 
 namespace sim::replay::itchtcp::soupbin {
 
@@ -115,6 +115,11 @@ public:
         while (buffer_.size() - at >= sizeof(protocol::client_packet_header)) {
             const auto* header = protocol::client_packet_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
             const std::size_t whole = header->packet_length.get().value() + 2;
+            if (whole < sizeof(protocol::client_packet_header)) {
+                // A frame shorter than its own header: nothing after it on this connection can be found.
+                buffer_.clear();
+                return;
+            }
             if (buffer_.size() - at < whole) break;
             on_packet(static_cast<code>(header->client_packet_type.get().value()), buffer_.data() + at, whole);
             at += whole;

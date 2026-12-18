@@ -12,14 +12,15 @@ RUN apt-get update \
 
 WORKDIR /src
 COPY . ./
+COPY --from=protocols . /protocols/
 
-RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release \
+RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release -DNSE_PROTOCOLS=/protocols \
  && cmake --build /build --parallel
 
 FROM ubuntu:24.04
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libboost-program-options1.83.0 libssl3t64 \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libboost-program-options1.83.0 tzdata libssl3t64 \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /venue
@@ -30,7 +31,8 @@ COPY --from=build /build/nse_distributed_gateway ./
 COPY --from=build /build/nse_distributed_gatewaynnfdirect ./
 COPY --from=build /build/nse_distributed_engine ./
 COPY --from=build /build/nse_distributed_sequencer ./
-COPY --from=build /build/nse_distributed_day ./
+COPY --from=build /build/nse_distributed_operations ./
+COPY --from=build /build/nse_distributed_scheduler ./
 COPY --from=build /build/nse_distributed_mtbt ./
 COPY --from=build /build/nse_distributed_recovery ./
 COPY --from=build /build/nse_distributed_snapshot ./

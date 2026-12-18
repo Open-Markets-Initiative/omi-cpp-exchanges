@@ -1,0 +1,111 @@
+// Nasdaq Stock Market Complete — the venue's components and the links between them.
+//
+// Generated from the exchange's own declaration, so it cannot disagree with what was
+// built. Render it with:  dot -Tsvg topology.dot -o topology.svg
+
+digraph nasdaq {
+    rankdir = LR;
+    graph [fontname = "Helvetica", bgcolor = "transparent", splines = true, newrank = true];
+    node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
+    edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
+
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
+    supervisor [label = "supervisor", shape = note, fillcolor = "#fdf6e3"];
+
+    // The components, each its own process in the separated versions and its own thread in the single binary.
+    subgraph cluster_entry {
+        label = "entry";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        gatewaymakerbasic [label = "gatewaymakerbasic\norder entry"];
+        gatewaytakerbasic [label = "gatewaytakerbasic\norder entry"];
+        gatewayreplay [label = "gatewayreplay\norder entry"];
+        gatewayrequests [label = "gatewayrequests\norder entry"];
+        gatewaymakersecond [label = "gatewaymakersecond\norder entry"];
+        gatewaytakersecond [label = "gatewaytakersecond\norder entry"];
+        gatewayfixmaker [label = "gatewayfixmaker\norder entry"];
+        gatewayfixtaker [label = "gatewayfixtaker\norder entry"];
+    }
+    subgraph cluster_matching {
+        label = "matching";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        boarda [label = "Board A\nmatching"];
+        boardb [label = "Board B\nmatching"];
+        outbound [label = "outbound\noutbound sequencer"];
+        sequencera [label = "A\nSequencer, scheduler"];
+        sequencerb [label = "B\nSequencer, scheduler"];
+        store [label = "store\ninstrument store"];
+    }
+    subgraph cluster_operations {
+        label = "operations";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        operations [label = "operations\nmarket operations"];
+    }
+    subgraph cluster_data {
+        label = "data";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        totalview [label = "totalview\nfeed"];
+    }
+    subgraph cluster_recovery {
+        label = "recovery";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        glimpse [label = "glimpse\nreplay"];
+        totalviewtcp [label = "totalviewtcp\nreplay"];
+    }
+
+    // The boards, one layer, whichever machines they are on.
+    { rank = same; boarda; boardb; }
+
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gatewaymakerbasic [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewaytakerbasic [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewayreplay [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewayrequests [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewaymakersecond [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewaytakersecond [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewayfixmaker [label = "OrderEntry Fix v4.2 Tcp", dir = both];
+    participants -> gatewayfixtaker [label = "OrderEntry Fix v4.2 Tcp", dir = both];
+    totalview -> marketdata [label = "TotalView Itch v5.0.2026 Udp"];
+    glimpse -> marketdata [label = "TotalView Glimpse v5.0.2026 Tcp"];
+    totalviewtcp -> marketdata [label = "TotalView Itch v5.0.2026 Tcp"];
+    supervisor -> operations [label = "Supervisor Ipc v2026 Tcp", dir = both];
+
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gatewaymakerbasic -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewaymakerbasic -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewaytakerbasic -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewaytakerbasic -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayreplay -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayreplay -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayrequests -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayrequests -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewaymakersecond -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewaymakersecond -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewaytakersecond -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewaytakersecond -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayfixmaker -> sequencera [label = "CompleteFixGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayfixmaker -> sequencerb [label = "CompleteFixGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayfixtaker -> sequencera [label = "CompleteFixGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayfixtaker -> sequencerb [label = "CompleteFixGatewayInboundSequencer Ipc v2026 Tcp"];
+    operations -> outbound [label = "CompleteMarketOperationsOutboundSequencer Ipc v2026 Tcp"];
+    store -> sequencera [label = "CompleteInstrumentsStoreInboundSequencer Ipc v2026 Tcp"];
+    store -> sequencerb [label = "CompleteInstrumentsStoreInboundSequencer Ipc v2026 Tcp"];
+    sequencera -> boarda [label = "CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp"];
+    sequencerb -> boardb [label = "CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp"];
+    boarda -> outbound [label = "CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp"];
+    boardb -> outbound [label = "CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp"];
+    outbound -> sequencera [label = "CompleteOutboundSequencerInboundSequencer Ipc v2026 Tcp"];
+    outbound -> sequencerb [label = "CompleteOutboundSequencerInboundSequencer Ipc v2026 Tcp"];
+    outbound -> gatewaymakerbasic [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
+    outbound -> gatewaytakerbasic [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
+    outbound -> gatewayreplay [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
+    outbound -> gatewayrequests [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
+    outbound -> gatewaymakersecond [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
+    outbound -> gatewaytakersecond [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
+    outbound -> gatewayfixmaker [label = "CompleteOutboundSequencerFixGateway Ipc v2026 Tcp"];
+    outbound -> gatewayfixtaker [label = "CompleteOutboundSequencerFixGateway Ipc v2026 Tcp"];
+    outbound -> totalview [label = "CompleteOutboundSequencerTotalViewFeed Ipc v2026 Tcp"];
+    totalview -> glimpse [label = "TotalView Itch v5.0.2026 Tcp"];
+    totalview -> totalviewtcp [label = "TotalView Itch v5.0.2026 Tcp"];
+}

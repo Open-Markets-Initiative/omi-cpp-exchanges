@@ -17,6 +17,8 @@ x-component: &component
     build:
         context: ..
         dockerfile: Dockerfile
+        additional_contexts:
+            protocols: ../../protocols
     image: odx-venue:latest
     init: true
     # The image's own CMD is the single binary's; a service names its component instead.
@@ -27,7 +29,7 @@ x-component: &component
 
 services:
 
-    # MakerBasic's order entry: a gateway for each trader, each publishing a port of
+    # MakerBasic's order entry: one of the gateways the venue names, each publishing a port of
     # its own to the host, their orders meeting only in the engine's sequencer.
     gatewaymakerbasic:
         <<: *component
@@ -37,7 +39,7 @@ services:
         ports:
             - "17011:17011"   # MakerBasic's order entry
 
-    # TakerBasic's order entry: a gateway for each trader, each publishing a port of
+    # TakerBasic's order entry: one of the gateways the venue names, each publishing a port of
     # its own to the host, their orders meeting only in the engine's sequencer.
     gatewaytakerbasic:
         <<: *component
@@ -64,11 +66,11 @@ services:
 
     # The trading day: it asks the engine for each change of phase on the clock, and what the
     # auction collecting would cross at. It keeps no book and serves no one outside.
-    day:
+    scheduler:
         <<: *component
-        entrypoint: ["./odx_distributed_day"]
+        entrypoint: ["./odx_distributed_scheduler"]
         labels:
-            odx.tier: "day"
+            odx.tier: "scheduler"
 
     # The Itch feed: engine events through its transforms and out as multicast on
     # :0, which a bridged network does not carry between hosts — a client
@@ -95,7 +97,7 @@ services:
         <<: *component
         entrypoint: ["./odx_distributed_makerbasic"]
         labels:
-            odx.tier: "clients"
+            odx.tier: "participants"
 
     # A trader of the venue's own: TakerBasic, a takerbasic. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.
@@ -103,7 +105,7 @@ services:
         <<: *component
         entrypoint: ["./odx_distributed_takerbasic"]
         labels:
-            odx.tier: "clients"
+            odx.tier: "participants"
 
 networks:
     # A network of their own, so the only thing a component can reach is another component.

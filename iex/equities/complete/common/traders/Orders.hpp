@@ -11,9 +11,9 @@
 
 namespace sim::traders {
 
-namespace protocol = ::iexiexequities::order_entry;
+namespace protocol = ::iexequities::order_entry;
 
-// The tags a trader writes, as Iex.IexEquities.OrderEntry.Fix.v2.91 numbers them.
+// The tags a trader writes, as Iex.IexEquities.OrderEntry.Fix.v3.12 numbers them.
 struct Tag {
     static constexpr std::uint32_t ClOrdID = 11;
     static constexpr std::uint32_t OrdType = 40;
@@ -26,7 +26,7 @@ struct Tag {
     static constexpr std::uint32_t TransactTime = 60;
 };
 
-// What the venue answered, counted by the message each response transform builds (IexEquities.Ipc.Transforms.xml).
+// What the venue answered, counted by the message each response transform builds (Iex.IexEquities.Equities.Fix.Transforms.xml).
 struct Answers {
     std::uint64_t ExecutionReport = 0;
     std::uint64_t IEXTradeBust = 0;

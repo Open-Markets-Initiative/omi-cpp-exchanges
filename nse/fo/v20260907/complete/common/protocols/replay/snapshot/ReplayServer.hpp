@@ -11,25 +11,26 @@
 #include <string_view>
 #include <type_traits>
 #include <vector>
-#include "structs/SnapshotHeader.hpp"
-#include "structs/StreamHeader.hpp"
-#include "messages/OrderBookSnapshotRecoveryRequestMessage.hpp"
-#include "messages/OrderBookSnapshotRecoveryResponseMessage.hpp"
-#include "messages/NewOrderMessage.hpp"
-#include "../../marketdata/mtbt/messages/NewOrderMessage.hpp"
-#include "../../marketdata/mtbt/messages/OrderCancellationMessage.hpp"
-#include "../../marketdata/mtbt/messages/TradeMessage.hpp"
-#include "../../marketdata/mtbt/messages/OrderModificationMessage.hpp"
+#include "../../../run/Clock.hpp"
+#include "external/snapshot-tbt/v7.1/structs/SnapshotHeader.hpp"
+#include "external/snapshot-tbt/v7.1/structs/StreamHeader.hpp"
+#include "external/snapshot-tbt/v7.1/messages/application/OrderBookSnapshotRecoveryRequestMessage.hpp"
+#include "external/snapshot-tbt/v7.1/messages/application/OrderBookSnapshotRecoveryResponseMessage.hpp"
+#include "external/snapshot-tbt/v7.1/messages/application/NewOrderMessage.hpp"
+#include "external/mtbt-tbt/v7.1/messages/application/NewOrderMessage.hpp"
+#include "external/mtbt-tbt/v7.1/messages/application/OrderCancellationMessage.hpp"
+#include "external/mtbt-tbt/v7.1/messages/application/TradeMessage.hpp"
+#include "external/mtbt-tbt/v7.1/messages/application/OrderModificationMessage.hpp"
 
 namespace sim::replay::snapshot {
 
-namespace replay_ns = ::nse::nsefo::snapshot::tbt::v7_1;
-namespace feed_ns = ::nse::nsefo::mtbt::tbt::v7_1;
+namespace replay_ns = ::nseindia::nsefo::snapshot::tbt::v7_1;
+namespace feed_ns = ::nseindia::nsefo::mtbt::tbt::v7_1;
 
 // A record of the snapshot is the feed's new_order_message as it was published, so the two are laid out alike.
 static_assert(sizeof(replay_ns::new_order_message) == sizeof(feed_ns::new_order_message), "Snapshot: a record is not laid out as the Mtbt message it is kept from");
 
-// The Snapshot service (Snapshot, generated from Nse.NseFo.Snapshot.Tbt.v7.1): a client connects and asks by
+// The Snapshot service (Snapshot, generated from NseIndia.NseFo.Snapshot.Tbt.v7.1): a client connects and asks by
 // order_book_snapshot_recovery_request_message, is answered by order_book_snapshot_recovery_response_message - fields.request_status 'S' or 'E' - and then served
 // the book as one buffer: 'Snapshot Header', then each order resting, as the Mtbt feed published it.
 // Its session is Nse Mtbt Snapshot's. Messages arrive from the Mtbt feed in publish order, numbered from 1.
@@ -91,11 +92,11 @@ public:
             }
             case 'T': {
                 const auto& m = *feed_ns::trade_message::parse(bytes);
-                const std::uint64_t reference = static_cast<std::uint64_t>(m.fields.buy_order_id.get().value());
+                const std::uint64_t reference = static_cast<std::uint64_t>(m.fields.sell_order_id.get().value());
                 // An execution takes its quantity off each order it names that rests in the book: the feed names both
                 // sides, and an order it names that the book does not hold is passed over (MTBT 7.1, chapter 10, 6).
                 const auto executed = static_cast<std::uint64_t>(m.fields.trade_quantity.get().value());
-                for (const std::uint64_t named : { reference, static_cast<std::uint64_t>(m.fields.sell_order_id.get().value()) }) {
+                for (const std::uint64_t named : { reference, static_cast<std::uint64_t>(m.fields.buy_order_id.get().value()) }) {
                     auto held = book_.find(named);
                     if (held == book_.end()) continue;
                     auto& resting = *feed_ns::new_order_message::parse(reinterpret_cast<std::byte*>(held->second.data()));
@@ -131,7 +132,7 @@ public:
         for (auto& [number, client] : clients_) {
             if (client->state != State::serving) continue;
             // The book as it was last taken, taken again where that is 30 seconds ago or more.
-            const auto now = std::chrono::steady_clock::now();
+            const auto now = sim::clock::paced();
             if (!pictured_ || now - taken_ >= std::chrono::seconds(30)) {
                 picture_ = book_;
                 as_of_ = seen_;

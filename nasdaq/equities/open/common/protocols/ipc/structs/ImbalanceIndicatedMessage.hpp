@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstddef>
+#include "internal/matchingengine-ipc/v2026/structs/ImbalanceIndicatedMessage.hpp"
 #include "../types/Timestamp.hpp"
 #include "../types/Symbol.hpp"
 #include "../types/Cross.hpp"
@@ -16,50 +16,6 @@
 
 namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 
-namespace ipc_openmatchingengine = ::nasdaq::nsmequities::openmatchingengine::ipc::v2026;
+using ::nasdaq::nsmequities::matchingengine::ipc::v2026::imbalance_indicated_message;
 
-#pragma pack(push, 1)
-
-struct imbalance_indicated_message {
-
-    ipc_openmatchingengine::timestamp timestamp;
-    ipc_openmatchingengine::symbol symbol;
-    ipc_openmatchingengine::cross cross;
-    ipc_openmatchingengine::price price;
-    ipc_openmatchingengine::paired_quantity paired_quantity;
-    ipc_openmatchingengine::imbalance_quantity imbalance_quantity;
-    ipc_openmatchingengine::imbalance_direction imbalance_direction;
-    ipc_openmatchingengine::far_price far_price;
-    ipc_openmatchingengine::near_price near_price;
-    ipc_openmatchingengine::reference_price reference_price;
-    ipc_openmatchingengine::price_variation price_variation;
-    ipc_openmatchingengine::early early;
-
-    // parse method
-    static imbalance_indicated_message* parse(std::byte* buffer) {
-        return reinterpret_cast<imbalance_indicated_message*>(buffer);
-    }
-
-    // parse method const
-    static const imbalance_indicated_message* parse(const std::byte* buffer) {
-        return reinterpret_cast<const imbalance_indicated_message*>(buffer);
-    }
-};
-
-// layout verification
-static_assert(offsetof(imbalance_indicated_message, timestamp) == 0, "unexpected offset of imbalance_indicated_message::timestamp");
-static_assert(offsetof(imbalance_indicated_message, symbol) == 8, "unexpected offset of imbalance_indicated_message::symbol");
-static_assert(offsetof(imbalance_indicated_message, cross) == 16, "unexpected offset of imbalance_indicated_message::cross");
-static_assert(offsetof(imbalance_indicated_message, price) == 17, "unexpected offset of imbalance_indicated_message::price");
-static_assert(offsetof(imbalance_indicated_message, paired_quantity) == 25, "unexpected offset of imbalance_indicated_message::paired_quantity");
-static_assert(offsetof(imbalance_indicated_message, imbalance_quantity) == 33, "unexpected offset of imbalance_indicated_message::imbalance_quantity");
-static_assert(offsetof(imbalance_indicated_message, imbalance_direction) == 41, "unexpected offset of imbalance_indicated_message::imbalance_direction");
-static_assert(offsetof(imbalance_indicated_message, far_price) == 42, "unexpected offset of imbalance_indicated_message::far_price");
-static_assert(offsetof(imbalance_indicated_message, near_price) == 46, "unexpected offset of imbalance_indicated_message::near_price");
-static_assert(offsetof(imbalance_indicated_message, reference_price) == 50, "unexpected offset of imbalance_indicated_message::reference_price");
-static_assert(offsetof(imbalance_indicated_message, price_variation) == 54, "unexpected offset of imbalance_indicated_message::price_variation");
-static_assert(offsetof(imbalance_indicated_message, early) == 55, "unexpected offset of imbalance_indicated_message::early");
-static_assert(sizeof(imbalance_indicated_message) == 56, "unexpected sizeof imbalance_indicated_message");
-
-#pragma pack(pop)
 }

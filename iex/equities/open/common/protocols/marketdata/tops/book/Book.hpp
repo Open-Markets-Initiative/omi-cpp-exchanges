@@ -4,15 +4,15 @@
 
 namespace sim::tops::book {
 
-// books/{Key}/sides/{Side}/levels/{Price}/orders/{Arrival}, below the side.
-// Templated because the sides are DIFFERENT types - the comparator differs - so one
-// body serves both, and the branch above says which it is called with.
+// books/{Key}/sides/{Side}/levels/{Price}/orders/{Arrival}, below the side
 template <typename Held>
 inline Order* MarketByPrice::rest_order_into(Held& held, Price price, Quantity size) {
-    Level& level = held.levels_open(price);
+    const auto level_at = held.levels_claim(price).first;
+    Level& level = *level_at;
     Order* placed = order_pool_.take();
     level.orders().rest(placed);
     placed->size(size);
+    placed->level_at(level_at);
     level.total(static_cast<Quantity>(level.total() + size));
     level.count(level.count() + 1);
 
@@ -31,86 +31,48 @@ inline Order* MarketByPrice::rest_order(Key key, Side side, Price price, Quantit
         return rest_order_into(book.asks(), price, size);
     }
 
-    // a value the enum does not name reaches no side. Reading it as the last mapping
-    // instead is what put one venue's implied bids and book resets into the offers
+    // a value the enum does not name reaches no side
     return nullptr;
-}
-
-// books/{Key}/sides/{Side}/levels/{Price}/orders/{Arrival}, below the side.
-// Templated because the sides are DIFFERENT types - the comparator differs - so one
-// body serves both, and the branch above says which it is called with.
-template <typename Held>
-inline void MarketByPrice::discard_order_from(Held& held, Price price, Order* node) {
-    const auto level_at = held.levels_find(price);
-    Level* level = held.levels_found(level_at);
-
-    if (level == nullptr) {
-        return;
-    }
-
-    level->total(static_cast<Quantity>(level->total() - node->size()));
-    level->count(level->count() - 1);
-    level->orders().remove(node);
-    order_pool_.give(node);
-
-    // the step the queue hung off goes with it: a ladder derives its best price from
-    // its first entry, so one holding nothing would answer as the touch
-    if (level->orders().empty()) {
-        held.levels_close(level_at);
-    }
 }
 
 // books/{Key}/sides/{Side}/levels/{Price}/orders/{Arrival}: take the member a routing index resolved out of its queue
 inline void MarketByPrice::discard_order(const Routing& routed) {
-    Book* book = books_locate(routed.key());
+    // the level it rests in, where it keeps it: nothing is walked to find it
+    const auto level_at = routed.order()->level_at();
+    Level* level = level_at;
 
-    if (book == nullptr) {
-        return;
+    level->total(static_cast<Quantity>(level->total() - routed.order()->size()));
+    level->count(level->count() - 1);
+    level->orders().remove(routed.order());
+    order_pool_.give(routed.order());
+
+    // the step the queue hung off goes with it: a ladder derives its best price from its first entry, so one holding nothing would answer as the touch
+    if (level->orders().empty()) {
+        Book* book = books_locate(routed.key());
+
+        if (book == nullptr) {
+            return;
+        }
+
+        // the sides are different types, so this BRANCHES rather than selecting one
+        if (routed.side() == Side::Bid) {
+            book->bids().levels_close(level_at);
+            return;
+        }
+        if (routed.side() == Side::Ask) {
+            book->asks().levels_close(level_at);
+            return;
+        }
     }
-
-    // the sides are different types, so this BRANCHES rather than selecting one
-    if (routed.side() == Side::Bid) {
-        discard_order_from(book->bids(), routed.price(), routed.order());
-        return;
-    }
-    if (routed.side() == Side::Ask) {
-        discard_order_from(book->asks(), routed.price(), routed.order());
-        return;
-    }
-}
-
-// books/{Key}/sides/{Side}/levels/{Price}/orders/{Arrival}, below the side.
-// Templated because the sides are DIFFERENT types - the comparator differs - so one
-// body serves both, and the branch above says which it is called with.
-template <typename Held>
-inline void MarketByPrice::draw_order_in(Held& held, Price price, Order* node, Quantity by) {
-    Level* level = held.levels_locate(price);
-
-    if (level == nullptr) {
-        return;
-    }
-
-    node->size(static_cast<Quantity>(node->size() - by));
-    level->total(static_cast<Quantity>(level->total() - by));
 }
 
 // books/{Key}/sides/{Side}/levels/{Price}/orders/{Arrival}: draw a located member down, and the total its holder keeps with it
 inline void MarketByPrice::draw_order(const Routing& routed, Quantity by) {
-    Book* book = books_locate(routed.key());
+    // the level it rests in, where it keeps it: nothing is walked to find it
+    Level* level = routed.order()->level_at();
 
-    if (book == nullptr) {
-        return;
-    }
-
-    // the sides are different types, so this BRANCHES rather than selecting one
-    if (routed.side() == Side::Bid) {
-        draw_order_in(book->bids(), routed.price(), routed.order(), by);
-        return;
-    }
-    if (routed.side() == Side::Ask) {
-        draw_order_in(book->asks(), routed.price(), routed.order(), by);
-        return;
-    }
+    routed.order()->size(static_cast<Quantity>(routed.order()->size() - by));
+    level->total(static_cast<Quantity>(level->total() - by));
 }
 
 // OrderAdd: 12 statement(s)
@@ -140,8 +102,7 @@ inline OrderAddReport MarketByPrice::order_add(OrderId orderId, Key key, Side si
     // OrderPrice: reported as it stands here
     report.order_price = price;
 
-    // LevelQty: the total of the member of levels the operation is about, as the book stands here,
-    // and nothing where none is there
+    // LevelQty: the total of the member of levels the operation is about, as the book stands here, and nothing where none is there
     Book* book_found = books_locate(key);
 
     if (book_found != nullptr) {
@@ -157,8 +118,7 @@ inline OrderAddReport MarketByPrice::order_add(OrderId orderId, Key key, Side si
         }
     }
 
-    // BidPrice, BidQty, AskPrice, AskQty: the best of each side as the book stands here,
-    // and nothing where a side is empty
+    // BidPrice, BidQty, AskPrice, AskQty: the best of each side as the book stands here, and nothing where a side is empty
     if (book_found != nullptr) {
         if (const auto* best = book_found->bids().levels_best_key()) {
             report.bid_price = *best;
@@ -220,8 +180,7 @@ inline OrderDeleteReport MarketByPrice::order_delete(OrderId orderId) {
     // routing/{OrderId}: the id no longer routes
     routing_close(routed_at);   // where the Locate found it
 
-    // LevelQty: the total of the member of levels the operation is about, as the book stands here,
-    // and nothing where none is there
+    // LevelQty: the total of the member of levels the operation is about, as the book stands here, and nothing where none is there
     Book* book_found = books_locate(key_held);
 
     if (book_found != nullptr) {
@@ -237,8 +196,7 @@ inline OrderDeleteReport MarketByPrice::order_delete(OrderId orderId) {
         }
     }
 
-    // BidPrice, BidQty, AskPrice, AskQty: the best of each side as the book stands here,
-    // and nothing where a side is empty
+    // BidPrice, BidQty, AskPrice, AskQty: the best of each side as the book stands here, and nothing where a side is empty
     if (book_found != nullptr) {
         if (const auto* best = book_found->bids().levels_best_key()) {
             report.bid_price = *best;
@@ -297,17 +255,14 @@ inline OrderExecuteReport MarketByPrice::order_execute(OrderId orderId, Quantity
     if (order->size() > qty) {
         draw_order(*routed, qty);
     } else {
-        // Exhausted="Discard": a fill for at least the resting size takes the whole member,
-        // and no delete follows it on the wire
+        // Exhausted="Discard": a fill for at least the resting size takes the whole member, and no delete follows it on the wire
         discard_order(*routed);
 
-        // and the id no longer routes: the member it resolved to is gone, and the
-        // declaration has no verb for cascading one discard into its index
+        // and the id no longer routes: the member it resolved to is gone, and the declaration has no verb for cascading one discard into its index
         routing_close(routed_at);   // where the Locate found it
     }
 
-    // LevelQty: the total of the member of levels the operation is about, as the book stands here,
-    // and nothing where none is there
+    // LevelQty: the total of the member of levels the operation is about, as the book stands here, and nothing where none is there
     Book* book_found = books_locate(key_held);
 
     if (book_found != nullptr) {
@@ -393,8 +348,7 @@ inline OrderReplaceReport MarketByPrice::order_replace(OrderId orderId, OrderId 
         routing_entry.price(newPrice);
     }
 
-    // LevelQty: the total of the member of levels the operation is about, as the book stands here,
-    // and nothing where none is there
+    // LevelQty: the total of the member of levels the operation is about, as the book stands here, and nothing where none is there
     Book* book_found = books_locate(key_held);
 
     if (book_found != nullptr) {
@@ -410,8 +364,7 @@ inline OrderReplaceReport MarketByPrice::order_replace(OrderId orderId, OrderId 
         }
     }
 
-    // NewLevelQty: the total of the member of levels the operation is about, as the book stands here,
-    // and nothing where none is there
+    // NewLevelQty: the total of the member of levels the operation is about, as the book stands here, and nothing where none is there
     if (book_found != nullptr) {
         if (side_held == Side::Bid) {
             if (const auto* member = book_found->bids().levels_locate(newPrice)) {
@@ -428,8 +381,7 @@ inline OrderReplaceReport MarketByPrice::order_replace(OrderId orderId, OrderId 
     // Moved: reported as it stands here
     report.moved = static_cast<decltype(newPrice)>(newPrice - price_held);
 
-    // BidPrice, BidQty, AskPrice, AskQty: the best of each side as the book stands here,
-    // and nothing where a side is empty
+    // BidPrice, BidQty, AskPrice, AskQty: the best of each side as the book stands here, and nothing where a side is empty
     if (book_found != nullptr) {
         if (const auto* best = book_found->bids().levels_best_key()) {
             report.bid_price = *best;
@@ -451,13 +403,12 @@ inline OrderReplaceReport MarketByPrice::order_replace(OrderId orderId, OrderId 
 }
 
 // Top: 4 statement(s)
-inline TopReport MarketByPrice::top(Key key) {
+inline TopReport MarketByPrice::top(Key key) const {
     // what this reports, filled in where each output's statement stands
     TopReport report;
 
-    // BidPrice, BidQty, AskPrice, AskQty: the best of each side as the book stands here,
-    // and nothing where a side is empty
-    Book* book_found = books_locate(key);
+    // BidPrice, BidQty, AskPrice, AskQty: the best of each side as the book stands here, and nothing where a side is empty
+    const Book* book_found = books_seen(key);
 
     if (book_found != nullptr) {
         if (const auto* best = book_found->bids().levels_best_key()) {

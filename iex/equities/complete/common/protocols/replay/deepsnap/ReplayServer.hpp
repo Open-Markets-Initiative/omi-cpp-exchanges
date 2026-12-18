@@ -14,23 +14,23 @@
 #include <utility>
 #include <vector>
 #include "../../../run/Clock.hpp"
-#include "structs/MessageHeader.hpp"
-#include "messages/SnapshotRequestMessage.hpp"
-#include "messages/SnapshotStartMessage.hpp"
-#include "messages/ErrorResponseMessage.hpp"
-#include "messages/SnapshotDataMessage.hpp"
-#include "messages/SnapshotEndMessage.hpp"
-#include "../../marketdata/deep/structs/IextpHeader.hpp"
-#include "../../marketdata/deep/messages/SecurityDirectoryMessage.hpp"
-#include "../../marketdata/deep/messages/SystemEventMessage.hpp"
-#include "../../marketdata/deep/messages/TradingStatusMessage.hpp"
-#include "../../marketdata/deep/messages/SecurityEventMessage.hpp"
-#include "../../marketdata/deep/messages/OperationalHaltStatusMessage.hpp"
-#include "../../marketdata/deep/messages/ShortSalePriceTestStatusMessage.hpp"
-#include "../../marketdata/deep/messages/OfficialPriceMessage.hpp"
-#include "../../marketdata/deep/messages/PriceLevelBuyUpdateMessage.hpp"
-#include "../../marketdata/deep/messages/PriceLevelSellUpdateMessage.hpp"
-#include "../../marketdata/deep/messages/RetailLiquidityIndicatorMessage.hpp"
+#include "external/deep-snap/v1.6/structs/MessageHeader.hpp"
+#include "external/deep-snap/v1.6/messages/application/SnapshotRequestMessage.hpp"
+#include "external/deep-snap/v1.6/messages/application/SnapshotStartMessage.hpp"
+#include "external/deep-snap/v1.6/messages/application/ErrorResponseMessage.hpp"
+#include "external/deep-snap/v1.6/messages/application/SnapshotDataMessage.hpp"
+#include "external/deep-snap/v1.6/messages/application/SnapshotEndMessage.hpp"
+#include "external/deep-iextp/v1.08/structs/IextpHeader.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SecurityDirectoryMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SystemEventMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/TradingStatusMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/SecurityEventMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/OperationalHaltStatusMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/ShortSalePriceTestStatusMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/OfficialPriceMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/PriceLevelBuyUpdateMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/PriceLevelSellUpdateMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/RetailLiquidityIndicatorMessage.hpp"
 
 namespace sim::replay::deepsnap {
 
@@ -163,7 +163,7 @@ public:
     // The time: the loop calls it.
     // A connection that has asked nothing 10 second(s) after it opened is let go, answered nothing.
     void tick() {
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = sim::clock::paced();
         for (auto& [number, client] : clients_) if (client->state == State::waiting && now >= client->due) client->state = State::ended;
     }
 
@@ -206,7 +206,7 @@ private:
     // Waiting to ask.
     void wait(Client& client) {
         client.state = State::waiting;
-        client.due = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        client.due = sim::clock::paced() + std::chrono::seconds(10);
     }
 
     // Is the request one this service serves? None where it is; the reason it is refused where it is not.

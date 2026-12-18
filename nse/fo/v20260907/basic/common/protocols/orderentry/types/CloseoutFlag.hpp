@@ -4,7 +4,7 @@
 #include <optional>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnf::v9_50 {
+namespace nseindia::nsefo::orderentry::nnf::v9_50 {
 
 // closeout_flag
 struct closeout_flag {

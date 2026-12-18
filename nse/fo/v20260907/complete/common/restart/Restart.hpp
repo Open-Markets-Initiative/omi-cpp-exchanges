@@ -12,6 +12,7 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -149,6 +150,28 @@ private:
     std::vector<std::size_t> starts_;              // where each of its messages starts
     bool                     unflushed_ = false;   // written since the system was last handed it
 };
+
+// The day a journal another component keeps holds, each whole message in the order it was put, read and never
+// written: a message cut short at its end is left for its keeper to let go. How many it read; none where there is no
+// journal yet. The trading day reads back its decisions this way from its first engine's sequencer.
+template <typename Each>
+inline std::size_t read_journal(const std::string& path, Each each) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return 0;
+    const std::vector<char> day((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::size_t at = 0;
+    std::size_t read = 0;
+    while (day.size() - at >= 3) {
+        std::uint16_t counted = 0;
+        std::memcpy(&counted, day.data() + at, 2);
+        const std::size_t size = 2 + std::size_t{counted};
+        if (counted < 1 || day.size() - at < size) break;
+        each(std::string_view(day.data() + at, size));
+        at += size;
+        ++read;
+    }
+    return read;
+}
 
 // When a served venue's day started: kept the first time the day is served, read back each time
 // after, so a day started again carries on at the time it had reached rather than starting over.

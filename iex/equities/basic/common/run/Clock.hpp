@@ -35,6 +35,7 @@ struct State {
     std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();   // when an Elapsed day began
     bool kept = false;               // an Elapsed day carried on from when it began, which only the wall clock knows
     std::int64_t speed = 1;          // how many times as fast as the wall clock the venue's time runs
+    std::int64_t start_s = 0;        // the time of day its day starts at, seconds after midnight: `start`
     std::chrono::steady_clock::time_point set = std::chrono::steady_clock::now();   // when the clock was set: what paced() runs from
 };
 
@@ -49,15 +50,10 @@ inline std::int64_t wall_ns() {
 
 // `start` seconds after midnight in `zone`, on the date `at` falls on there.
 inline std::int64_t local_start(std::int64_t at, std::int64_t start, std::string_view zone) {
-#if defined(__cpp_lib_chrono) && __cpp_lib_chrono >= 201907L
     const auto* place = std::chrono::locate_zone(zone);
     const auto local = place->to_local(std::chrono::sys_time<std::chrono::nanoseconds>(std::chrono::nanoseconds(at)));
     const auto begins = place->to_sys(std::chrono::floor<std::chrono::days>(local) + std::chrono::seconds(start), std::chrono::choose::earliest);
     return std::chrono::duration_cast<std::chrono::nanoseconds>(begins.time_since_epoch()).count();
-#else
-    (void)at; (void)start; (void)zone;
-    throw std::runtime_error("clock: built without a time zone database (GCC 14 or later), so its mode is Elapsed or Wall");
-#endif
 }
 
 // A time of day, HH:MM or HH:MM:SS, in seconds after midnight.
@@ -109,6 +105,7 @@ inline void use(std::string_view mode, std::string_view start, std::string_view 
     check_speed("the venue's settings", mode, speed);
     held.speed = speed;
     const auto begins = detail::seconds_of_day(start);
+    held.start_s = begins;
     const char* anchor = std::getenv("SIM_CLOCK_ANCHOR");
     held.anchor_ns = anchor != nullptr && *anchor != '\0' ? std::stoll(anchor) : detail::wall_ns();
     held.day_start_ns = held.anchor_ns;

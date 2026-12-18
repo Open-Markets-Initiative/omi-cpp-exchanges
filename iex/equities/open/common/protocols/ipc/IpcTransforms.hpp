@@ -1,29 +1,29 @@
 #pragma once
 
-#include "../marketdata/deep/messages/TradeReportMessage.hpp"
-#include "../marketdata/deep/messages/TradeBreakMessage.hpp"
-#include "../marketdata/tops/messages/TradeReportMessage.hpp"
-#include "../marketdata/tops/messages/TradeBreakMessage.hpp"
-#include "../marketdata/deep/messages/PriceLevelBuyUpdateMessage.hpp"
-#include "../marketdata/deep/messages/PriceLevelSellUpdateMessage.hpp"
-#include "../marketdata/tops/messages/QuoteUpdateMessage.hpp"
-#include "../marketdata/deepplus/messages/AddOrderMessage.hpp"
-#include "../marketdata/deepplus/messages/OrderExecutedMessage.hpp"
-#include "../marketdata/deepplus/messages/TradeMessage.hpp"
-#include "../marketdata/deepplus/messages/TradeBreakMessage.hpp"
-#include "../marketdata/deepplus/messages/OrderDeleteMessage.hpp"
-#include "structs/TradeMessage.hpp"
-#include "structs/TradeBrokenMessage.hpp"
-#include "structs/OrderRestedMessage.hpp"
-#include "structs/OrderCanceledMessage.hpp"
-#include "structs/OrderEliminatedMessage.hpp"
-#include "structs/OrderReplacedMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/TradeReportMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/TradeBreakMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/TradeReportMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/TradeBreakMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/PriceLevelBuyUpdateMessage.hpp"
+#include "external/deep-iextp/v1.08/messages/application/PriceLevelSellUpdateMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/QuoteUpdateMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/AddOrderMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OrderExecutedMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/TradeMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/TradeBreakMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OrderDeleteMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/TradeBrokenMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRestedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderEliminatedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderReplacedMessage.hpp"
 #include "../marketdata/tops/book/Book.hpp"
 #include "../marketdata/deep/book/Book.hpp"
 #include "../marketdata/deepplus/book/Book.hpp"
 #include <type_traits>
 #include <utility>
-#include "structs/InstrumentMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/InstrumentMessage.hpp"
 #include <map>
 #include <string>
 #include <vector>
@@ -332,7 +332,7 @@ inline iex::iexequities::deep::iextp::v1_08::price_level_sell_update_message to_
 // order_eliminated_message -> deep:price_level_buy_update_message  (IexEquities.Ipc.Transforms.xml: deep_level_eliminated_buy)
 inline iex::iexequities::deep::iextp::v1_08::price_level_buy_update_message to_deep_level_eliminated_buy(const ipc_ns::order_eliminated_message& m, const sim::deep::book::OrderDeleteReport& booked) {
     iex::iexequities::deep::iextp::v1_08::price_level_buy_update_message out{};
-    out.fields.symbol.set(std::string_view(booked.key));
+    out.fields.symbol.set(std::string_view(booked.key.bytes.data(), booked.key.bytes.size()));
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(booked.order_price));
     out.fields.size.set(booked.level_qty ? static_cast<value_of<decltype(out.fields.size)>>((*booked.level_qty)) : static_cast<value_of<decltype(out.fields.size)>>(0));
     out.fields.event_flags.set(static_cast<value_of<decltype(out.fields.event_flags)>>(0));
@@ -343,7 +343,7 @@ inline iex::iexequities::deep::iextp::v1_08::price_level_buy_update_message to_d
 // order_eliminated_message -> deep:price_level_sell_update_message  (IexEquities.Ipc.Transforms.xml: deep_level_eliminated_sell)
 inline iex::iexequities::deep::iextp::v1_08::price_level_sell_update_message to_deep_level_eliminated_sell(const ipc_ns::order_eliminated_message& m, const sim::deep::book::OrderDeleteReport& booked) {
     iex::iexequities::deep::iextp::v1_08::price_level_sell_update_message out{};
-    out.fields.symbol.set(std::string_view(booked.key));
+    out.fields.symbol.set(std::string_view(booked.key.bytes.data(), booked.key.bytes.size()));
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(booked.order_price));
     out.fields.size.set(booked.level_qty ? static_cast<value_of<decltype(out.fields.size)>>((*booked.level_qty)) : static_cast<value_of<decltype(out.fields.size)>>(0));
     out.fields.event_flags.set(static_cast<value_of<decltype(out.fields.event_flags)>>(0));
@@ -503,7 +503,7 @@ inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_
 // order_eliminated_message -> tops:quote_update_message  (IexEquities.Ipc.Transforms.xml: tops_quote_eliminated)
 inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_eliminated(const ipc_ns::order_eliminated_message& m, const sim::tops::book::OrderDeleteReport& booked) {
     iex::iexequities::tops::iextp::v1_66::quote_update_message out{};
-    out.fields.symbol.set(std::string_view(booked.key));
+    out.fields.symbol.set(std::string_view(booked.key.bytes.data(), booked.key.bytes.size()));
     out.fields.bid_size.set(booked.bid_qty ? static_cast<value_of<decltype(out.fields.bid_size)>>((*booked.bid_qty)) : static_cast<value_of<decltype(out.fields.bid_size)>>(0));
     out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
     out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
@@ -656,7 +656,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplu
 // order_eliminated_message -> deepplus:order_delete_message  (IexEquities.Ipc.Transforms.xml: deepplus_order_eliminated)
 inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplus_order_eliminated(const ipc_ns::order_eliminated_message& m, const Numbering& numbered, const sim::deepplus::book::OrderDeleteReport& booked) {
     iex::iexequities::deepplus::iextp::v1_05::order_delete_message out{};
-    out.fields.symbol.set(std::string_view(booked.key));
+    out.fields.symbol.set(std::string_view(booked.key.bytes.data(), booked.key.bytes.size()));
     out.fields.reserved_1.set(std::span<const std::uint8_t>(std::array<std::uint8_t, 1>{ 0x20 }));
     out.fields.order_id_reference.set(static_cast<std::remove_cvref_t<decltype(out.fields.order_id_reference.get().value())>>(numbered.of(static_cast<std::uint64_t>(m.order_id.get().value()))));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));

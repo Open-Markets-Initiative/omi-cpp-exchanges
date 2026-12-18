@@ -13,10 +13,10 @@
 #include <utility>
 #include <vector>
 #include "../../../run/Clock.hpp"
-#include "../../replay/deepgapfill/structs/GapFillRequestMessage.hpp"
-#include "../../replay/deepgapfill/structs/RequestRangeBlock.hpp"
-#include "../../replay/deepgapfill/structs/IextpHeader.hpp"
-#include "../../marketdata/deepplus/structs/IextpHeader.hpp"
+#include "external/iextpgapfill-tcp/v1.26/structs/GapFillRequestMessage.hpp"
+#include "external/iextpgapfill-tcp/v1.26/structs/RequestRangeBlock.hpp"
+#include "external/iextpgapfill-tcp/v1.26/structs/IextpHeader.hpp"
+#include "external/deepplus-iextp/v1.05/structs/IextpHeader.hpp"
 
 namespace sim::replay::deepplusgapfill {
 
@@ -87,7 +87,7 @@ public:
     // The time: the loop calls it.
     // A connection that has asked nothing 1 second(s) after it opened is let go, sent nothing.
     void tick() {
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = sim::clock::paced();
         for (auto& [number, client] : clients_) if (client->state == State::waiting && now >= client->due) client->state = State::ended;
     }
 
@@ -125,7 +125,7 @@ private:
     // Waiting to ask.
     void wait(Client& client) {
         client.state = State::waiting;
-        client.due = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+        client.due = sim::clock::paced() + std::chrono::seconds(1);
     }
 
     // Is the request one this service serves? Where it is, its runs are owed after any asked before; where it is not,

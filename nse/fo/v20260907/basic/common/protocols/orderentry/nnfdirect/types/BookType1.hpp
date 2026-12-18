@@ -9,7 +9,7 @@
 #include <type_traits>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
 // book_type_1
 struct book_type_1 {

@@ -2,8 +2,8 @@
 
 #include "../structs/StreamHeader.hpp"
 
-#include "NewOrderMessage.hpp"
-#include "OrderModificationMessage.hpp"
-#include "OrderCancellationMessage.hpp"
-#include "TradeMessage.hpp"
-#include "HeartbeatMessage.hpp"
+#include "application/NewOrderMessage.hpp"
+#include "application/OrderModificationMessage.hpp"
+#include "application/OrderCancellationMessage.hpp"
+#include "application/TradeMessage.hpp"
+#include "application/HeartbeatMessage.hpp"

@@ -53,6 +53,157 @@ BOOST_AUTO_TEST_CASE(totalview_publishes_a_packet_its_model_reads) {
     BOOST_CHECK_EQUAL(publisher.next_seq(), 3u);
 }
 
+// --- What cannot be read: a frame shorter than its own header, and a link that breaks in the middle of one ---
+
+#include <deque>
+#include <functional>
+#include <optional>
+#include <poll.h>
+#include <unistd.h>
+#include "run/SocketLink.hpp"
+
+// A frame stating a length shorter than its own header, before any login: it is read past by nobody, and another
+// client logs in and trades.
+BOOST_AUTO_TEST_CASE(VerifyMalformedFrameLeavesOtherClientsServed) {
+    std::vector<std::string> sent;
+    std::size_t forwarded = 0;
+    std::function<void(const char*, std::size_t)> to_engine = [&](const char*, std::size_t) { ++forwarded; };
+    auto emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<decltype(emit)> gateway(emit);
+    gateway.allow("MAKER1", "maker10000");
+
+    const auto broken = gateway.connect([](const char*, std::size_t) {});
+    const std::string unread(64, '\0');
+    ::alarm(10);   // a read loop that cannot step past it would never return
+    gateway.on_bytes(broken, unread.data(), unread.size());
+    ::alarm(0);
+    BOOST_CHECK_EQUAL(forwarded, 0u);
+
+    const auto client = gateway.connect([&](const char* b, std::size_t n) { sent.emplace_back(b, n); });
+    const auto whole = [](const auto& packet) {
+        return std::string(reinterpret_cast<const char*>(&packet), packet.header.packet_length.get().value() + 2);
+    };
+    // Each answer is a whole packet: its server header, then the message the model lays out.
+    const auto answer = [&](std::size_t at) { return reinterpret_cast<const std::byte*>(sent.at(at).data()); };
+
+    // Login, presenting what this protocol's own login carries.
+    entry::login_request_packet login{};
+    login.fields.username.set("MAKER1");
+    login.fields.password.set("maker10000");
+    login.fields.requested_session.set("");
+    login.fields.requested_sequence_number.set("0");
+    gateway.on_bytes(client, whole(login).data(), whole(login).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 1u);
+    // The first answer is the login admitted, read by the code the model selects it on.
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::server_packet_header::parse(answer(0))->server_packet_type.get().value()), static_cast<std::uint64_t>('A'));
+
+    BOOST_CHECK(!gateway.ended(client));
+    // An order the gateway admits, answered once the engine has it
+    entry::enter_order_message order{};
+    order.fields.user_ref_num.set(7);
+    order.fields.side.set(static_cast<std::remove_cvref_t<decltype(order.fields.side.get().value())>>('B'));
+    order.fields.quantity.set(100);
+    order.fields.price.set(10000);
+    order.fields.symbol.set("ZVZZT");
+    order.fields.time_in_force.set(static_cast<std::remove_cvref_t<decltype(order.fields.time_in_force.get().value())>>('0'));
+    gateway.on_bytes(client, whole(order).data(), whole(order).size());
+    BOOST_CHECK_EQUAL(forwarded, 1u);
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
+}
+
+#include "protocols/orderentry/SoupBinClient.hpp"
+
+namespace {
+// A venue that admits every client, and what a client's owner is told, each counted.
+struct admitting {
+    template <typename... Presented> std::optional<sim::orderentry::soupbin::status> login(Presented&&...) { return std::nullopt; }
+    template <typename... Asked> bool sent(Asked&&...) const { return true; }
+    template <typename... Said> void silent(Said&&...) {}
+    template <typename... Said> void logout(Said&&...) {}
+    template <typename... Said> void message(Said&&...) {}
+};
+struct owner {
+    int accepted_times = 0;
+    template <typename... Said> void accepted(Said&&...) { ++accepted_times; }
+    int rejected_times = 0;
+    template <typename... Said> void rejected(Said&&...) { ++rejected_times; }
+    int message_times = 0;
+    template <typename... Said> void message(Said&&...) { ++message_times; }
+    int ended_times = 0;
+    template <typename... Said> void ended(Said&&...) { ++ended_times; }
+    int silent_times = 0;
+    template <typename... Said> void silent(Said&&...) { ++silent_times; }
+};
+}
+
+// A frame the client cannot read, as it logs in: it is let go, and the venue's answer after it is heard.
+BOOST_AUTO_TEST_CASE(VerifyClientHearsItsVenueAgainAfterAMalformedFrame) {
+    std::deque<std::string> up, down;
+    admitting venue;
+    owner told;
+    auto to_venue = [&](const char* b, std::size_t n) { up.emplace_back(b, n); };
+    auto to_client = [&](const char* b, std::size_t n) { down.emplace_back(b, n); };
+    sim::orderentry::soupbin::Client<decltype(to_venue), owner> reader(to_venue, told);
+
+    reader.login();
+    const std::string unread(64, '\0');
+    ::alarm(10);   // a read loop that cannot step past it would never return
+    reader.on_bytes(unread.data(), unread.size());
+    ::alarm(0);
+    BOOST_CHECK_EQUAL(told.accepted_times, 0);
+
+    sim::orderentry::soupbin::Session<decltype(to_client), admitting> session("TEST", to_client, venue);
+    for (int turn = 0; turn < 8; ++turn) {
+        for (; !up.empty(); up.pop_front()) { session.on_bytes(up.front().data(), up.front().size()); }
+        for (; !down.empty(); down.pop_front()) { reader.on_bytes(down.front().data(), down.front().size()); }
+    }
+    BOOST_CHECK_EQUAL(told.accepted_times, 1);
+}
+
+// A connection that breaks with a frame half sent: the next one starts with that frame, whole, not with the rest of it.
+BOOST_AUTO_TEST_CASE(VerifyLinkStartsItsNextConnectionOnAWholeFrame) {
+    constexpr std::size_t slot = 60000;
+    const int listener = ::socket(AF_INET, SOCK_STREAM, 0);
+    int small = 4096;   // what a reader that reads nothing takes, so a frame is soon left half sent
+    ::setsockopt(listener, SOL_SOCKET, SO_RCVBUF, &small, sizeof small);
+    sockaddr_in where{};
+    where.sin_family = AF_INET;
+    where.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t length = sizeof where;
+    BOOST_REQUIRE(::bind(listener, reinterpret_cast<sockaddr*>(&where), sizeof where) == 0);
+    BOOST_REQUIRE(::listen(listener, 1) == 0);
+    BOOST_REQUIRE(::getsockname(listener, reinterpret_cast<sockaddr*>(&where), &length) == 0);
+
+    using Wire = sim::SocketLink<slot>;
+    Wire link("probe", Wire::End::Writes, "127.0.0.1", ntohs(where.sin_port));
+    const std::string message(slot, 'x');
+    for (int at = 0; at < 200; ++at) { BOOST_REQUIRE(link.write(message.data(), message.size())); }
+    BOOST_REQUIRE(!link.drained());   // more than the kernel takes
+
+    const int first = ::accept(listener, nullptr, nullptr);
+    BOOST_REQUIRE(first >= 0);
+    linger at_once{ 1, 0 };
+    ::setsockopt(first, SOL_SOCKET, SO_LINGER, &at_once, sizeof at_once);
+    ::close(first);   // the connection breaks
+
+    std::string got;
+    int second = -1;
+    for (int turn = 0; turn < 5000 && got.size() < 4; ++turn) {
+        link.deliver();
+        pollfd ready{ second < 0 ? listener : second, POLLIN, 0 };
+        if (::poll(&ready, 1, 1) <= 0) { continue; }
+        if (second < 0) { second = ::accept(listener, nullptr, nullptr); continue; }
+        char bytes[4096];
+        const auto read = ::recv(second, bytes, sizeof bytes, 0);
+        if (read > 0) { got.append(bytes, static_cast<std::size_t>(read)); }
+    }
+    BOOST_REQUIRE(got.size() >= 4);
+    std::uint32_t size = 0;
+    std::memcpy(&size, got.data(), 4);
+    BOOST_CHECK_EQUAL(size, 8 + slot);
+    if (second >= 0) { ::close(second); }
+    ::close(listener);
+}
 // A client logs in, enters an order, is filled by the engine and cancels what is left.
 BOOST_AUTO_TEST_CASE(gateway_admits_fills_and_cancels_an_order) {
     std::vector<std::string> sent;

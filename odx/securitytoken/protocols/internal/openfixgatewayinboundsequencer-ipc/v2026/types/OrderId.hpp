@@ -1,0 +1,10 @@
+#pragma once
+
+#include "internal/matchingengine-ipc/v2026/types/OrderId.hpp"
+#include "../cache/Required.hpp"
+
+namespace odx::odxsecuritytoken::openfixgatewayinboundsequencer::ipc::v2026 {
+
+using ::odx::odxsecuritytoken::matchingengine::ipc::v2026::order_id;
+
+}

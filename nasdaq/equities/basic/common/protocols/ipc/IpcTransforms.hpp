@@ -1,16 +1,16 @@
 #pragma once
 
-#include "../marketdata/totalview/messages/SystemEventMessage.hpp"
-#include "../marketdata/totalview/messages/StockDirectoryMessage.hpp"
-#include "../marketdata/totalview/messages/AddOrderNoMpidAttributionMessage.hpp"
-#include "../marketdata/totalview/messages/OrderDeleteMessage.hpp"
-#include "../marketdata/totalview/messages/OrderExecutedMessage.hpp"
-#include "../marketdata/totalview/messages/OrderReplaceMessage.hpp"
-#include "structs/PhaseAnnouncedMessage.hpp"
-#include "structs/OrderRestedMessage.hpp"
-#include "structs/TradeMessage.hpp"
-#include "structs/OrderCanceledMessage.hpp"
-#include "structs/OrderReplacedMessage.hpp"
+#include "protocols/marketdata/totalview/messages/application/SystemEventMessage.hpp"
+#include "protocols/marketdata/totalview/messages/application/StockDirectoryMessage.hpp"
+#include "protocols/marketdata/totalview/messages/application/AddOrderNoMpidAttributionMessage.hpp"
+#include "protocols/marketdata/totalview/messages/application/OrderDeleteMessage.hpp"
+#include "protocols/marketdata/totalview/messages/application/OrderExecutedMessage.hpp"
+#include "protocols/marketdata/totalview/messages/application/OrderReplaceMessage.hpp"
+#include "protocols/ipc/structs/PhaseAnnouncedMessage.hpp"
+#include "protocols/ipc/structs/OrderRestedMessage.hpp"
+#include "protocols/ipc/structs/TradeMessage.hpp"
+#include "protocols/ipc/structs/OrderCanceledMessage.hpp"
+#include "protocols/ipc/structs/OrderReplacedMessage.hpp"
 #include <type_traits>
 #include <utility>
 #include <chrono>

@@ -6,7 +6,8 @@
 #include <charconv>
 #include <string_view>
 #include <chrono>
-#include "structs/PacketHeader.hpp"
+#include "../../../run/Clock.hpp"
+#include "external/totalview-itch/v5.0.2026/structs/PacketHeader.hpp"
 
 namespace sim::totalview {
 
@@ -44,14 +45,14 @@ public:
         header->sequence_number.set(seq_ - count_);
         header->message_count.set(count_);
         publish_(buffer_, size_);
-        sent_ = std::chrono::steady_clock::now();
+        sent_ = sim::clock::paced();
         reset();
     }
 
     // Nothing published for a second: the header alone goes out, saying the session is alive
     // and the number its next message will carry - or, once it has ended, that it is over.
     void idle() {
-        if (std::chrono::steady_clock::now() - sent_ < std::chrono::seconds(1)) return;
+        if (sim::clock::paced() - sent_ < std::chrono::seconds(1)) return;
         flush();
         signal(ended_ ? 65535 : 0);
     }
@@ -71,7 +72,7 @@ private:
         header->sequence_number.set(seq_ - count_);
         header->message_count.set(count);
         publish_(buffer_, sizeof(*header));
-        sent_ = std::chrono::steady_clock::now();
+        sent_ = sim::clock::paced();
         reset();
     }
 
@@ -89,7 +90,7 @@ private:
     char buffer_[1500];
     std::size_t size_ = sizeof(protocol::packet_header);
     std::uint16_t count_ = 0;
-    std::chrono::steady_clock::time_point sent_ = std::chrono::steady_clock::now();   // when a packet last went out
+    std::chrono::steady_clock::time_point sent_ = sim::clock::paced();   // when a packet last went out, on the venue's paced clock
     bool ended_ = false;   // has the session's last message gone?
 };
 

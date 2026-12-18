@@ -15,98 +15,59 @@ to its reader rather than handing on a stream with a hole in it. It does **not**
 serve a resume — that is what the recovery tier is for, and a second copy of it inside the link
 would be the wrong place for it.
 
-| Binary | Here | Machine | Part | What it is | Reads | Writes |
-| --- | --- | --- | --- | --- | --- | --- |
-| `iex_distributed_gatewaymakerbasic` | `gatewaymakerbasic/` | `entry` | `Iex.IexEquities.Equities.Complete.Fix.Gateway` | The gateway members enter orders through in IEX's FIX: it admits a client's New Order Single, Order Cancel Request and Order Cancel/Replace Request, writes each to the engine, and answers the client from the engine's events in Execution Reports and Order Cancel Rejects. | `Iex.IexEquities.OrderEntry.Fix.v2.91`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest<br>`Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, trade_broken_message, order_canceled_message, order_eliminated_message, order_replaced_message, cancel_refused_message | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, replace_order_message<br>`Iex.IexEquities.OrderEntry.Fix.v2.91`: ExecutionReport, IEXTradeBust, OrderCancelReject |
-| `iex_distributed_gatewaytakerbasic` | `gatewaytakerbasic/` | `entry` | `Iex.IexEquities.Equities.Complete.Fix.Gateway` | The gateway members enter orders through in IEX's FIX: it admits a client's New Order Single, Order Cancel Request and Order Cancel/Replace Request, writes each to the engine, and answers the client from the engine's events in Execution Reports and Order Cancel Rejects. | `Iex.IexEquities.OrderEntry.Fix.v2.91`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest<br>`Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, trade_broken_message, order_canceled_message, order_eliminated_message, order_replaced_message, cancel_refused_message | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, replace_order_message<br>`Iex.IexEquities.OrderEntry.Fix.v2.91`: ExecutionReport, IEXTradeBust, OrderCancelReject |
-| `iex_distributed_engine` | `engine/` | `matching` | `Iex.IexEquities.Equities.Complete.Matching.Engine` | The matching engine: one engine over every symbol the venue lists, matching what its inbound sequencer hands it by the matching model its trading day names, on the day the venue's schedule runs, and saying what happened to the FIX gateway and the TOPS, DEEP and DEEP+ feeds. | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, break_trade_message, clock_message, book_request_message, instrument_message | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, cancel_refused_message, trade_broken_message, instrument_message, book_order_message, book_end_message |
-| `iex_distributed_sequencer` | `sequencer/` | `matching` | `Iex.IexEquities.Equities.Complete.Inbound.Sequencer` | The sequencer in front of the matching engine: everything bound for the engine put in one order, each message stamped with its place in that order and the time it was put there, and handed on. It puts the venue's schedule in order itself: each change of phase, and what the day asks of the engine, when its time comes. | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, replace_order_message, break_trade_message, adjust_schedule_message, phase_request_message, instrument_message | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, break_trade_message, clock_message, book_request_message, instrument_message |
-| `iex_distributed_operations` | `operations/` | `operations` | `Iex.IexEquities.Equities.Complete.Market.Operations` | The venue's market operations: it takes what the venue's supervisor asks - a match broken, a change of the day's schedule moved or held - and puts each request in order with the orders bound for the engine, as the venue's own Break Trade or Adjust Schedule, answering the supervisor whether it did. Real venues run market control apart from matching, so a supervisor's action reaches the engine through its sequencer, as an order does. | `Iex.IexEquities.Supervisor.Ipc.v2026`: break_trade_message, adjust_schedule_message | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: break_trade_message, adjust_schedule_message<br>`Iex.IexEquities.Supervisor.Ipc.v2026`: asked_message, refused_message |
-| `iex_distributed_listing` | `listing/` | `listing` | `Iex.IexEquities.Equities.Complete.Primary.Listing` | The market that lists a security the venue trades and does not list: its primary listing market and the SIP. It says each of its trading actions - a halt, a volatility pause, a resumption - as the SIP's Cross SRO Trading Action, at the times its timeline states or as an operator sends one, and the venue takes each as a Phase Request of the security, halting or resuming it, put in order with the orders bound for the engine through its sequencer. | `Nasdaq.Uqdf.Output.Utp.v4.1.a`: cross_sro_trading_action_message | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: phase_request_message |
-| `iex_distributed_store` | `store/` | `matching` | `Iex.IexEquities.Equities.Complete.Instruments.Store` | The instrument store: each instrument the venue lists said once as it starts, in the Instrument Message, to the sequencer of the engine that trades it, which puts every one in its engine's order before anything else; the engine says each on to the gateways and the feeds. | none | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: instrument_message |
-| `iex_distributed_deep` | `deep/` | `data` | `Iex.IexEquities.Equities.Complete.Deep.Feed` | DEEP over IEX-TP, multicast: each price level's displayed size, held until the engine's event ends, and the trades and the day of each security, from the book the feed keeps of the venue's displayed orders. | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, trade_broken_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, phase_announced_message, imbalance_indicated_message, cross_completed_message | `Iex.IexEquities.Deep.IexTp.v1.08`: trade_report_message, trade_break_message, price_level_buy_update_message, price_level_sell_update_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, auction_information_message, official_price_message, security_event_message |
-| `iex_distributed_tops` | `tops/` | `data` | `Iex.IexEquities.Equities.Complete.Tops.Feed` | TOPS over IEX-TP, multicast: each security's best bid and offer, held until the engine's event ends and published where it changed, and its trades and day, from the book the feed keeps of the venue's displayed orders. | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, trade_broken_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, phase_announced_message, imbalance_indicated_message, cross_completed_message | `Iex.IexEquities.Tops.IexTp.v1.66`: trade_report_message, trade_break_message, quote_update_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, auction_information_message, official_price_message |
-| `iex_distributed_deepplus` | `deepplus/` | `data` | `Iex.IexEquities.Equities.Complete.DeepPlus.Feed` | DEEP+ over IEX-TP, multicast: every displayed order as it rests, executes and leaves, and the day of each security, each order and fill numbered by the feed itself for its security, as IEX's DEEP+ numbers them. | `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_rested_message, trade_message, trade_broken_message, order_canceled_message, order_eliminated_message, order_replaced_message, phase_announced_message, cross_completed_message, order_accepted_message | `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message |
-| `iex_distributed_deepsnap` | `deepsnap/` | `recovery` | `Iex.IexEquities.Equities.Complete.DeepSnap.Recovery` | DEEP SNAP: a point-in-time snapshot of what the DEEP feed has published - each symbol's latest status and each price level - asked by a SnapshotRequest, served as a SnapshotStart, each message carried in a SnapshotData, and a SnapshotEnd, or refused by an ErrorResponse. | `Iex.IexEquities.Deep.IexTp.v1.08`: trade_report_message, trade_break_message, price_level_buy_update_message, price_level_sell_update_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, auction_information_message, official_price_message, security_event_message<br>`Iex.IexEquities.Deep.Snap.v1.6`: snapshot_request_message | `Iex.IexEquities.Deep.Snap.v1.6`: security_directory_message, system_event_message, trading_status_message, security_event_message, operational_halt_status_message, short_sale_price_test_status_message, official_price_message, price_level_buy_update_message, price_level_sell_update_message, retail_liquidity_indicator_message, snapshot_end_message, snapshot_start_message, snapshot_data_message, error_response_message |
-| `iex_distributed_topssnap` | `topssnap/` | `recovery` | `Iex.IexEquities.Equities.Complete.TopsSnap.Recovery` | TOPS SNAP: a point-in-time snapshot of what the TOPS feed has published - each symbol's latest status and quote - asked by a SnapshotRequest, served as a SnapshotStart, each message carried in a SnapshotData, and a SnapshotEnd, or refused by an ErrorResponse. | `Iex.IexEquities.Tops.IexTp.v1.66`: trade_report_message, trade_break_message, quote_update_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, auction_information_message, official_price_message<br>`Iex.IexEquities.Tops.Snap.v1.6`: snapshot_request_message | `Iex.IexEquities.Tops.Snap.v1.6`: security_directory_message, system_event_message, trading_status_message, operational_halt_status_message, short_sale_price_test_status_message, official_price_message, quote_update_message, retail_liquidity_indicator_message, snapshot_end_message, snapshot_start_message, snapshot_data_message, error_response_message |
-| `iex_distributed_deepplussnap` | `deepplussnap/` | `recovery` | `Iex.IexEquities.Equities.Complete.DeepPlusSnap.Recovery` | DEEP+ SNAP: a point-in-time snapshot of what the DEEP+ feed has published - each symbol's latest status and every resting order - asked by a SnapshotRequest, served as a SnapshotStart, each message carried in a SnapshotData, and a SnapshotEnd, or refused by an ErrorResponse. | `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message<br>`Iex.IexEquities.DeepPlus.Snap.v1.06`: snapshot_request_message | `Iex.IexEquities.DeepPlus.Snap.v1.06`: security_directory_message, system_event_message, trading_status_message, security_event_message, operational_halt_status_message, short_sale_price_test_status_message, add_order_message, retail_liquidity_indicator_message, snapshot_end_message, snapshot_start_message, snapshot_data_message, error_response_message |
-| `iex_distributed_makerbasic` | `makerbasic/` | `clients` | `Iex.IexEquities.Equities.Complete.Participants` | The simulator's clients and traders of IEX Session: the logins its gateways admit, each with its port's settings, and the traders that trade through them by their strategies. They are the simulator's own, not the venue's. | `Iex.IexEquities.OrderEntry.Fix.v2.91`: ExecutionReport, IEXTradeBust, OrderCancelReject | `Iex.IexEquities.OrderEntry.Fix.v2.91`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest |
-| `iex_distributed_takerbasic` | `takerbasic/` | `clients` | `Iex.IexEquities.Equities.Complete.Participants` | The simulator's clients and traders of IEX Session: the logins its gateways admit, each with its port's settings, and the traders that trade through them by their strategies. They are the simulator's own, not the venue's. | `Iex.IexEquities.OrderEntry.Fix.v2.91`: ExecutionReport, IEXTradeBust, OrderCancelReject | `Iex.IexEquities.OrderEntry.Fix.v2.91`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest |
+A component's binary is `iex_distributed_<name>`, but for these: `control`'s is `iex_distributed_operations`.
+Each component's link leads to its full description, and to what it reads and writes.
 
-A component a part runs is described as its part states it, in the part's own model: what it is, and
-the messages it reads and writes, each under the model it is a message of. A row naming no part is a
-component that is not a part of its own yet, so nothing states what it reads and writes; it is
-described as the generator builds it.
+## Gateways
+
+| Component | What it does |
+| --- | --- |
+| [`gateways/gatewaymakerbasic/`](../documentation/components.md#gatewaymakerbasic) | Takes MakerBasic's orders, and answers each from what the engine does with it. |
+| [`gateways/gatewaytakerbasic/`](../documentation/components.md#gatewaytakerbasic) | Takes TakerBasic's orders, and answers each from what the engine does with it. |
+
+## Boards
+
+| Component | What it does |
+| --- | --- |
+| [`boards/engine/`](../documentation/components.md#engine) | Matches every order, and says what happened. |
+
+## Operations
+
+| Component | What it does |
+| --- | --- |
+| [`operations/sequencer/`](../documentation/components.md#sequencer) | Puts everything bound for the engine in one order. |
+| [`operations/store/`](../documentation/components.md#store) | Tells the engine the instruments it lists, as the exchange starts. |
+| [`operations/control/`](../documentation/components.md#control) | Takes the supervisor's requests, and puts each in order with the orders. |
+| [`operations/listing/`](../documentation/components.md#listing) | Says each trading action of the securities another market lists. |
+| [`operations/tops/`](../documentation/components.md#tops) | Publishes the Tops market data feed. |
+| [`operations/deep/`](../documentation/components.md#deep) | Publishes the Deep market data feed. |
+| [`operations/deepplus/`](../documentation/components.md#deepplus) | Publishes the DeepPlus market data feed. |
+| [`operations/topssnap/`](../documentation/components.md#topssnap) | Serves a client the Tops feed's picture as it stands. |
+| [`operations/deepsnap/`](../documentation/components.md#deepsnap) | Serves a client the Deep feed's picture as it stands. |
+| [`operations/deepplussnap/`](../documentation/components.md#deepplussnap) | Serves a client the DeepPlus feed's picture as it stands. |
+| [`operations/deepgapfill/`](../documentation/components.md#deepgapfill) | Serves again the part of the Deep feed a client asks for. |
+| [`operations/topsgapfill/`](../documentation/components.md#topsgapfill) | Serves again the part of the Tops feed a client asks for. |
+| [`operations/deepplusgapfill/`](../documentation/components.md#deepplusgapfill) | Serves again the part of the DeepPlus feed a client asks for. |
+
+## Participants
+
+Each enters orders through the exchange's own order entry, as a member would, by its strategy.
+
+| Component | Strategy | Instrument | Login |
+| --- | --- | --- | --- |
+| [`participants/makerbasic/`](../documentation/components.md#makerbasic) | MakerBasic | ZIEXT | MAKER1 |
+| [`participants/takerbasic/`](../documentation/components.md#takerbasic) | TakerBasic | ZIEXT | TAKER1 |
 
 ## The topology
 
-```mermaid
-flowchart LR
-    clients([clients])
-    subgraph tier_entry[entry]
-    gatewaymakerbasic["gatewaymakerbasic<br/><small>order entry</small>"]
-    gatewaytakerbasic["gatewaytakerbasic<br/><small>order entry</small>"]
-    end
-    subgraph tier_matching[matching]
-    engine["engine<br/><small>matching</small>"]
-    sequencer["sequencer<br/><small>sequencer</small>"]
-    store["store<br/><small>instrument store</small>"]
-    end
-    subgraph tier_operations[operations]
-    operations["operations<br/><small>market operations</small>"]
-    end
-    subgraph tier_listing[listing]
-    listing["listing<br/><small>listing market</small>"]
-    end
-    subgraph tier_data[data]
-    tops["tops<br/><small>feed</small>"]
-    deep["deep<br/><small>feed</small>"]
-    deepplus["deepplus<br/><small>feed</small>"]
-    end
-    subgraph tier_recovery[recovery]
-    topssnap["topssnap<br/><small>replay</small>"]
-    deepsnap["deepsnap<br/><small>replay</small>"]
-    deepplussnap["deepplussnap<br/><small>replay</small>"]
-    end
-    subgraph tier_clients[clients]
-    makerbasic["makerbasic<br/><small>trader</small>"]
-    takerbasic["takerbasic<br/><small>trader</small>"]
-    end
-    deep_out([Deep Udp])
-    tops_out([Tops Udp])
-    deepplus_out([DeepPlus Udp])
-    clients -->|Fix Tcp| gatewaymakerbasic
-    clients -->|Fix Tcp| gatewaytakerbasic
-    gatewaymakerbasic -->|ipc Tcp| sequencer
-    gatewaytakerbasic -->|ipc Tcp| sequencer
-    operations -->|ipc Tcp| sequencer
-    listing -->|ipc Tcp| sequencer
-    store -->|ipc Tcp| sequencer
-    sequencer -->|ipc Tcp| engine
-    engine -->|ipc Tcp| gatewaymakerbasic
-    engine -->|ipc Tcp| gatewaytakerbasic
-    engine -->|ipc Tcp| deep
-    engine -->|ipc Tcp| tops
-    engine -->|ipc Tcp| deepplus
-    deep -->|messages Tcp| deepsnap
-    tops -->|messages Tcp| topssnap
-    deepplus -->|messages Tcp| deepplussnap
-    gatewaymakerbasic -->|messages Tcp| makerbasic
-    makerbasic -->|messages Tcp| gatewaymakerbasic
-    gatewaytakerbasic -->|messages Tcp| takerbasic
-    takerbasic -->|messages Tcp| gatewaytakerbasic
-    deep -.-> deep_out
-    tops -.-> tops_out
-    deepplus -.-> deepplus_out
-```
-
-The same graph is in `topology.dot`, for a picture rather than a sketch:
+The exchange's map is in its [topology](../documentation/topology.md). This deployment's own components and links are in
+`topology.dot`:
 
 ```bash
 dot -Tsvg topology.dot -o topology.svg
 ```
 
-Both come from the exchange's own declaration, so neither can go stale against what was built.
+Both come from the exchange's own declaration, so neither can disagree with what was built.
 
 ## Running it
 

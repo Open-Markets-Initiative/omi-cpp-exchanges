@@ -9,17 +9,18 @@
 #include <optional>
 #include <string_view>
 #include <type_traits>
-#include "structs/NewOrderMessage.hpp"
-#include "structs/CancelOrderMessage.hpp"
-#include "structs/TradeMessage.hpp"
-#include "structs/OrderRestedMessage.hpp"
-#include "structs/OrderCanceledMessage.hpp"
-#include "structs/OrderAcceptedMessage.hpp"
-#include "structs/OrderEliminatedMessage.hpp"
-#include "structs/ReplaceOrderMessage.hpp"
-#include "structs/OrderReplacedMessage.hpp"
-#include "structs/OrderRefusedMessage.hpp"
-#include "structs/PhaseAnnouncedMessage.hpp"
+#include <utility>
+#include "protocols/ipc/structs/NewOrderMessage.hpp"
+#include "protocols/ipc/structs/CancelOrderMessage.hpp"
+#include "protocols/ipc/structs/TradeMessage.hpp"
+#include "protocols/ipc/structs/OrderRestedMessage.hpp"
+#include "protocols/ipc/structs/OrderCanceledMessage.hpp"
+#include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
+#include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
+#include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
+#include "protocols/ipc/structs/OrderReplacedMessage.hpp"
+#include "protocols/ipc/structs/OrderRefusedMessage.hpp"
+#include "protocols/ipc/structs/PhaseAnnouncedMessage.hpp"
 #include "MatchingEngine.hpp"
 #include "TradingPhases.hpp"
 
@@ -312,6 +313,48 @@ private:
     OnEliminated on_eliminated_;
     OnRefused   on_refused_;
     OnReplaced  on_replaced_;
+};
+
+// The callbacks of a component's events, called by the message each takes.
+template <typename... On>
+struct IpcHandlers : On... {
+    using On::operator()...;
+};
+
+// Event-side endpoint of a component whose routes carry part of what an engine says: a callback for each message
+// they carry, and none for any other. A message no callback takes is not handled.
+template <typename... On>
+class IpcRouteEventServer {
+public:
+    explicit IpcRouteEventServer(On... on) : on_{std::move(on)...} {}
+
+    bool on_message(std::string_view bytes) {
+        if (bytes.size() < 3) return false;
+        switch (bytes[2]) {
+            case IpcType::Trade: return handed<ipc_ns::trade_message>(bytes);
+            case IpcType::OrderRested: return handed<ipc_ns::order_rested_message>(bytes);
+            case IpcType::OrderCanceled: return handed<ipc_ns::order_canceled_message>(bytes);
+            case IpcType::OrderAccepted: return handed<ipc_ns::order_accepted_message>(bytes);
+            case IpcType::OrderEliminated: return handed<ipc_ns::order_eliminated_message>(bytes);
+            case IpcType::OrderRefused: return handed<ipc_ns::order_refused_message>(bytes);
+            case IpcType::OrderReplaced: return handed<ipc_ns::order_replaced_message>(bytes);
+            default: return false;
+        }
+    }
+
+private:
+    template <typename Message>
+    bool handed(std::string_view bytes) {
+        if constexpr (std::is_invocable_v<IpcHandlers<On...>&, const Message&>) {
+            if (bytes.size() < 3 + sizeof(Message)) return false;
+            on_(*Message::parse(const_cast<std::byte*>(reinterpret_cast<const std::byte*>(bytes.data()) + 3)));
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+    IpcHandlers<On...> on_;
 };
 
 // Event-side encoders: matching-engine events as Ipc messages (consumed by feed

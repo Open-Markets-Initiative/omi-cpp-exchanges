@@ -9,11 +9,9 @@ digraph iex {
     node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
     edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
 
-    // The outside world: what reaches the venue and what leaves it.
-    clients [label = "clients", shape = note, fillcolor = "#fdf6e3"];
-    deep_out [label = "Deep\nUdp multicast", shape = note, fillcolor = "#fdf6e3"];
-    tops_out [label = "Tops\nUdp multicast", shape = note, fillcolor = "#fdf6e3"];
-    deepplus_out [label = "DeepPlus\nUdp multicast", shape = note, fillcolor = "#fdf6e3"];
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
 
     // The components, each its own process in the separated versions and its own thread in the single binary.
     subgraph cluster_entry {
@@ -43,37 +41,28 @@ digraph iex {
         deepsnap [label = "deepsnap\nreplay"];
         deepplussnap [label = "deepplussnap\nreplay"];
     }
-    subgraph cluster_clients {
-        label = "clients";
-        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        makerbasic [label = "makerbasic\ntrader"];
-        takerbasic [label = "takerbasic\ntrader"];
-    }
 
-    // Order entry arrives over Tcp, whichever version is running.
-    clients -> gatewaymakerbasic [label = "Fix Tcp"];
-    clients -> gatewaytakerbasic [label = "Fix Tcp"];
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gatewaymakerbasic [label = "OrderEntry Fix v3.12 Tcp", dir = both];
+    participants -> gatewaytakerbasic [label = "OrderEntry Fix v3.12 Tcp", dir = both];
+    deep -> marketdata [label = "Deep IexTp v1.08 Udp"];
+    tops -> marketdata [label = "Tops IexTp v1.66 Udp"];
+    deepplus -> marketdata [label = "DeepPlus IexTp v1.05 Udp"];
+    deepsnap -> marketdata [label = "Deep Snap v1.6 Tcp"];
+    topssnap -> marketdata [label = "Tops Snap v1.6 Tcp"];
+    deepplussnap -> marketdata [label = "DeepPlus Snap v1.06 Tcp"];
 
-    // Between the components: a queue in one process, a ring across several, a socket across machines.
-    gatewaymakerbasic -> sequencer [label = "ipc Tcp"];
-    gatewaytakerbasic -> sequencer [label = "ipc Tcp"];
-    store -> sequencer [label = "ipc Tcp"];
-    sequencer -> engine [label = "ipc Tcp"];
-    engine -> gatewaymakerbasic [label = "ipc Tcp"];
-    engine -> gatewaytakerbasic [label = "ipc Tcp"];
-    engine -> deep [label = "ipc Tcp"];
-    engine -> tops [label = "ipc Tcp"];
-    engine -> deepplus [label = "ipc Tcp"];
-    deep -> deepsnap [label = "messages Tcp"];
-    tops -> topssnap [label = "messages Tcp"];
-    deepplus -> deepplussnap [label = "messages Tcp"];
-    gatewaymakerbasic -> makerbasic [label = "messages Tcp"];
-    makerbasic -> gatewaymakerbasic [label = "messages Tcp"];
-    gatewaytakerbasic -> takerbasic [label = "messages Tcp"];
-    takerbasic -> gatewaytakerbasic [label = "messages Tcp"];
-
-    // And out: each feed publishes and records what it is given.
-    deep -> deep_out [style = dashed];
-    tops -> tops_out [style = dashed];
-    deepplus -> deepplus_out [style = dashed];
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gatewaymakerbasic -> sequencer [label = "MatchingEngine Ipc v2026 Tcp"];
+    gatewaytakerbasic -> sequencer [label = "MatchingEngine Ipc v2026 Tcp"];
+    store -> sequencer [label = "MatchingEngine Ipc v2026 Tcp"];
+    sequencer -> engine [label = "MatchingEngine Ipc v2026 Tcp"];
+    engine -> gatewaymakerbasic [label = "MatchingEngine Ipc v2026 Tcp"];
+    engine -> gatewaytakerbasic [label = "MatchingEngine Ipc v2026 Tcp"];
+    engine -> deep [label = "MatchingEngine Ipc v2026 Tcp"];
+    engine -> tops [label = "MatchingEngine Ipc v2026 Tcp"];
+    engine -> deepplus [label = "MatchingEngine Ipc v2026 Tcp"];
+    deep -> deepsnap [label = "Deep IexTp v1.08 Tcp"];
+    tops -> topssnap [label = "Tops IexTp v1.66 Tcp"];
+    deepplus -> deepplussnap [label = "DeepPlus IexTp v1.05 Tcp"];
 }

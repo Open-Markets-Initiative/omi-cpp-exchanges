@@ -19,7 +19,7 @@ RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release \
 FROM ubuntu:24.04
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libboost-program-options1.83.0 libssl3t64 \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libboost-program-options1.83.0 tzdata libssl3t64 \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /venue

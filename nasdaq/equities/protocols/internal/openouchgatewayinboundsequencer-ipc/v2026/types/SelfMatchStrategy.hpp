@@ -1,0 +1,10 @@
+#pragma once
+
+#include "internal/matchingengine-ipc/v2026/types/SelfMatchStrategy.hpp"
+#include "../cache/Required.hpp"
+
+namespace nasdaq::nsmequities::openouchgatewayinboundsequencer::ipc::v2026 {
+
+using ::nasdaq::nsmequities::matchingengine::ipc::v2026::self_match_strategy;
+
+}

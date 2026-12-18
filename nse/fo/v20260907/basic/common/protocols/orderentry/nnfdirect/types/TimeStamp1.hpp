@@ -5,7 +5,7 @@
 #include <optional>
 #include "../cache/Required.hpp"
 
-namespace nse::nsefo::orderentry::nnfdirect::v9_50_basic {
+namespace nseindia::nsefo::orderentry::nnfdirect::v9_50_basic {
 
 // time_stamp_1
 struct time_stamp_1 {

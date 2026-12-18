@@ -7,13 +7,14 @@ FROM ubuntu:24.04 AS build
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-        g++-14 cmake make libboost-program-options-dev ca-certificates \
+        g++ cmake make libboost-program-options-dev ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
 COPY . ./
+COPY --from=protocols . /protocols/
 
-RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 \
+RUN cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release -DODX_PROTOCOLS=/protocols \
  && cmake --build /build --parallel
 
 FROM ubuntu:24.04
@@ -31,7 +32,7 @@ COPY --from=build /build/odx_distributed_gatewaytakerbasic ./
 COPY --from=build /build/odx_distributed_gatewayreplay ./
 COPY --from=build /build/odx_distributed_engine ./
 COPY --from=build /build/odx_distributed_sequencer ./
-COPY --from=build /build/odx_distributed_day ./
+COPY --from=build /build/odx_distributed_scheduler ./
 COPY --from=build /build/odx_distributed_itch ./
 COPY --from=build /build/odx_distributed_glimpse ./
 COPY --from=build /build/odx_distributed_itchtcp ./

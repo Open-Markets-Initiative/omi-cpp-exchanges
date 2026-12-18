@@ -47,13 +47,14 @@ public:
         int         indication;   // into indications, or -1 where it starts no collection asked about
     };
 
-    static constexpr std::array<Scheduled, 12> schedule{ {
+    static constexpr std::array<Scheduled, 13> schedule{ {
         Scheduled{ Board::Every, PhaseChange::PreOpen, 0, "", 0 },
         Scheduled{ Board::IexListed, PhaseChange::OpeningLockIn, 3, "", 0 },
         Scheduled{ Board::IexListed, PhaseChange::OpeningLockOut, 4, "", 0 },
         Scheduled{ Board::IexListed, PhaseChange::Open, 4, "", -1 },
         Scheduled{ Board::NonIexListed, PhaseChange::Open, 4, "", -1 },
-        Scheduled{ Board::IexListed, PhaseChange::Halt, 8, "", 1 },
+        Scheduled{ Board::IexListed, PhaseChange::Halt, 8, "T1", 1 },
+        Scheduled{ Board::IexListed, PhaseChange::Accept, 9, "T2", 1 },
         Scheduled{ Board::IexListed, PhaseChange::Resume, 10, "", -1 },
         Scheduled{ Board::IexListed, PhaseChange::PreClose, 14, "", 2 },
         Scheduled{ Board::IexListed, PhaseChange::ClosingLockOut, 18, "", 2 },
@@ -69,11 +70,11 @@ public:
     using Offs = std::array<bool, schedule.size()>;
 
     // Each scheduled change's key in the venue's [schedule] settings, as the schedule a served day prints names it.
-    static constexpr std::array<std::string_view, schedule.size()> keys{ { "preopen", "iexlisted.openinglockin", "iexlisted.openinglockout", "iexlisted.open", "noniexlisted.open", "iexlisted.halt", "iexlisted.resume", "iexlisted.preclose", "iexlisted.closinglockout", "iexlisted.close", "noniexlisted.close", "end" } };
+    static constexpr std::array<std::string_view, schedule.size()> keys{ { "preopen", "iexlisted.openinglockin", "iexlisted.openinglockout", "iexlisted.open", "noniexlisted.open", "iexlisted.halt", "iexlisted.accept", "iexlisted.resume", "iexlisted.preclose", "iexlisted.closinglockout", "iexlisted.close", "noniexlisted.close", "end" } };
 
     // For each scheduled change, the change that ends its board's day: the one declared last of those made in every
     // security's day on that board. A served day does not ask for a change due at or after it.
-    static constexpr std::array<std::size_t, schedule.size()> ended_by{ { 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11 } };
+    static constexpr std::array<std::size_t, schedule.size()> ended_by{ { 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12 } };
 
     explicit Schedule(Emit emit) : emit_(std::move(emit)) {}
 
@@ -81,7 +82,7 @@ public:
     // in the order they are scheduled.
     void request(const Scheduled& scheduled) {
         sim::emit_phase_request(emit_, scheduled.board, scheduled.change, scheduled.reason);
-        asking_ = scheduled.indication;
+        if (bears(scheduled)) asking_ = scheduled.indication;   // a change of another board leaves the asking alone
         if (books_) sim::emit_book_request(emit_);   // and for its book as the change leaves it
     }
 
@@ -168,7 +169,7 @@ public:
         }
         std::sort(order_.begin() + static_cast<std::ptrdiff_t>(next_), order_.begin() + static_cast<std::ptrdiff_t>(ordered_),
                   [this](std::size_t one, std::size_t other) { return at_[one] < at_[other] || (at_[one] == at_[other] && one < other); });
-        ends_ = next_ < ordered_ ? at_[order_[next_]] * 1000LL : std::numeric_limits<std::int64_t>::max();   // the collection ends at the change now next
+        ends_ = ending();   // the collection ends at the change now next of its board
         std::printf("SCHEDULE adjusted:");
         for (std::size_t each = 0; each < schedule.size(); ++each) {
             if (!moved[each]) continue;
@@ -187,6 +188,44 @@ public:
 
     // The time of a change held: never due.
     static constexpr int held = std::numeric_limits<int>::max();
+
+    // The indication an operator's change starts, as the schedule binds its own changes: by the change, and by the
+    // reason it is made for where a stage of an Indicate names that reason; -1 where it starts no collection asked about.
+    static constexpr int operated(PhaseChange change, [[maybe_unused]] std::string_view reason) {
+        if (change == PhaseChange::PreOpen) return 0;   // Opening
+        if (change == PhaseChange::OpeningLockIn) return 0;   // Opening
+        if (change == PhaseChange::OpeningLockOut) return 0;   // Opening
+        if (change == PhaseChange::Halt) return 1;   // Intraday
+        if (change == PhaseChange::Accept) return 1;   // Intraday
+        if (change == PhaseChange::PreClose) return 2;   // Closing
+        if (change == PhaseChange::ClosingLockOut) return 2;   // Closing
+        return -1;
+    }
+
+    std::int64_t operated_ = -1;   // when an operator's change began the collection asked about, or -1
+
+    // An operator's change of phase made now, as the venue's market operations states it (its Make Change): the
+    // change the venue's Ipc codes `code`, for `reason`, in the day of the security `instrument` names, or in every day
+    // where it names none - asked as the schedule asks its own changes, and said. What a phase that does not take it makes
+    // of it is the day's, as for any change. Refused, and said, where the Ipc codes no such change. The collection it
+    // starts is asked about by the indication the schedule would bind it to (operated).
+    void make(char code, std::string_view reason, std::string_view instrument) {
+        const auto change = sim::phase_change(code);
+        if (!change) { std::printf("SCHEDULE change refused: '%c' is no change of the day\n", code); return; }
+        sim::emit_phase_request(emit_, Board::IexListed, *change, reason, instrument);
+        sim::emit_phase_request(emit_, Board::NonIexListed, *change, reason, instrument);
+        const int started = operated(*change, reason);
+        if (started >= 0 && asking_ < 0) {   // nothing asked about: the operator's collection is, from now
+            asking_ = started;
+            begun_ = sim::clock::day_ms();
+            ends_ = ending();
+            due_ = begun_ + indications[static_cast<std::size_t>(started)].after * 1000LL;
+            operated_ = begun_;
+        } else if (started < 0 && asking_ >= 0 && operated_ == begun_) {   // the operator's collection ended by the operator
+            asking_ = -1;
+        }
+        std::printf("SCHEDULE changed by the operator: '%c' %.*s%s%.*s\n", code, static_cast<int>(instrument.size()), instrument.data(), reason.empty() ? "" : " for ", static_cast<int>(reason.size()), reason.data());
+    }
 
     // The venue's time sent the engine now: the startup run, which keeps no time, sends it once a
     // turn where the venue's engine tells something by it.
@@ -230,12 +269,13 @@ public:
             const auto made = order_[next_++];
             const int was = asking_;
             request(schedule[made]);
+            if (!bears(schedule[made])) return true;   // a change of another board neither ends nor replaces the asking
             if (asking_ == was && (asking_ == 0)) {   // the same collection goes on through the change
-                ends_ = next_ < ordered_ ? at_[order_[next_]] * 1000LL : std::numeric_limits<std::int64_t>::max();
+                ends_ = ending();
                 return true;
             }
             begun_ = at_[made] * 1000LL;
-            ends_ = next_ < ordered_ ? at_[order_[next_]] * 1000LL : std::numeric_limits<std::int64_t>::max();
+            ends_ = ending();
             if (asking_ >= 0) due_ = begun_ + indications[static_cast<std::size_t>(asking_)].after * 1000LL;
             return true;
         }
@@ -307,6 +347,21 @@ private:
         if (asked >= quickens) return asked + indication.final * 1000LL;
         const auto next = asked + indication.every * 1000LL;
         return next > quickens ? quickens : next;
+    }
+
+    // Does a change bear on board IexListed, whose auctions the day asks about: one of its own, or every board's. A
+    // change of another board neither ends nor replaces the collection asked about.
+    static constexpr bool bears(const Scheduled& scheduled) {
+        return scheduled.board == Board::IexListed || scheduled.board == Board::Every;
+    }
+
+    // When the next change to ask for that bears on board IexListed is due, which ends the collection asked
+    // about, in milliseconds after the venue started; never where none is left.
+    std::int64_t ending() const {
+        for (std::size_t later = next_; later < ordered_; ++later) {
+            if (bears(schedule[order_[later]])) return at_[order_[later]] * 1000LL;
+        }
+        return std::numeric_limits<std::int64_t>::max();
     }
 
     Emit                                  emit_;

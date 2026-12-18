@@ -9,11 +9,11 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include "../../marketdata/totalview/messages/LoginRequestPacket.hpp"
-#include "../../marketdata/totalview/messages/LoginRejectedPacket.hpp"
-#include "../../marketdata/totalview/messages/LoginAcceptedPacket.hpp"
-#include "../../marketdata/totalview/structs/ClientPacketHeader.hpp"
-#include "../../marketdata/totalview/structs/ServerPacketHeader.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/LoginRequestPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/LoginRejectedPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/session/LoginAcceptedPacket.hpp"
+#include "external/totalview-itch/v5.0.2026/structs/ClientPacketHeader.hpp"
+#include "external/totalview-itch/v5.0.2026/structs/ServerPacketHeader.hpp"
 
 namespace sim::replay::totalviewtcp::soupbin {
 
@@ -115,6 +115,11 @@ public:
         while (buffer_.size() - at >= sizeof(protocol::client_packet_header)) {
             const auto* header = protocol::client_packet_header::parse(reinterpret_cast<const std::byte*>(buffer_.data() + at));
             const std::size_t whole = header->packet_length.get().value() + 2;
+            if (whole < sizeof(protocol::client_packet_header)) {
+                // A frame shorter than its own header: nothing after it on this connection can be found.
+                buffer_.clear();
+                return;
+            }
             if (buffer_.size() - at < whole) break;
             on_packet(static_cast<code>(header->client_packet_type.get().value()), buffer_.data() + at, whole);
             at += whole;
@@ -201,6 +206,17 @@ private:
             const auto written = std::to_chars(number, number + sizeof number, next_sequence_);
             reply.fields.accepted_sequence_number.set(std::string_view(number, static_cast<std::size_t>(written.ptr - number)));
             send_(reinterpret_cast<const char*>(&reply), sizeof reply);
+            // Replay Sent State:NextSequence to 0, else Send.Session.End: what the handler keeps of the stream, each message sent again as Request.Sequenced sends it.
+            if constexpr (requires { handler_.sent(std::uint64_t{}, [](const char*, std::size_t) {}); }) {
+                const bool held = handler_.sent(next_sequence_, [this](const char* message, std::size_t length) {
+                    frame(Code::payload_sequenced, message, length);
+                    next_sequence_ = next_sequence_ + 1;
+                    beat_due_ = due(heartbeat_interval_ * 1'000'000'000);
+                });
+                if (!held) {   // a run it did not hold: Send.Session.End
+                    frame(Code::session_end, nullptr, 0);
+                }
+            }
             beat_due_ = due(heartbeat_interval_ * 1'000'000'000);
             silence_due_ = due(silence_interval_ * 1'000'000'000);
             state_ = State::LoggedIn;

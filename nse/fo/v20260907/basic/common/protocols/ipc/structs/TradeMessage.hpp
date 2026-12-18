@@ -9,10 +9,11 @@
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
 #include "../types/ReplacedOrderId.hpp"
+#include "../types/AggressorSide.hpp"
 
-namespace nse::nsefo::basicmatchingengine::ipc::v2026_basic {
+namespace nseindia::nsefo::basicmatchingengine::ipc::v2026_basic {
 
-namespace ipc_basicmatchingengine = ::nse::nsefo::basicmatchingengine::ipc::v2026_basic;
+namespace ipc_basicmatchingengine = ::nseindia::nsefo::basicmatchingengine::ipc::v2026_basic;
 
 #pragma pack(push, 1)
 
@@ -26,6 +27,7 @@ struct trade_message {
     ipc_basicmatchingengine::price price;
     ipc_basicmatchingengine::quantity quantity;
     ipc_basicmatchingengine::replaced_order_id replaced_order_id;
+    ipc_basicmatchingengine::aggressor_side aggressor_side;
 
     // parse method
     static trade_message* parse(std::byte* buffer) {
@@ -47,7 +49,8 @@ static_assert(offsetof(trade_message, token) == 32, "unexpected offset of trade_
 static_assert(offsetof(trade_message, price) == 36, "unexpected offset of trade_message::price");
 static_assert(offsetof(trade_message, quantity) == 44, "unexpected offset of trade_message::quantity");
 static_assert(offsetof(trade_message, replaced_order_id) == 48, "unexpected offset of trade_message::replaced_order_id");
-static_assert(sizeof(trade_message) == 56, "unexpected sizeof trade_message");
+static_assert(offsetof(trade_message, aggressor_side) == 56, "unexpected offset of trade_message::aggressor_side");
+static_assert(sizeof(trade_message) == 57, "unexpected sizeof trade_message");
 
 #pragma pack(pop)
 }

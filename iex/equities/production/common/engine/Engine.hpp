@@ -32,7 +32,7 @@ class Engine {
     struct OnTrade {
         Engine*     self;
         std::size_t book;
-        void operator()(const matching::Trade& trade) const { self->matched(trade, book); }
+        void operator()(const matching::Trade& trade) const { self->matched(trade, book); self->tested(trade.price, book); }
     };
 
     struct OnRested {
@@ -73,7 +73,12 @@ class Engine {
     // does not trade is said so and left alone: the venue has no message for refusing it yet.
     class Books {
     public:
-        explicit Books(Engine* self) : books_(made(self, std::make_index_sequence<Traded.size()>{})) {}
+        explicit Books(Engine* self) : books_(made(self, std::make_index_sequence<Traded.size()>{})) {
+            books_[0].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } });
+            books_[1].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } });
+            books_[2].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } });
+            books_[3].ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } });
+        }
 
         void on_new_order(const matching::Order& order, std::string_view instrument) {
             if (Book* book = find(instrument)) book->on_new_order(order);
@@ -116,15 +121,19 @@ class Engine {
                   // why a phase of matching::iexlisted refused it, as its chart says
                   void operator()(const matching::Order& order, matching::iexlisted::Reason reason) const {
                       switch (reason) {
+                          case matching::iexlisted::Reason::Tick: sim::emit_refused(self->emit_, order, sim::Refusal::Tick, Traded[book]); return;
                           case matching::iexlisted::Reason::Lifetime: sim::emit_refused(self->emit_, order, sim::Refusal::Lifetime, Traded[book]); return;
                           case matching::iexlisted::Reason::Type: sim::emit_refused(self->emit_, order, sim::Refusal::Type, Traded[book]); return;
                           case matching::iexlisted::Reason::Phase: sim::emit_refused(self->emit_, order, sim::Refusal::Phase, Traded[book]); return;
+                          case matching::iexlisted::Reason::Halt: sim::emit_refused(self->emit_, order, sim::Refusal::Halt, Traded[book]); return;
                       }
                   }
                   // why a phase of matching::noniexlisted refused it, as its chart says
                   void operator()(const matching::Order& order, matching::noniexlisted::Reason reason) const {
                       switch (reason) {
+                          case matching::noniexlisted::Reason::Tick: sim::emit_refused(self->emit_, order, sim::Refusal::Tick, Traded[book]); return;
                           case matching::noniexlisted::Reason::Lifetime: sim::emit_refused(self->emit_, order, sim::Refusal::Lifetime, Traded[book]); return;
+                          case matching::noniexlisted::Reason::Cross: sim::emit_refused(self->emit_, order, sim::Refusal::Cross, Traded[book]); return;
                           case matching::noniexlisted::Reason::Type: sim::emit_refused(self->emit_, order, sim::Refusal::Type, Traded[book]); return;
                           case matching::noniexlisted::Reason::Halt: sim::emit_refused(self->emit_, order, sim::Refusal::Halt, Traded[book]); return;
                       }
@@ -147,7 +156,7 @@ class Engine {
     struct OnIndicated {
         Engine* self;
         std::size_t book;
-        void operator()(matching::Cross cross, const matching::Indicative& at) const { sim::emit_indicated(self->emit_, cross, at, Traded[book]); }
+        void operator()(matching::Cross cross, const matching::Indicative& at) const { sim::emit_indicated(self->emit_, cross, at, self->books_[book].collar_reference(), self->books_[book].collar_lower(), self->books_[book].collar_upper(), self->books_[book].collar_extension(), Traded[book]); }
     };
     using IexListedDay = matching::iexlisted::TradingPhases<Book, OnRefused, OnAnnounced, OnCrossed, OnIndicated>;
     using NonIexListedDay = matching::noniexlisted::TradingPhases<Book, OnRefused, OnAnnounced, OnCrossed, OnIndicated>;
@@ -254,6 +263,21 @@ class Engine {
             return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.openinglockout(); }) { return day.openinglockout(); } else { return false; } });
         }
 
+        bool operationalhalt(Board board) {
+            bool moved = false;
+            switch (board) {
+                case Board::IexListed: for (auto& day : iexlisted_) moved = day.operationalhalt() || moved; break;
+                case Board::NonIexListed: for (auto& day : noniexlisted_) moved = day.operationalhalt() || moved; break;
+                default: break;
+            }
+            return moved;
+        }
+
+        bool operationalhalt(Board board, std::string_view instrument) {
+            const std::size_t book = find(instrument);
+            return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.operationalhalt(); }) { return day.operationalhalt(); } else { return false; } });
+        }
+
         bool halt(Board board) {
             bool moved = false;
             switch (board) {
@@ -283,6 +307,35 @@ class Engine {
             return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.preclose(); }) { return day.preclose(); } else { return false; } });
         }
 
+        bool operationalresume(Board board) {
+            bool moved = false;
+            switch (board) {
+                case Board::IexListed: for (auto& day : iexlisted_) moved = day.operationalresume() || moved; break;
+                case Board::NonIexListed: for (auto& day : noniexlisted_) moved = day.operationalresume() || moved; break;
+                default: break;
+            }
+            return moved;
+        }
+
+        bool operationalresume(Board board, std::string_view instrument) {
+            const std::size_t book = find(instrument);
+            return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.operationalresume(); }) { return day.operationalresume(); } else { return false; } });
+        }
+
+        bool accept(Board board) {
+            bool moved = false;
+            switch (board) {
+                case Board::IexListed: for (auto& day : iexlisted_) moved = day.accept() || moved; break;
+                default: break;
+            }
+            return moved;
+        }
+
+        bool accept(Board board, std::string_view instrument) {
+            const std::size_t book = find(instrument);
+            return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.accept(); }) { return day.accept(); } else { return false; } });
+        }
+
         bool resume(Board board) {
             bool moved = false;
             switch (board) {
@@ -298,20 +351,6 @@ class Engine {
             return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.resume(); }) { return day.resume(); } else { return false; } });
         }
 
-        bool closinglockout(Board board) {
-            bool moved = false;
-            switch (board) {
-                case Board::IexListed: for (auto& day : iexlisted_) moved = day.closinglockout() || moved; break;
-                default: break;
-            }
-            return moved;
-        }
-
-        bool closinglockout(Board board, std::string_view instrument) {
-            const std::size_t book = find(instrument);
-            return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.closinglockout(); }) { return day.closinglockout(); } else { return false; } });
-        }
-
         bool close(Board board) {
             bool moved = false;
             switch (board) {
@@ -325,6 +364,20 @@ class Engine {
         bool close(Board board, std::string_view instrument) {
             const std::size_t book = find(instrument);
             return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.close(); }) { return day.close(); } else { return false; } });
+        }
+
+        bool closinglockout(Board board) {
+            bool moved = false;
+            switch (board) {
+                case Board::IexListed: for (auto& day : iexlisted_) moved = day.closinglockout() || moved; break;
+                default: break;
+            }
+            return moved;
+        }
+
+        bool closinglockout(Board board, std::string_view instrument) {
+            const std::size_t book = find(instrument);
+            return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.closinglockout(); }) { return day.closinglockout(); } else { return false; } });
         }
 
         bool end(Board board) {
@@ -363,13 +416,15 @@ class Engine {
             for (auto& day : noniexlisted_) day.clock(now);
         }
 
+        auto& board_iexlisted() { return iexlisted_; }
+
         // The market session the day of a book is in, as the Ipc codes it: the value its board's chart marks with each phase.
         std::int64_t session(std::size_t book) const {
             switch (book) {
-                case 0: switch (iexlisted_[0].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::Halted: return 'R'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
-                case 1: switch (iexlisted_[1].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::Halted: return 'R'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
-                case 2: switch (noniexlisted_[0].phase()) { case matching::noniexlisted::Phase::Closed: return 'C'; case matching::noniexlisted::Phase::PreMarket: return 'P'; case matching::noniexlisted::Phase::Continuous: return 'R'; case matching::noniexlisted::Phase::Halted: return 'R'; case matching::noniexlisted::Phase::PostMarket: return 'A'; } break;
-                case 3: switch (iexlisted_[2].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::Halted: return 'R'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
+                case 0: switch (iexlisted_[0].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::OperationallyHalted: return 'R'; case matching::iexlisted::Phase::Halted: return 'R'; case matching::iexlisted::Phase::HaltAccepting: return 'R'; case matching::iexlisted::Phase::Paused: return 'R'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
+                case 1: switch (iexlisted_[1].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::OperationallyHalted: return 'R'; case matching::iexlisted::Phase::Halted: return 'R'; case matching::iexlisted::Phase::HaltAccepting: return 'R'; case matching::iexlisted::Phase::Paused: return 'R'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
+                case 2: switch (noniexlisted_[0].phase()) { case matching::noniexlisted::Phase::Closed: return 'C'; case matching::noniexlisted::Phase::PreMarket: return 'P'; case matching::noniexlisted::Phase::Continuous: return 'R'; case matching::noniexlisted::Phase::OperationallyHalted: return 'R'; case matching::noniexlisted::Phase::Halted: return 'R'; case matching::noniexlisted::Phase::PostMarket: return 'A'; } break;
+                case 3: switch (iexlisted_[2].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::OperationallyHalted: return 'R'; case matching::iexlisted::Phase::Halted: return 'R'; case matching::iexlisted::Phase::HaltAccepting: return 'R'; case matching::iexlisted::Phase::Paused: return 'R'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
                 default: break;
             }
             return 'C';
@@ -430,6 +485,16 @@ public:
 
     // The trading day, for a test that walks it by hand.
     Days& day() { return days_; }
+
+    // The venue's trading rules as its settings give them, set before it trades: each instrument's
+    // static limits, and each board's timers and how far a market order sweeps. One nothing sets
+    // them for keeps what its declaration and charts give.
+    template <typename Settings>
+    void rule(const Settings& c) {
+        for (std::size_t at = 0; at < Traded.size(); ++at) books_[at].band_times(static_cast<std::int64_t>(c.price_band_window_seconds) * 1000000000LL, static_cast<std::int64_t>(c.price_band_hold_seconds) * 1000000000LL);   // the price bands' window and hold, as the settings give them
+        for (std::size_t at = 0; at < Traded.size(); ++at) books_[at].limit_state_length(static_cast<std::int64_t>(c.price_band_limit_state_seconds) * 1000000000LL);   // and how long a Limit State lasts before trading is paused
+        for (auto& day : days_.board_iexlisted()) { day.timer_extension(static_cast<std::int64_t>(c.rules_iexlisted_extension_seconds) * 1000000000LL, c.rules_iexlisted_extension_within); day.timer_indication(static_cast<std::int64_t>(c.rules_iexlisted_indication_seconds) * 1000000000LL, c.rules_iexlisted_indication_within); day.timer_attempt(static_cast<std::int64_t>(c.rules_iexlisted_attempt_seconds) * 1000000000LL, c.rules_iexlisted_attempt_within); }
+    }
     // The file the engine's book is also written to as it is said; none where the path is empty. A
     // line is
     //   sequence,book,where,side,price,quantity,order,shown,showing
@@ -476,6 +541,22 @@ public:
             std::printf("INSTRUMENT %.*s is none this engine trades: not said on\n", static_cast<int>(instrument.size()), instrument.data());
             return;
         }
+        // Its listing's tier and previous close, which its book's price bands' Percentage Parameter is chosen by, and the
+        // prices that parameter is chosen and capped by and its bands rounded to, in the book's units (Trade.PriceBandSource OwnTrades).
+        static constexpr std::array<std::int64_t, 4> band_high_above{ 30000LL, 30000LL, 0LL, 30000LL };
+        static constexpr std::array<std::int64_t, 4> band_middle_from{ 7500LL, 7500LL, 0LL, 7500LL };
+        static constexpr std::array<std::int64_t, 4> band_low_amount{ 1500LL, 1500LL, 0LL, 1500LL };
+        static constexpr std::array<std::int64_t, 4> band_rounding{ 100LL, 100LL, 0LL, 100LL };
+        for (std::size_t at = 0; at < Traded.size(); ++at) {
+            if (Traded[at] == instrument) { books_[at].band_listed(static_cast<std::int64_t>(m->luld_tier.get().value_or(static_cast<std::remove_cvref_t<decltype(m->luld_tier.get())>::value_type>(255))), static_cast<std::int64_t>(m->reference.get().value_or(0)), band_high_above[at], band_middle_from[at], band_low_amount[at], band_rounding[at]); }
+        }
+        // And the amounts its pause collar is measured by (Uncross.PauseCollar TriggeringBand).
+        static constexpr std::array<std::int64_t, 4> collar_low_at_or_below{ 30000LL, 30000LL, 0LL, 30000LL };
+        static constexpr std::array<std::int64_t, 4> collar_low_amount{ 1500LL, 1500LL, 0LL, 1500LL };
+        static constexpr std::array<std::int64_t, 4> collar_move_amount{ 5000LL, 5000LL, 0LL, 5000LL };
+        for (std::size_t at = 0; at < Traded.size(); ++at) {
+            if (Traded[at] == instrument) { books_[at].collar_listed(collar_low_at_or_below[at], collar_low_amount[at], collar_move_amount[at]); }
+        }
         emit_(message.data(), message.size());
     }
 
@@ -483,6 +564,7 @@ public:
 private:
     void matched(const matching::Trade& trade, std::size_t book) {
         trades_.fetch_add(1, std::memory_order_relaxed);
+        books_[book].band_traded(trade.price);   // a price its book's price bands' reference is the mean of
         std::printf("TRADE aggressor=%llu resting=%llu px=%lld qty=%llu\n",
                     (unsigned long long)trade.aggressor_id, (unsigned long long)trade.resting_id,
                     (long long)trade.price, (unsigned long long)trade.qty);
@@ -599,6 +681,17 @@ private:
 
     // The market session the day of a book is in, as the Ipc codes it: its board's day's.
     std::int64_t session(std::size_t book) const { return days_.session(book); }
+
+    // A trade at or below its security's trigger - its declared percent under its reference - puts the security
+    // under the short sale price test for the rest of the day, said once (Rule 201 of Regulation SHO): the
+    // trade's price times 10000 against its reference times what is left of 10000 hundredths of a percent.
+    void tested(std::int64_t price, std::size_t book) {
+        static constexpr std::array<std::int64_t, 4> triggers{ 900000000LL, 90000000LL, 0LL, 9000000000LL };
+        auto& traded = books_[book];
+        if (traded.restricted() || price * 10000 > triggers[book]) return;
+        traded.restricted(true);
+        sim::emit_price_test(emit_, Traded[book]);
+    }
 
     Evented                     emit_;
     std::atomic<std::uint64_t>& trades_;

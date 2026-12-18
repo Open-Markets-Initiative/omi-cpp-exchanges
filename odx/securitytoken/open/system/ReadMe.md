@@ -1,67 +1,55 @@
 # Odx Security Token Open — the components
 
 One process per component, and every link between them a ring in shared memory carrying framed
-Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 messages. The components are the same ones the single binary under `../process/`
+Ipc messages, each link those of its own route's Ipc. The components are the same ones the single binary under `../process/`
 runs as threads — they come from `../common/` — so the only difference between the two versions is
 what a component writes to.
 
-| Binary | Here | Part | What it is | Reads | Writes |
-| --- | --- | --- | --- | --- | --- |
-| `odx_system_gatewaymakerbasic` | `gatewaymakerbasic/` | `Odx.OdxSecurityToken.SecurityToken.Open.Fix.Gateway` | The gateway a trader enters orders through in START's FIX 4.2: it admits a client's New Order Single and Order Cancel Request, writes each to the engine, and answers the client from the engine's events in Execution Reports and Order Cancel Rejects. One gateway listens for each trader, each numbering the orders it admits in an interleave of its own: the simulator's scheme, not ODX's. | `Odx.OdxSecurityToken.OrderEntry.Fix.v1.1`: NewOrderSingle, OrderCancelRequest<br>`Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, cancel_refused_message, trade_message, order_canceled_message, order_eliminated_message | `Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message<br>`Odx.OdxSecurityToken.OrderEntry.Fix.v1.1`: ExecutionReport, OrderCancelReject |
-| `odx_system_gatewaytakerbasic` | `gatewaytakerbasic/` | `Odx.OdxSecurityToken.SecurityToken.Open.Fix.Gateway` | The gateway a trader enters orders through in START's FIX 4.2: it admits a client's New Order Single and Order Cancel Request, writes each to the engine, and answers the client from the engine's events in Execution Reports and Order Cancel Rejects. One gateway listens for each trader, each numbering the orders it admits in an interleave of its own: the simulator's scheme, not ODX's. | `Odx.OdxSecurityToken.OrderEntry.Fix.v1.1`: NewOrderSingle, OrderCancelRequest<br>`Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, cancel_refused_message, trade_message, order_canceled_message, order_eliminated_message | `Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message<br>`Odx.OdxSecurityToken.OrderEntry.Fix.v1.1`: ExecutionReport, OrderCancelReject |
-| `odx_system_engine` | `engine/` | — | the book: it matches what it is sent and emits what happened | — | — |
-| `odx_system_sequencer` | `sequencer/` | `Odx.OdxSecurityToken.SecurityToken.Open.Inbound.Sequencer` | The sequencer in front of the matching engine: everything bound for the engine - every gateway's orders and cancels, and the day's requests, here only its start - put in one order before the engine sees it, each stamped with its place in that order and the time it was put there, and handed on. ODX's documents do not say how its PTS orders its sessions' messages: the simulator's choice. | `Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message | `Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message |
-| `odx_system_day` | `day/` | — | the trading day: each change of phase asked of the engine on the clock, and the auction collecting asked what it would cross at | — | — |
-| `odx_system_itch` | `itch/` | `Odx.OdxSecurityToken.SecurityToken.Open.Itch.Feed` | ITCH 1.2 over SoupBinTCP, ODX's only framing for it: the day's start - Start of Messages, the tick sizes, the orderbook directory and the trading state - and each order as it rests, executes and leaves, each message made by the transforms from an event of the venue's engine and numbered under the feed's own session. Clients take it from the stream service. The always open venue never ends its day. | `Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026`: order_rested_message, trade_message, order_canceled_message, order_eliminated_message, phase_announced_message | `Odx.OdxSecurityToken.Pts.Itch.v1.2`: order_added_message, order_executed_with_price_message, order_deleted_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message, order_book_state_message |
-| `odx_system_itchtcp` | `itchtcp/` | `Odx.OdxSecurityToken.SecurityToken.Open.ItchTcp.Recovery` | ITCH 1.2 over SoupBinTCP: the ITCH feed's sequenced stream, replayed from the sequence number a client logs in with, then live, under the feed's own session and numbering. | `Odx.OdxSecurityToken.Pts.Itch.v1.2`: order_added_message, order_executed_with_price_message, order_deleted_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message, order_book_state_message | `Odx.OdxSecurityToken.Pts.Itch.v1.2`: order_added_message, order_executed_with_price_message, order_deleted_message, system_event_message, price_tick_size_message, orderbook_directory_message, trading_state_message, order_book_state_message |
-| `odx_system_makerbasic` | `makerbasic/` | `Odx.OdxSecurityToken.SecurityToken.Open.Participants` | The simulator's clients and traders of ODX Security Token Open: the logins its FIX order entry and its stream service admit, and the traders that trade through them by their strategies - a maker and a taker. They are the simulator's own, not the venue's. | `Odx.OdxSecurityToken.OrderEntry.Fix.v1.1`: ExecutionReport, OrderCancelReject | `Odx.OdxSecurityToken.OrderEntry.Fix.v1.1`: NewOrderSingle, OrderCancelRequest |
-| `odx_system_takerbasic` | `takerbasic/` | `Odx.OdxSecurityToken.SecurityToken.Open.Participants` | The simulator's clients and traders of ODX Security Token Open: the logins its FIX order entry and its stream service admit, and the traders that trade through them by their strategies - a maker and a taker. They are the simulator's own, not the venue's. | `Odx.OdxSecurityToken.OrderEntry.Fix.v1.1`: ExecutionReport, OrderCancelReject | `Odx.OdxSecurityToken.OrderEntry.Fix.v1.1`: NewOrderSingle, OrderCancelRequest |
-| `odx_rings` | `rings/` | — | makes the links, and removes them: run by `launch.sh`, not by hand | — | — |
+A component's binary is `odx_system_<name>`, but for these: `rings`'s is `odx_rings`.
+Each component's link leads to its full description, and to what it reads and writes.
 
-A component a part runs is described as its part states it, in the part's own model: what it is, and
-the messages it reads and writes, each under the model it is a message of. A row naming no part is a
-component that is not a part of its own yet, so nothing states what it reads and writes; it is
-described as the generator builds it.
+## Gateways
+
+| Component | What it does |
+| --- | --- |
+| [`gateways/gatewaymakerbasic/`](../documentation/components.md#gatewaymakerbasic) | Takes MakerBasic's orders, and answers each from what the engine does with it. |
+| [`gateways/gatewaytakerbasic/`](../documentation/components.md#gatewaytakerbasic) | Takes TakerBasic's orders, and answers each from what the engine does with it. |
+
+## Boards
+
+| Component | What it does |
+| --- | --- |
+| [`boards/engine/`](../documentation/components.md#engine) | Matches every order, and says what happened. |
+
+## Operations
+
+| Component | What it does |
+| --- | --- |
+| [`operations/sequencer/`](../documentation/components.md#sequencer) | Puts everything bound for the engine in one order. |
+| [`operations/scheduler/`](../documentation/components.md#scheduler) | Asks the engine for its changes of phase, on time. |
+| [`operations/itch/`](../documentation/components.md#itch) | Publishes the Itch market data feed. |
+| [`operations/itchtcp/`](../documentation/components.md#itchtcp) | Replays the Itch feed from where a client asks, then follows it live. |
+| [`operations/rings/`](../documentation/components.md#rings) | Makes the links in shared memory and removes them; `launch.sh` runs it. |
+
+## Participants
+
+Each enters orders through the exchange's own order entry, as a member would, by its strategy.
+
+| Component | Strategy | Instrument | Login |
+| --- | --- | --- | --- |
+| [`participants/makerbasic/`](../documentation/components.md#makerbasic) | MakerBasic | ST01 | MAKER1 |
+| [`participants/takerbasic/`](../documentation/components.md#takerbasic) | TakerBasic | ST01 | TAKER1 |
 
 ## The topology
 
-```mermaid
-flowchart LR
-    clients([clients])
-    gatewaymakerbasic["gatewaymakerbasic<br/><small>order entry</small>"]
-    gatewaytakerbasic["gatewaytakerbasic<br/><small>order entry</small>"]
-    engine["engine<br/><small>matching</small>"]
-    sequencer["sequencer<br/><small>sequencer</small>"]
-    day["day<br/><small>trading day</small>"]
-    itch["itch<br/><small>feed</small>"]
-    itchtcp["itchtcp<br/><small>replay</small>"]
-    makerbasic["makerbasic<br/><small>trader</small>"]
-    takerbasic["takerbasic<br/><small>trader</small>"]
-    itch_out([Itch Udp])
-    clients -->|Fix Tcp| gatewaymakerbasic
-    clients -->|Fix Tcp| gatewaytakerbasic
-    gatewaymakerbasic -->|ipc ring| sequencer
-    gatewaytakerbasic -->|ipc ring| sequencer
-    day -->|ipc ring| sequencer
-    sequencer -->|ipc ring| engine
-    engine -->|ipc ring| gatewaymakerbasic
-    engine -->|ipc ring| gatewaytakerbasic
-    engine -->|ipc ring| itch
-    itch -->|messages ring| itchtcp
-    gatewaymakerbasic -->|messages ring| makerbasic
-    makerbasic -->|messages ring| gatewaymakerbasic
-    gatewaytakerbasic -->|messages ring| takerbasic
-    takerbasic -->|messages ring| gatewaytakerbasic
-    itch -.-> itch_out
-```
-
-The same graph is in `topology.dot`, for a picture rather than a sketch:
+The exchange's map is in its [topology](../documentation/topology.md). This deployment's own components and links are in
+`topology.dot`:
 
 ```bash
 dot -Tsvg topology.dot -o topology.svg
 ```
 
-Both come from the exchange's own declaration, so neither can go stale against what was built.
+Both come from the exchange's own declaration, so neither can disagree with what was built.
 
 ## Running it
 

@@ -17,7 +17,7 @@ struct Endpoint { std::string host; unsigned short port; };
 
 struct RuntimeConfig {
     Endpoint order_entry;
-    // Each trader's gateway listens on a port of its own, on the order entry's host.
+    // Each gateway the venue names listens on a port of its own, on the order entry's host.
     unsigned short gatewaymakerbasic_port;
     unsigned short gatewaytakerbasic_port;
     Endpoint tops_feed;
@@ -123,7 +123,7 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("clock.mode", po::value<std::string>(&c.clock_mode)->default_value("Elapsed"))
         ("clock.start", po::value<std::string>(&c.clock_start)->default_value("00:00:00"))
         ("clock.speed", po::value<int>(&c.clock_speed)->default_value(1))
-        ("clock.zone", po::value<std::string>(&c.clock_zone)->default_value("UTC"));
+        ("clock.zone", po::value<std::string>(&c.clock_zone)->default_value("America/New_York"));
 
     std::string path = "simulator.ini";
     for (int i = 1; i + 1 < argc; ++i)

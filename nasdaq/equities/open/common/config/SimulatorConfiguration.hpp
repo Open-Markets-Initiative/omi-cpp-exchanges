@@ -17,7 +17,7 @@ struct Endpoint { std::string host; unsigned short port; };
 
 struct RuntimeConfig {
     Endpoint order_entry;
-    // Each trader's gateway listens on a port of its own, on the order entry's host.
+    // Each gateway the venue names listens on a port of its own, on the order entry's host.
     unsigned short gatewaymakerbasic_port;
     unsigned short gatewaytakerbasic_port;
     unsigned short gatewayreplay_port;
@@ -56,10 +56,11 @@ struct RuntimeConfig {
     // The engine's own book: the file it is also written to, none where empty, and when the day asks for it.
     std::string book_dump;
     std::string book_every;
-    // How the venue keeps time: its mode, the time of day its day starts at, and the zone that is in.
+    // How the venue keeps time: its mode, the time of day its day starts at, the zone that is in, and its speed.
     std::string clock_mode;
     std::string clock_start;
     std::string clock_zone;
+    int clock_speed;   // how many times as fast as the wall clock the venue's time runs
 };
 
 // Parse [--config <file>] (default simulator.ini); missing file / keys keep the generated defaults.
@@ -130,7 +131,8 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("book.every", po::value<std::string>(&c.book_every)->default_value("none"))
         ("clock.mode", po::value<std::string>(&c.clock_mode)->default_value("Elapsed"))
         ("clock.start", po::value<std::string>(&c.clock_start)->default_value("00:00:00"))
-        ("clock.zone", po::value<std::string>(&c.clock_zone)->default_value("UTC"));
+        ("clock.speed", po::value<int>(&c.clock_speed)->default_value(1))
+        ("clock.zone", po::value<std::string>(&c.clock_zone)->default_value("America/New_York"));
 
     std::string path = "simulator.ini";
     for (int i = 1; i + 1 < argc; ++i)
@@ -147,7 +149,8 @@ inline RuntimeConfig load_config(int argc, char** argv) {
     po::notify(vm);
     // The venue's clock, as the settings say, set before anything is stamped.
     try {
-        sim::clock::use(c.clock_mode, c.clock_start, c.clock_zone);
+        sim::clock::check_speed(path, c.clock_mode, c.clock_speed);   // refused by name: a whole number, 1 or more
+        sim::clock::use(c.clock_mode, c.clock_start, c.clock_zone, c.clock_speed);
     }
     catch (const std::runtime_error& refused) {
         std::fprintf(stderr, "%s: %s\n", argc > 0 ? argv[0] : "simulator", refused.what());

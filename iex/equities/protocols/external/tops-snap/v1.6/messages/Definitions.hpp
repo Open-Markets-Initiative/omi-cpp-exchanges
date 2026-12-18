@@ -1,0 +1,20 @@
+#pragma once
+
+#include "../structs/MessageHeader.hpp"
+
+#include "application/SnapshotRequestMessage.hpp"
+#include "application/ErrorResponseMessage.hpp"
+#include "application/SnapshotStartMessage.hpp"
+#include "application/SnapshotDataMessage.hpp"
+#include "application/SystemEventMessage.hpp"
+#include "application/SecurityDirectoryMessage.hpp"
+#include "application/TradingStatusMessage.hpp"
+#include "application/RetailLiquidityIndicatorMessage.hpp"
+#include "application/OperationalHaltStatusMessage.hpp"
+#include "application/ShortSalePriceTestStatusMessage.hpp"
+#include "application/QuoteUpdateMessage.hpp"
+#include "application/TradeReportMessage.hpp"
+#include "application/OfficialPriceMessage.hpp"
+#include "application/TradeBreakMessage.hpp"
+#include "application/AuctionInformationMessage.hpp"
+#include "application/SnapshotEndMessage.hpp"

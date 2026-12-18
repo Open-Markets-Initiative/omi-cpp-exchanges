@@ -13,30 +13,32 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-#include "messages/OrderEntryRequestMessage.hpp"
-#include "messages/OrderModificationRequestMessage.hpp"
-#include "messages/OrderCancellationRequestMessage.hpp"
-#include "messages/OrderConfirmationMessage.hpp"
-#include "messages/OrderModificationConfirmationMessage.hpp"
-#include "messages/OrderCancellationConfirmationOrderEntryBody.hpp"
-#include "messages/TradeConfirmationMessage.hpp"
-#include "structs/MessageHeader.hpp"
-#include "structs/MessageHeader.hpp"
+#include "protocols/orderentry/messages/application/OrderEntryRequestMessage.hpp"
+#include "protocols/orderentry/messages/application/OrderModificationRequestMessage.hpp"
+#include "protocols/orderentry/messages/application/OrderCancellationRequestMessage.hpp"
+#include "protocols/orderentry/messages/application/OrderConfirmationMessage.hpp"
+#include "protocols/orderentry/messages/application/OrderModificationConfirmationMessage.hpp"
+#include "protocols/orderentry/messages/application/OrderResponseMessage.hpp"
+#include "protocols/orderentry/messages/application/InvalidMessageLengthResponseMessage.hpp"
+#include "protocols/orderentry/messages/application/OrderCancellationConfirmationOrderEntryBody.hpp"
+#include "protocols/orderentry/messages/application/TradeConfirmationMessage.hpp"
+#include "protocols/orderentry/structs/MessageHeader.hpp"
+#include "protocols/orderentry/structs/MessageHeader.hpp"
 #include "NnfSession.hpp"
 #include "../ipc/IpcBus.hpp"
-#include "../ipc/structs/NewOrderMessage.hpp"
-#include "../ipc/structs/ReplaceOrderMessage.hpp"
-#include "../ipc/structs/CancelOrderMessage.hpp"
-#include "../ipc/structs/OrderCanceledMessage.hpp"
-#include "../ipc/structs/OrderEliminatedMessage.hpp"
-#include "../ipc/structs/TradeMessage.hpp"
-#include "../ipc/structs/OrderAcceptedMessage.hpp"
-#include "../ipc/structs/OrderReplacedMessage.hpp"
+#include "protocols/ipc/structs/NewOrderMessage.hpp"
+#include "protocols/ipc/structs/ReplaceOrderMessage.hpp"
+#include "protocols/ipc/structs/CancelOrderMessage.hpp"
+#include "protocols/ipc/structs/OrderCanceledMessage.hpp"
+#include "protocols/ipc/structs/OrderEliminatedMessage.hpp"
+#include "protocols/ipc/structs/TradeMessage.hpp"
+#include "protocols/ipc/structs/OrderAcceptedMessage.hpp"
+#include "protocols/ipc/structs/OrderReplacedMessage.hpp"
 
 namespace sim::orderentry {
 
-namespace protocol = ::nse::nsefo::orderentry::nnf::v9_50;
-namespace ipc_ns = ::nse::nsefo::basicmatchingengine::ipc::v2026_basic;
+namespace protocol = ::nseindia::nsefo::orderentry::nnf::v9_50;
+namespace ipc_ns = ::nseindia::nsefo::basicmatchingengine::ipc::v2026_basic;
 
 // The value a field is set with, for a mapped value that must be cast to it.
 template <typename Field>
@@ -50,12 +52,12 @@ constexpr std::size_t fixed_size() {
 }
 
 // An order the gateway admitted: its id, the client's reference to it, the shares still open,
-// and the Account that owns it - its port's, whichever connection entered it.
+// and the user that owns it - the one the session entering it logged on as, wherever that user logs on next.
 struct Order {
     std::uint64_t id = 0;
     std::uint64_t reference = 0;
     std::uint64_t remaining = 0;
-    std::size_t account = 0;
+    std::string account{};   // the user that owns it, who alone is told of it and acts on it
     protocol::order_entry_request_message::fields_type entered{};   // what the client entered it with, which a response restates
     protocol::order_entry_request_message request{};   // the request that admitted it, answered once the engine has it
     std::uint64_t executed = 0;   // the shares it has executed, which an intended size counts
@@ -152,6 +154,72 @@ inline protocol::order_modification_confirmation_message to_nnf_modification_con
     return out;
 }
 
+// order_cancellation_request_message -> order_response_message  (NseFo.Basic.v20260907.Ipc.Transforms.xml: nnf_cancel_unknown)
+inline protocol::order_response_message to_nnf_cancel_unknown(const protocol::order_cancellation_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2072));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16013));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Basic.v20260907.Ipc.Transforms.xml: nnf_modification_unknown)
+inline protocol::order_response_message to_nnf_modification_unknown(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16013));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    return out;
+}
+
+// order_cancellation_request_message -> order_response_message  (NseFo.Basic.v20260907.Ipc.Transforms.xml: nnf_cancel_not_owned)
+inline protocol::order_response_message to_nnf_cancel_not_owned(const protocol::order_cancellation_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2072));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16014));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Basic.v20260907.Ipc.Transforms.xml: nnf_modification_not_owned)
+inline protocol::order_response_message to_nnf_modification_not_owned(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16014));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Basic.v20260907.Ipc.Transforms.xml: nnf_modification_side)
+inline protocol::order_response_message to_nnf_modification_side(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16405));
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Basic.v20260907.Ipc.Transforms.xml: nnf_modification_contract)
+inline protocol::order_response_message to_nnf_modification_contract(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16346));
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
+    return out;
+}
+
 // order_canceled_message -> order_cancellation_confirmation_order_entry_body  (NseFo.Basic.v20260907.Ipc.Transforms.xml: nnf_cancel_confirmation)
 inline protocol::order_cancellation_confirmation_order_entry_body to_nnf_cancel_confirmation(const ipc_ns::order_canceled_message& m, const Order& order) {
     (void)m;
@@ -202,6 +270,15 @@ inline protocol::trade_confirmation_message to_nnf_trade_aggressor(const ipc_ns:
     return out;
 }
 
+// A request of the wrong length, returned as it came  (NseFo.Basic.v20260907.Ipc.Transforms.xml: nnf_wrong_length).
+inline protocol::invalid_message_length_response_message to_nnf_wrong_length(std::string_view request) {
+    protocol::invalid_message_length_response_message out{};
+    std::memcpy(static_cast<void*>(&out), request.data(), std::min(request.size(), sizeof(out)));
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2322));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16573));
+    return out;
+}
+
 // The order-entry gateway: Nse Nnf clients in, the Ipc to the engine out, and the engine's
 // events back to the client each order belongs to. `Emit` is a callable(const char*, std::size_t)
 // taking framed Ipc messages to the engine.
@@ -215,8 +292,7 @@ public:
     // give one number, and none has to ask another what it gave. The simulator's own scheme:
     // Nasdaq's feeds show orders numbered by the engine as they arrive, not by any gateway.
     // A gateway on its own - a test's - numbers from one, as the one gateway does.
-    // Its place in that interleave is its port's too, and so names the Account the port is bound to.
-    explicit Gateway(Emit emit, std::uint64_t first = 1, std::uint64_t step = 1) : emit_(emit), account_(first), next_id_(first), step_(step) {}
+    explicit Gateway(Emit emit, std::uint64_t first = 1, std::uint64_t step = 1) : emit_(emit), next_id_(first), step_(step) {}
 
     // A login the gateway accepts; with none registered, any login is accepted.
     void allow(std::string username, std::string password) { credentials_[std::move(username)] = std::move(password); }
@@ -225,7 +301,7 @@ public:
     // 
     // Numbered once and never again: the loop knows a connection by it, and a number handed out
     // twice would close one client's connection for another's. Its orders are not the
-    // connection's: every connection on the port is the port's one Account.
+    // connection's: they are the user's it logs on as.
     std::size_t connect(Send send) {
         const auto client = next_client_++;
         clients_.emplace(client, std::make_unique<Client>(*this, client, std::move(send)));
@@ -234,8 +310,8 @@ public:
 
     // A client that has gone: its session is over, and what it held is let go. Whatever it
     // left resting stays in the book - a venue does not cancel an order because a line
-    // dropped - and stays the Account's: answers about it reach whichever connections are
-    // logged in on the port, none while none is, and a client that logs in again finds it.
+    // dropped - and stays its user's: answers about it reach whichever connections are
+    // logged on as that user, none while none is, and the user logging on again finds it.
     void disconnect(std::size_t client) { clients_.erase(client); }
 
     void on_bytes(std::size_t client, const char* data, std::size_t length) {
@@ -248,20 +324,20 @@ public:
 
     // The engine's order_canceled_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_canceled_message& m) {
-        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_nnf_cancel_confirmation(m, found->second));
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_cancel_confirmation(m, found->second));
         fill(m.order_id.get().value(), m.quantity.get().value());
     }
 
     // The engine's order_eliminated_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_eliminated_message& m) {
-        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_nnf_eliminated(m, found->second));
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_eliminated(m, found->second));
         fill(m.order_id.get().value(), m.quantity.get().value());
     }
 
     // The engine's trade_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::trade_message& m) {
-        if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) respond(to_nnf_trade_resting(m, found->second));
-        if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) respond(to_nnf_trade_aggressor(m, found->second));
+        if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_trade_resting(m, found->second));
+        if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_trade_aggressor(m, found->second));
         if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
         fill(m.resting_order_id.get().value(), m.quantity.get().value());
         if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
@@ -270,12 +346,13 @@ public:
 
     // The engine's order_accepted_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_accepted_message& m) {
-        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(to_nnf_order_confirmation(found->second.request, found->second));
+        { auto& last = accepted_[(m.order_id.get().value() - kStream) % step_]; last = std::max<std::uint64_t>(last, m.order_id.get().value()); }
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_order_confirmation(found->second.request, found->second));
     }
 
     // The engine's order_replaced_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_replaced_message& m) {
-        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) respond(to_nnf_modification_confirmation(found->second.replace, found->second));
+        if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_modification_confirmation(found->second.replace, found->second));
         if (auto found = orders_.find(m.replacement_id.get().value()); found != orders_.end()) found->second.remaining = m.quantity.get().value();
         if (m.order_id.get().value() != m.replacement_id.get().value()) close(m.order_id.get().value());
     }
@@ -285,16 +362,26 @@ private:
         Gateway& gateway;
         std::size_t index;
         Send send;
+        std::string user{};   // the user it logged on as, who owns what it enters and is told of it: none until it does
         nnf::Session<Send, Client> session;
 
         Client(Gateway& owner, std::size_t at, Send writer) : gateway(owner), index(at), send(std::move(writer)), session(send, *this) {}
 
         std::optional<nnf::status> login(auto username, auto password) {
-            return gateway.login(username, password);
+            const auto refused = gateway.login(username, password);
+            if (!refused && gateway.logged_on(Gateway::named(username)) >= 1) return static_cast<nnf::status>(16004);   // its user holds the most sessions here the gateway allows one user
+            if (!refused) user = Gateway::named(username);   // the user it logged on as, who owns what it enters
+            return refused;
         }
         void message(std::string_view packet) { gateway.message(index, packet); }
         void logout() {}
     };
+
+    // A user as text, whatever the protocol presents it as: the owner its orders are kept under.
+    static std::string named(auto value) {
+        if constexpr (std::is_arithmetic_v<decltype(value)>) return std::to_string(value);
+        else return std::string(value);
+    }
 
     // A login is refused with the reason the exchange states, or the first the model gives.
     std::optional<nnf::status> login(auto username, auto password) const {
@@ -309,51 +396,77 @@ private:
         return static_cast<nnf::status>(16006);
     }
 
+    // The sessions at this gateway logged on as a user: what its limit on one user's logins counts.
+    std::size_t logged_on(std::string_view user) const {
+        std::size_t sessions = 0;
+        for (const auto& held : clients_) if (held.second->user == user) ++sessions;
+        return sessions;
+    }
+
     // One unsequenced data packet from a client, dispatched by its message's code.
     void message(std::size_t client, std::string_view packet) {
-        (void)client;   // every connection on the port is the one Account
+        const std::string account = clients_.at(client)->user;   // the user its session logged on as: what it names and enters is that user's
         if (packet.size() <= sizeof(protocol::message_header)) return;
         const auto* bytes = reinterpret_cast<const std::byte*>(packet.data());
         auto selector = protocol::message_header::parse(bytes)->transaction_code.get().value();
         switch (selector) {
             case static_cast<decltype(selector)>(2000): {
-                if (packet.size() < fixed_size<protocol::order_entry_request_message>()) return;
+                if (packet.size() != fixed_size<protocol::order_entry_request_message>()) {
+                    if (packet.size() <= sizeof(protocol::invalid_message_length_response_message)) { respond(account, to_nnf_wrong_length(packet)); }   // one longer than the venue's longest message is returned by nothing
+                    return;
+                }
                 const auto& m = *protocol::order_entry_request_message::parse(bytes);
-                Order order{ numbered(), static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account_ };
+                Order order{ numbered(), static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account };
                 order.reference = static_cast<decltype(order.reference)>(order.id);   // the number the venue gave it, which its client names it by
                 auto ipc = to_nnf_order_entry(m, order);
                 order.remaining = ipc.quantity.get().value();
                 order.entered = m.fields;
                 std::memcpy(&order.request, packet.data(), std::min(packet.size(), sizeof order.request));   // as much of it as arrived
                 orders_[order.id] = order;
-                references_[order.reference] = order.id;
+                references_[Named{ order.account, order.reference }] = order.id;
                 detail_ipc::emit_framed(emit_, 'N', ipc);
                 return;
             }
             case static_cast<decltype(selector)>(2040): {
-                if (packet.size() < fixed_size<protocol::order_modification_request_message>()) return;
+                if (packet.size() != fixed_size<protocol::order_modification_request_message>()) {
+                    if (packet.size() <= sizeof(protocol::invalid_message_length_response_message)) { respond(account, to_nnf_wrong_length(packet)); }   // one longer than the venue's longest message is returned by nothing
+                    return;
+                }
                 const auto& m = *protocol::order_modification_request_message::parse(bytes);
                 const auto key = static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value());
-                const auto found = references_.find(key);
-                if (found == references_.end()) return;
+                const auto found = references_.find(Named{ account, key });
+                if (found == references_.end()) {
+                    if (anothers(key, account)) { respond(account, to_nnf_modification_not_owned(m, Order{ 0, key, 0, account })); return; }   // another user's order
+                    respond(account, to_nnf_modification_unknown(m, Order{ 0, key, 0, account }));   // an order it does not hold
+                    return;
+                }
                 const Order& replaced = orders_.at(found->second);
                 Order order = replaced;
+                if (m.fields.order_entry_body.buy_sell_indicator.get().value() != order.entered.order_entry_body.buy_sell_indicator.get().value()) { respond(account, to_nnf_modification_side(m, order)); return; }   // it may not be changed: the order stands
+                if (m.fields.order_entry_body.token_no.get().value() != order.entered.order_entry_body.token_no.get().value()) { respond(account, to_nnf_modification_contract(m, order)); return; }   // it may not be changed: the order stands
                 order.replaced_id = replaced.id;
                 order.replaced_reference = replaced.reference;
                 std::memcpy(&order.replace, packet.data(), std::min(packet.size(), sizeof order.replace));   // as much of it as arrived
                 auto ipc = to_nnf_order_modification(m, order);
                 order.remaining = ipc.quantity.get().value();
                 orders_[order.id] = order;
-                references_[order.reference] = order.id;
+                references_[Named{ order.account, order.reference }] = order.id;
                 detail_ipc::emit_framed(emit_, 'M', ipc);
                 return;
             }
             case static_cast<decltype(selector)>(2070): {
-                if (packet.size() < fixed_size<protocol::order_cancellation_request_message>()) return;
+                if (packet.size() != fixed_size<protocol::order_cancellation_request_message>()) {
+                    if (packet.size() <= sizeof(protocol::invalid_message_length_response_message)) { respond(account, to_nnf_wrong_length(packet)); }   // one longer than the venue's longest message is returned by nothing
+                    return;
+                }
                 const auto& m = *protocol::order_cancellation_request_message::parse(bytes);
                 const auto key = static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value());
-                const auto found = references_.find(key);
-                if (found == references_.end()) return;
+                const auto found = references_.find(Named{ account, key });
+                if (found == references_.end()) {
+                    if (anothers(key, account)) { respond(account, to_nnf_cancel_not_owned(m, Order{ 0, key, 0, account })); return; }   // another user's order
+                    respond(account, to_nnf_cancel_unknown(m, Order{ 0, key, 0, account }));   // an order it does not hold
+                    return;
+                }
                 const Order& order = orders_.at(found->second);
                 auto ipc = to_nnf_order_cancel(m, order);
                 detail_ipc::emit_framed(emit_, 'C', ipc);
@@ -373,6 +486,13 @@ private:
         for (const auto& held : clients_) held.second->session.message(bytes, response.header.message_length.get().value());
     }
 
+    // A response about an order, told to every connection logged on as the user that owns it, and to no other.
+    template <typename Response>
+    void respond(const std::string& owner, const Response& response) {
+        const auto* bytes = reinterpret_cast<const char*>(&response);
+        for (const auto& held : clients_) if (held.second->user == owner) held.second->session.message(bytes, response.header.message_length.get().value());
+    }
+
     // Shares executed on an order; a filled order is no longer open.
     void fill(std::uint64_t id, std::uint64_t shares) {
         auto found = orders_.find(id);
@@ -384,7 +504,7 @@ private:
     void close(std::uint64_t id) {
         auto found = orders_.find(id);
         if (found == orders_.end()) return;
-        references_.erase(found->second.reference);
+        references_.erase(Named{ found->second.account, found->second.reference });
         orders_.erase(found);
     }
 
@@ -392,18 +512,33 @@ private:
     std::uint64_t numbered() {
         const std::uint64_t id = next_id_;
         next_id_ += step_;
-        return id;
+        return kStream + id;
+    }
+
+    // Is a number another user's: one of an order held here for another user, or one another gateway gave - of another turn
+    // of the interleave, up to the last the engine accepted an order of that turn under? Past it, no order has it yet. Whose
+    // order another gateway's is, this one does not know.
+    bool anothers(std::uint64_t number, const std::string& account) const {
+        if (const auto held = orders_.find(number); held != orders_.end()) { return held->second.account != account; }
+        if (number <= kStream) { return false; }
+        const auto turn = (number - kStream) % step_;
+        const auto last = accepted_.find(turn);
+        return turn != next_id_ % step_ && last != accepted_.end() && number <= last->second;
     }
 
     Emit emit_;
     std::map<std::size_t, std::unique_ptr<Client>> clients_;
     std::size_t next_client_ = 0;   // session numbers, never reused
     std::map<std::string, std::string, std::less<>> credentials_;
-    std::size_t account_;   // the Account its port is bound to: the gateway's place among the venue's gateways
+    // The states both ways reach, one writing: each kept by the one thread that owns this gateway and runs both ways, so none needs a lock or a fence.
+    // Orders: in by Store, FindOrder, MarkOrder; out by Respond; read In and Out, written In and Out.
     std::map<std::uint64_t, Order> orders_;
-    std::map<std::uint64_t, std::uint64_t> references_;   // each open order, by the reference the Account entered it under
+    using Named = std::pair<std::string, std::uint64_t>;   // what names an order: the user that owns it, and its reference among that user's
+    std::map<Named, std::uint64_t> references_;   // each open order, by its user and the reference the user entered it under
     std::uint64_t next_id_;   // the number the next order admitted is given
     std::uint64_t step_;      // how many gateways number in turn
+    static constexpr std::uint64_t kStream = 100000000000000u;   // stream 1, ahead of the 14 digits of an order's sequence number
+    std::map<std::uint64_t, std::uint64_t> accepted_;   // the last number the engine accepted of each gateway's, by its turn of the interleave
 };
 
 }

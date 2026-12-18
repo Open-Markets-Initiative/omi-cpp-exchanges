@@ -7,9 +7,9 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-#include "../../replay/deepgapfill/structs/GapFillRequestMessage.hpp"
-#include "../../replay/deepgapfill/structs/RequestRangeBlock.hpp"
-#include "../../replay/deepgapfill/structs/IextpHeader.hpp"
+#include "external/iextpgapfill-tcp/v1.26/structs/GapFillRequestMessage.hpp"
+#include "external/iextpgapfill-tcp/v1.26/structs/RequestRangeBlock.hpp"
+#include "external/iextpgapfill-tcp/v1.26/structs/IextpHeader.hpp"
 
 namespace sim::replay::topsgapfill::gapfill {
 

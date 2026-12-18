@@ -1,0 +1,110 @@
+#define BOOST_TEST_MODULE cycle_tests
+#include <boost/test/included/unit_test.hpp>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include "run/Components.hpp"
+
+// The tests of Nasdaq Stock Market Basic's links inside a cycle, as its single process declares them (process/program/Runner.hpp):
+// bounded links around a cycle can all be full at once, each writer waiting on the next, so a component waiting to write
+// goes on taking from each link inside a cycle it reads (sim::Waiting). Which links are inside a cycle is worked out here
+// from the links alone, not from run/Components.hpp's cycled_links, which is what is tested.
+namespace {
+
+// A link of the single process: its name, its writer and its reader.
+struct Joined {
+    std::string_view name;
+    std::string_view from;
+    std::string_view to;
+};
+
+const std::array<Joined, 12> links{
+    Joined{ "gatewaymaker1 -> sequencer", "gatewaymaker1", "sequencer" },
+    Joined{ "gatewaytaker1 -> sequencer", "gatewaytaker1", "sequencer" },
+    Joined{ "gatewaytester -> sequencer", "gatewaytester", "sequencer" },
+    Joined{ "sequencer -> engine", "sequencer", "engine" },
+    Joined{ "engine -> gatewaymaker1", "engine", "gatewaymaker1" },
+    Joined{ "engine -> gatewaytaker1", "engine", "gatewaytaker1" },
+    Joined{ "engine -> gatewaytester", "engine", "gatewaytester" },
+    Joined{ "engine -> totalview", "engine", "totalview" },
+    Joined{ "gatewaymaker1 -> makerbasic", "gatewaymaker1", "makerbasic" },
+    Joined{ "makerbasic -> gatewaymaker1", "makerbasic", "gatewaymaker1" },
+    Joined{ "gatewaytaker1 -> takerbasic", "gatewaytaker1", "takerbasic" },
+    Joined{ "takerbasic -> gatewaytaker1", "takerbasic", "gatewaytaker1" }
+};
+
+// Does a chain of links lead from one component to another?
+bool reaches(const std::string_view from, const std::string_view to) {
+    std::vector<std::string_view> seen{from};
+    std::vector<std::string_view> next{from};
+    while (!next.empty()) {
+        const auto at = next.back();
+        next.pop_back();
+        for (const auto& link : links) {
+            if (link.from != at) {
+                continue;
+            }
+            if (link.to == to) {
+                return true;
+            }
+            if (std::find(seen.begin(), seen.end(), link.to) == seen.end()) {
+                seen.push_back(link.to);
+                next.push_back(link.to);
+            }
+        }
+    }
+    return false;
+}
+
+// A link inside a cycle: its reader leads back to its writer.
+bool cycled(const Joined& link) { return reaches(link.to, link.from); }
+
+// What the reader of a link takes off it while waiting to write to a full link: four messages wait on the one it reads,
+// it reads one, then waits to write. A link's reader inside a cycle takes all four.
+std::size_t taken_while_waiting(const Joined& read, const Joined& written) {
+    sim::Queue<16, 4> into(std::string(read.name));
+    sim::Queue<16, 4> out(std::string(written.name));
+    const char message[8] = {};
+    while (out.write(message, sizeof message)) {}
+    for (int i = 0; i < 4; ++i) {
+        into.write(message, sizeof message);
+    }
+    std::thread reader([&] {
+        into.read([](std::string_view) {});
+        sim::write_blocking(out, message, sizeof message);
+    });
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (into.read() < 4 && std::chrono::steady_clock::now() < until) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    const auto taken = static_cast<std::size_t>(into.read());
+    out.read([](std::string_view) {});
+    reader.join();
+    return taken;
+}
+
+}  // namespace
+
+BOOST_AUTO_TEST_CASE(VerifyCycledLinksAreTheLinksInsideACycle) {
+    for (const auto& link : links) {
+        BOOST_CHECK_MESSAGE(sim::in_cycle(link.name) == cycled(link), std::string(link.name) + (cycled(link) ? " is inside a cycle, and not listed" : " is listed, and inside no cycle"));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(VerifyReaderWaitingToWriteTakesEveryLinkInsideACycle) {
+    for (const auto& link : links) {
+        if (!cycled(link)) {
+            continue;
+        }
+        const auto written = std::find_if(links.begin(), links.end(), [&](const Joined& next) { return next.from == link.to && cycled(next); });
+        BOOST_REQUIRE(written != links.end());
+        BOOST_CHECK_MESSAGE(taken_while_waiting(link, *written) == 4, std::string(link.to) + ", waiting to write to " + std::string(written->name) + ", took less than everything off " + std::string(link.name));
+    }
+}

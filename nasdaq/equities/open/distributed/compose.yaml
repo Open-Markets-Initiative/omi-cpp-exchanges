@@ -17,6 +17,8 @@ x-component: &component
     build:
         context: ..
         dockerfile: Dockerfile
+        additional_contexts:
+            protocols: ../../protocols
     image: nasdaq-venue:latest
     init: true
     # The image's own CMD is the single binary's; a service names its component instead.
@@ -27,7 +29,7 @@ x-component: &component
 
 services:
 
-    # MakerBasic's order entry: a gateway for each trader, each publishing a port of
+    # MakerBasic's order entry: one of the gateways the venue names, each publishing a port of
     # its own to the host, their orders meeting only in the engine's sequencer.
     gatewaymakerbasic:
         <<: *component
@@ -37,7 +39,7 @@ services:
         ports:
             - "15011:15011"   # MakerBasic's order entry
 
-    # TakerBasic's order entry: a gateway for each trader, each publishing a port of
+    # TakerBasic's order entry: one of the gateways the venue names, each publishing a port of
     # its own to the host, their orders meeting only in the engine's sequencer.
     gatewaytakerbasic:
         <<: *component
@@ -47,7 +49,7 @@ services:
         ports:
             - "15012:15012"   # TakerBasic's order entry
 
-    # Replay's order entry: a gateway for each trader, each publishing a port of
+    # Replay's order entry: one of the gateways the venue names, each publishing a port of
     # its own to the host, their orders meeting only in the engine's sequencer.
     gatewayreplay:
         <<: *component
@@ -57,7 +59,7 @@ services:
         ports:
             - "15013:15013"   # Replay's order entry
 
-    # Requests's order entry: a gateway for each trader, each publishing a port of
+    # Requests's order entry: one of the gateways the venue names, each publishing a port of
     # its own to the host, their orders meeting only in the engine's sequencer.
     gatewayrequests:
         <<: *component
@@ -125,7 +127,7 @@ services:
         <<: *component
         entrypoint: ["./nasdaq_distributed_makerbasic"]
         labels:
-            nasdaq.tier: "clients"
+            nasdaq.tier: "participants"
 
     # A trader of the venue's own: TakerBasic, a takerbasic. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.
@@ -133,7 +135,7 @@ services:
         <<: *component
         entrypoint: ["./nasdaq_distributed_takerbasic"]
         labels:
-            nasdaq.tier: "clients"
+            nasdaq.tier: "participants"
 
     # A trader of the venue's own: Replay, a capture. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.
@@ -141,7 +143,7 @@ services:
         <<: *component
         entrypoint: ["./nasdaq_distributed_replay"]
         labels:
-            nasdaq.tier: "clients"
+            nasdaq.tier: "participants"
 
     # A trader of the venue's own: Requests, a capture. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.
@@ -149,7 +151,7 @@ services:
         <<: *component
         entrypoint: ["./nasdaq_distributed_requests"]
         labels:
-            nasdaq.tier: "clients"
+            nasdaq.tier: "participants"
 
 networks:
     # A network of their own, so the only thing a component can reach is another component.

@@ -1,17 +1,20 @@
 # Odx Security Token Open — the single binary
 
 One process. Every component runs on its own thread, and every link between them is a lock-free
-queue of framed Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 messages held in this process's own memory: a component hands
+queue of framed Ipc messages, each link those of its own route's Ipc, held in this process's own memory: a component hands
 bytes to a queue rather than calling the next component.
 
 ```
-clients --(Fix)--> [gateway] --(ipc)--> [engine] --(ipc)--> [gateway] --> clients
-                                                        \--(ipc)--> [feeds] --> Udp + recordings
+participants --(Fix)--> [gateway] --(ipc)--> [engine] --(ipc)--> [gateway] --> participants
+                                                             \--(ipc)--> [feeds] --> Udp + recordings
 ```
 
-Everything it runs lives in `../common/`: the protocols, the book, the components themselves and
-the queues. This directory holds only `main.cpp`, which wires them together — the same components
-the per-process version under `../system/` wires to shared-memory rings instead.
+Everything it runs lives in `../common/`: its gateways and sessions, the book, the components themselves
+and the queues - and in its venue's protocols directory, where each protocol version it speaks is written
+once for every simulator of the venue. This directory holds only the program that wires them together — the same components
+the per-process version under `../system/` wires to shared-memory rings instead:
+`main.cpp` reads its options (`program/Args.hpp`, into `program/Settings.hpp`'s `program::Options`) and runs
+`program/Runner.hpp`, which is the wiring.
 
 ## The two modes
 
