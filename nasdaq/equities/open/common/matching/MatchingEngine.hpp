@@ -60,7 +60,7 @@ struct Prevented {
 
 // Why the engine eliminated an order, where the day says: Unstated is as its time in force or
 // its cross says, and each other is the reason a change of phase gave.
-enum class Elimination : std::uint8_t { Unstated, ShortSale };
+enum class Elimination : std::uint8_t { Unstated, Band, ShortSale };
 
 struct Order {
     std::uint64_t id;
@@ -274,6 +274,15 @@ public:
             }
             order.price = *price;
         }
+        settle_bands();   // the reference as it stands as this order arrives
+        const bool banded_out = beyond_band(order);   // priced beyond a price band: it trades only within the bands
+        if (banded_out && order.peg != Peg::None) {   // a pegged order canceled as it arrives, untraded (Enter.BeyondPriceBand RepriceOnEntry)
+            order.eliminated = Elimination::Band;
+            if (replacing_ != 0) { replaced(order); }   // a replacement: its replace told first
+            on_eliminated_(order);
+            return;
+        }
+
         if (order.min_qty > 0) {
             if (order.shown) order.lifetime = Lifetime::Immediate;   // one marked to be displayed is taken as IOC (Rule 4703(e))
             order.shown = false;   // and none is ever displayed
@@ -290,10 +299,13 @@ public:
         std::int64_t reach = order.post_only ? (order.peg == Peg::Midpoint ? through(order) : improving(order)) : order.price;   // a post-only order trades only where that betters its limit by an increment
         if (order.discretion != 0 && order.lifetime == Lifetime::Immediate) reach = order.discretion;   // an IOC with discretion trades within its range at once (Rule 4703(g))
         if (order.side == Side::Buy)
-            cross(order, asks_, [&](std::int64_t level) { return level <= reach; });
+            cross(order, asks_, [&](std::int64_t level) { return level <= reach && in_price_band(level); });
         else
-            cross(order, bids_, [&](std::int64_t level) { return level >= reach; });
+            cross(order, bids_, [&](std::int64_t level) { return level >= reach && in_price_band(level); });
         if (order.post_only && order.qty > 0) order.price = posting(order);   // what is left posts, inside what the book shows
+        if (banded_out && order.qty > 0 && !(order.lifetime == Lifetime::Immediate || order.price == market(order.side))) {
+            order.price = order.side == Side::Buy ? ticks_.below(band_upper_) : ticks_.above(band_lower_);   // a shown limit order posted at the band - at the nearest price its increments permit within it - keeping its own limit (Enter.BeyondPriceBand Reprice)
+        }
 
         if (order.qty == 0) return;
         if (order.lifetime == Lifetime::Immediate || order.price == market(order.side)) {
@@ -1051,6 +1063,141 @@ public:
     // average is rounded to and a market order sweeps through. A book handed none steps by one.
     void ticked(Ticks ticks) { ticks_ = std::move(ticks); }
 
+    // The Limit Up-Limit Down price bands (Trade.PriceBandSource OwnTrades). While the day runs them - from its
+    // Send.Band.Start to its Send.Band.Stop - the book works out a reference price from its own trades: the arithmetic
+    // mean of their prices over the window before now, its first trade the first reference, moved only where that mean
+    // has moved by the move or more from it and it has stood the hold; no trade in the window leaves it as it is (the
+    // Plan to Address Extraordinary Market Volatility, Sections V(A)-(C)). The bands are the Percentage Parameter
+    // either side of it, which the listing's tier and previous close choose (Appendix A); a listing stating neither
+    // keeps none. Its own trades stand in for the consolidated tape's, as its best bid and offer stand in for the NBBO.
+
+    // The window the reference is the mean over, and the hold it stands, in nanoseconds of the venue's time: a run's own,
+    // where it sets them over the venue's.
+    void band_times(std::int64_t window, std::int64_t hold) {
+        band_window_ = window;
+        band_hold_ = hold;
+    }
+
+    // The listing's tier and previous close, the prices its Percentage Parameter is chosen and capped by, and the amount
+    // its bands are rounded to the nearest multiple of, in its own price units: as its instrument store says them. A tier other than 1 or 2, or no close, keeps no band.
+    void band_listed(std::int64_t tier, std::int64_t close, std::int64_t high_above, std::int64_t middle_from, std::int64_t low_amount, std::int64_t rounding) {
+        band_tier_ = tier;
+        band_close_ = close;
+        band_high_above_ = high_above;
+        band_middle_from_ = middle_from;
+        band_low_amount_ = low_amount;
+        band_rounding_ = rounding;
+        rebound();
+    }
+
+    // The day starts the bands: the next trade is the first reference - the opening or reopening price where an
+    // auction crosses as they start.
+    void band_start(std::int64_t now) {
+        band_now_ = now;
+        banding_ = true;
+        band_reference_ = 0;
+        band_since_ = now;
+        band_trades_.clear();
+        rebound();
+    }
+
+    // And stops them: none is kept until it starts them again.
+    void band_stop() {
+        banding_ = false;
+        band_reference_ = 0;
+        band_trades_.clear();
+        rebound();
+    }
+
+    // The venue's time, as the day hands it with each message: what a trade is timed at.
+    void band_at(std::int64_t now) { band_now_ = now; }
+
+    // The venue's time come, a tick of the day's clock: the reference worked out again.
+    void band_clock(std::int64_t now) {
+        band_now_ = now;
+        settle_bands();
+    }
+
+    // A trade of the book's, as its owner hears it: each fill one of the prices the reference is the mean of.
+    void band_traded(std::int64_t price) {
+        if (banding_) band_trades_.emplace_back(band_now_, price);
+    }
+
+    // The reference and the bands as they stand; the market's widest where the book keeps none.
+    std::int64_t band_reference() const { return band_reference_; }
+    std::int64_t band_lower() const { return band_lower_; }
+    std::int64_t band_upper() const { return band_upper_; }
+
+    // May the book trade at a price: is it within the bands?
+    bool in_price_band(std::int64_t level) const { return level >= band_lower_ && level <= band_upper_; }
+
+    // Is an order priced beyond a band: a buy above the upper, a sell below the lower? A market order is, while there are bands.
+    bool beyond_band(const Order& o) const { return o.side == Side::Buy ? o.price > band_upper_ : o.price < band_lower_; }
+
+    // The reference worked out as things stand now: the mean of the trades in the window, where it is the first or has
+    // moved by the move or more from one that has stood the hold; and where it moves, the bands with it, and every order
+    // they moved past canceled.
+    void settle_bands() {
+        if (!banding_) return;
+        while (!band_trades_.empty() && band_trades_.front().first <= band_now_ - band_window_) band_trades_.pop_front();
+        if (band_trades_.empty()) return;   // no trade in the window: the reference stays
+        std::int64_t sum = 0;
+        for (const auto& traded : band_trades_) sum += traded.second;
+        const std::int64_t count = static_cast<std::int64_t>(band_trades_.size());
+        const std::int64_t mean = (sum + count / 2) / count;
+        if (band_reference_ != 0) {
+            if (band_now_ - band_since_ < band_hold_) return;   // a reference stands its hold
+            const std::int64_t moved = mean > band_reference_ ? mean - band_reference_ : band_reference_ - mean;
+            if (moved * 10000 < band_move_ * band_reference_) return;   // and moves only by the move or more
+        }
+        band_reference_ = mean;
+        band_since_ = band_now_;
+        rebound();
+        restrain();
+    }
+
+    // The bands about the reference: the Percentage Parameter either side of it - above the high price, the tier's; from
+    // the middle price to it, the middle one; below it, the lesser of the low amount and the low one - each rounded to the
+    // nearest multiple of the rounding, half of one up, and never past the reference to its other side. None where there is
+    // no reference, or the listing states no tier, no close or no amounts to keep a band by.
+    void rebound() {
+        if (!banding_ || band_reference_ <= 0 || (band_tier_ != 1 && band_tier_ != 2) || band_close_ <= 0 || band_rounding_ <= 0) {
+            band_lower_ = std::numeric_limits<std::int64_t>::min();
+            band_upper_ = std::numeric_limits<std::int64_t>::max();
+            return;
+        }
+        // in ten thousandths of a price unit, as the parameters are hundredths of a percent: nothing is lost before the rounding
+        std::int64_t width = 0;
+        if (band_close_ > band_high_above_) width = band_reference_ * (band_tier_ == 1 ? 500 : 1000);
+        else if (band_close_ >= band_middle_from_) width = band_reference_ * 2000;
+        else width = std::min(band_low_amount_ * 10000, band_reference_ * 7500);
+        band_lower_ = std::min(band_rounded(band_reference_ * 10000 - width), band_reference_);
+        band_upper_ = std::max(band_rounded(band_reference_ * 10000 + width), band_reference_);
+    }
+
+    // A price, given in ten thousandths of a unit, rounded to the nearest multiple of the rounding, half of one up; 0 where it is below 0.
+    std::int64_t band_rounded(std::int64_t price) const {
+        const std::int64_t multiple = band_rounding_ * 10000;
+        return price <= 0 ? 0 : (price + multiple / 2) / multiple * band_rounding_;
+    }
+
+    // Every order resting beyond a band the reference moved past - a bid above the upper, an offer below the lower -
+    // canceled, its owner told. Repricing a shown one to the band instead is not built.
+    void restrain() {
+        for (auto level = bids_.begin(); level != bids_.end() && level->first > band_upper_; ) {
+            if (level->first == market(Side::Buy)) { ++level; continue; }   // a market order states no price
+            const std::deque<Order> gone = std::move(level->second);
+            level = bids_.erase(level);
+            for (Order o : gone) { o.eliminated = Elimination::Band; on_eliminated_(o); }   // why: the band moved past it
+        }
+        for (auto level = asks_.begin(); level != asks_.end() && level->first < band_lower_; ) {
+            if (level->first == market(Side::Sell)) { ++level; continue; }
+            const std::deque<Order> gone = std::move(level->second);
+            level = asks_.erase(level);
+            for (Order o : gone) { o.eliminated = Elimination::Band; on_eliminated_(o); }   // why: the band moved past it
+        }
+    }
+
     // An order held without crossing: an auction collects, and nothing trades until it uncrosses.
     // The book may stand crossed while it does.
     // An order never to rest has nothing it could trade with as it arrives, so it is eliminated - the
@@ -1454,6 +1601,22 @@ private:
     std::deque<std::uint64_t> pegged_;   // the pegged orders, in the order they were posted, each following the midpoint
     std::deque<Order>         parked_;   // pegged orders with no midpoint to follow, waiting out of the book
     Ticks ticks_;                                                        // the prices it steps by, an average rounded to them
+    bool          banding_ = false;   // does the day run the price bands now
+    std::int64_t  band_now_ = 0;   // the venue's time, as the day last handed it
+    std::int64_t  band_window_ = 300000000000;   // the window the reference is the mean over, in nanoseconds
+    std::int64_t  band_hold_ = 30000000000;   // the least a reference stands, in nanoseconds
+    std::int64_t  band_move_ = 100;   // the move that moves it, in hundredths of a percent
+    std::deque<std::pair<std::int64_t, std::int64_t>> band_trades_;   // the book's trades in the window: when, and at what price
+    std::int64_t  band_reference_ = 0;   // the reference, 0 before there is one
+    std::int64_t  band_since_ = 0;   // when it was set
+    std::int64_t  band_tier_ = 0;   // the listing's tier, 1 or 2; any other keeps no band
+    std::int64_t  band_close_ = 0;   // its previous close, which chooses its Percentage Parameter
+    std::int64_t  band_high_above_ = 0;   // the price above which the tier's parameter holds
+    std::int64_t  band_middle_from_ = 0;   // and from which the middle one does
+    std::int64_t  band_low_amount_ = 0;   // the most a band is from the reference below that
+    std::int64_t  band_rounding_ = 1;   // the amount the bands are rounded to the nearest multiple of
+    std::int64_t  band_lower_ = std::numeric_limits<std::int64_t>::min();   // the lower band
+    std::int64_t  band_upper_ = std::numeric_limits<std::int64_t>::max();   // and the upper
     std::int64_t  expires_replaced_ = 0;   // when the order a replace took out expires, which its replacement keeps
     int           daily_ = 0;   // the daily limits, in percent either side of the reference; 0 for none
     std::int64_t  daily_reference_ = 0;

@@ -1,12 +1,12 @@
-// The exchange tests of fix_invalid_clordid_length, fix_invalid_clordid_characters, fix_cancel_unmatched, fix_cancel_order, fix_replace_market_refused, fix_risk_share_size, fix_risk_notional, fix_risk_share_size_replace, fix_arc_gross_notional, fix_arc_net_notional, fix_cancel_on_disconnect_all, fix_rejected_busy, fix_replace_busy, as Iex.IexEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them: each run
+// The exchange tests of fix_invalid_clordid_text, fix_invalid_account, fix_cancel_unmatched, fix_cancel_order, fix_replace_market_refused, fix_risk_share_size, fix_risk_notional, fix_risk_share_size_replace, fix_arc_gross_notional, fix_arc_net_notional, fix_cancel_on_disconnect_all, fix_rejected_busy, as Iex.IexEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them: each run
 // on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"
 
-// transform fix_invalid_clordid_length: ClOrdIdLongerThanTwentyCharactersIsRejected
-// Says (transform fix_invalid_clordid_length): Max length: 20 chars
-BOOST_AUTO_TEST_CASE(VerifyFixInvalidClordidLengthClOrdIdLongerThanTwentyCharactersIsRejected) {
+// transform fix_invalid_clordid_text: ClOrdIdLongerThanTwentyCharactersIsRejected
+// Says (transform fix_invalid_clordid_text): Max length: 20 chars
+BOOST_AUTO_TEST_CASE(VerifyFixInvalidClordidTextClOrdIdLongerThanTwentyCharactersIsRejected) {
     on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
         // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
         {
@@ -93,9 +93,9 @@ BOOST_AUTO_TEST_CASE(VerifyFixInvalidClordidLengthClOrdIdLongerThanTwentyCharact
     });
 }
 
-// transform fix_invalid_clordid_characters: ClOrdIdHoldingAPipeIsRejected
-// Says (transform fix_invalid_clordid_characters): ASCII characters not permitted
-BOOST_AUTO_TEST_CASE(VerifyFixInvalidClordidCharactersClOrdIdHoldingAPipeIsRejected) {
+// transform fix_invalid_clordid_text: ClOrdIdHoldingAPipeIsRejected
+// Says (transform fix_invalid_clordid_text): ASCII characters not permitted
+BOOST_AUTO_TEST_CASE(VerifyFixInvalidClordidTextClOrdIdHoldingAPipeIsRejected) {
     on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
         // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
         {
@@ -176,6 +176,97 @@ BOOST_AUTO_TEST_CASE(VerifyFixInvalidClordidCharactersClOrdIdHoldingAPipeIsRejec
         {
             const std::string& m = maker1_fix_executionreport[1];
             BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 11), "A-1"), "ClOrdID (11) is '" << fix_wire::field(m, 11) << "', not 'A-1'");
+            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 150), "0"), "ExecType (150) is '" << fix_wire::field(m, 150) << "', not '0'");
+            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 39), "0"), "OrdStatus (39) is '" << fix_wire::field(m, 39) << "', not '0'");
+        }
+    });
+}
+
+// transform fix_invalid_account: AccountLongerThanSixteenCharactersIsRejected
+// Says (transform fix_invalid_account): Max length: 16 chars
+BOOST_AUTO_TEST_CASE(VerifyFixInvalidAccountAccountLongerThanSixteenCharactersIsRejected) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // MAKER1 logs on over Fix.
+        std::vector<std::string> maker1_fix_told;
+        std::string maker1_fix_pending;   // what the venue sent, not yet read by the client
+        FixTold maker1_fix_handler{ maker1_fix_told };
+        std::size_t maker1_fix_client = 0;
+        std::function<void(const char*, std::size_t)> maker1_fix_to = [&](const char* b, std::size_t n) { gatewaymakerbasic.on_bytes(maker1_fix_client, b, n); };
+        fix_wire::Initiator<std::function<void(const char*, std::size_t)>, FixTold&> maker1_fix_session(fix_wire::InitiatorConfig{ "FIX.4.2", "MAKER1", "IEXG" }, maker1_fix_to, maker1_fix_handler);
+        maker1_fix_client = gatewaymakerbasic.connect([&](const char* b, std::size_t n) { maker1_fix_pending.append(b, n); });
+        auto maker1_fix_read = [&] { while (!maker1_fix_pending.empty()) { std::string got; got.swap(maker1_fix_pending); maker1_fix_session.on_bytes(got.data(), got.size(), sim::clock::now_nanos()); } };
+        maker1_fix_session.login(30, sim::clock::now_nanos());
+        maker1_fix_read();
+        BOOST_REQUIRE(maker1_fix_session.in_logged_on());
+        // Send NewOrderSingle as MAKER1 on Fix: ClOrdID 'ACCOUNT1', Symbol 'ZIEXT', Account 'ABCDEFGHIJKLMNOPQ', Side '1', OrderQty '100', OrdType '2', Price '1.00', TimeInForce '0'
+        {
+            maker1_fix_read();
+            std::string body;
+            fix_put(body, 11, std::string_view{"ACCOUNT1"});   // ClOrdID
+            fix_put(body, 55, std::string_view{"ZIEXT"});   // Symbol
+            fix_put(body, 1, std::string_view{"ABCDEFGHIJKLMNOPQ"});   // Account
+            fix_put(body, 54, std::string_view{"1"});   // Side
+            fix_put(body, 38, std::string_view{"100"});   // OrderQty
+            fix_put(body, 40, std::string_view{"2"});   // OrdType
+            fix_put(body, 44, std::string_view{"1.00"});   // Price
+            fix_put(body, 59, std::string_view{"0"});   // TimeInForce
+            maker1_fix_session.message("D", body, sim::clock::now_nanos());
+            maker1_fix_read();
+        }
+        // Send NewOrderSingle as MAKER1 on Fix: ClOrdID 'ACCOUNT2', Symbol 'ZIEXT', Account 'ABCDEFGHIJKLMNOP', Side '1', OrderQty '100', OrdType '2', Price '1.00', TimeInForce '0'
+        {
+            maker1_fix_read();
+            std::string body;
+            fix_put(body, 11, std::string_view{"ACCOUNT2"});   // ClOrdID
+            fix_put(body, 55, std::string_view{"ZIEXT"});   // Symbol
+            fix_put(body, 1, std::string_view{"ABCDEFGHIJKLMNOP"});   // Account
+            fix_put(body, 54, std::string_view{"1"});   // Side
+            fix_put(body, 38, std::string_view{"100"});   // OrderQty
+            fix_put(body, 40, std::string_view{"2"});   // OrdType
+            fix_put(body, 44, std::string_view{"1.00"});   // Price
+            fix_put(body, 59, std::string_view{"0"});   // TimeInForce
+            maker1_fix_session.message("D", body, sim::clock::now_nanos());
+            maker1_fix_read();
+        }
+
+        // Every ExecutionReport MAKER1 was told on Fix, in the order said.
+        maker1_fix_read();
+        auto maker1_fix_executionreport = said(maker1_fix_told, 0, [](const std::string& m) { return fix_wire::field(m, 35) == "8"; });
+        BOOST_REQUIRE_EQUAL(maker1_fix_executionreport.size(), 2u);
+        {
+            const std::string& m = maker1_fix_executionreport[0];
+            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 11), "ACCOUNT1"), "ClOrdID (11) is '" << fix_wire::field(m, 11) << "', not 'ACCOUNT1'");
+            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 150), "8"), "ExecType (150) is '" << fix_wire::field(m, 150) << "', not '8'");
+            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 39), "8"), "OrdStatus (39) is '" << fix_wire::field(m, 39) << "', not '8'");
+            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 103), "0"), "OrdRejReason (103) is '" << fix_wire::field(m, 103) << "', not '0'");
+            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 58), "BrokerOption"), "Text (58) is '" << fix_wire::field(m, 58) << "', not 'BrokerOption'");
+        }
+        {
+            const std::string& m = maker1_fix_executionreport[1];
+            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 11), "ACCOUNT2"), "ClOrdID (11) is '" << fix_wire::field(m, 11) << "', not 'ACCOUNT2'");
             BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 150), "0"), "ExecType (150) is '" << fix_wire::field(m, 150) << "', not '0'");
             BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 39), "0"), "OrdStatus (39) is '" << fix_wire::field(m, 39) << "', not '0'");
         }
@@ -1739,158 +1830,6 @@ BOOST_AUTO_TEST_CASE(VerifyFixRejectedBusyNewOrderPastTheBacklogLimitIsAnsweredB
         {
             const auto* m = sim::ipc_ns::order_accepted_message::parse(reinterpret_cast<std::byte*>(ipc_order_accepted_message[0].data()) + 3);
         }
-    });
-}
-
-// transform fix_replace_busy: ReplacePastTheBacklogLimitIsAnsweredBusy
-// Judgement (transform fix_replace_busy): holding more than its limit of messages unread, the gateway answers a replace itself, as busy, and the order stands as it was
-BOOST_AUTO_TEST_CASE(VerifyFixReplaceBusyReplacePastTheBacklogLimitIsAnsweredBusy) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
-        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
-        {
-            sim::ipc_ns::instrument_message m{};
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
-            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
-            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
-            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
-            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
-            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
-            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
-            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
-            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
-            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
-            send(sim::IpcType::Instrument, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // MAKER1 logs on over Fix.
-        std::vector<std::string> maker1_fix_told;
-        std::string maker1_fix_pending;   // what the venue sent, not yet read by the client
-        FixTold maker1_fix_handler{ maker1_fix_told };
-        std::size_t maker1_fix_client = 0;
-        std::function<void(const char*, std::size_t)> maker1_fix_to = [&](const char* b, std::size_t n) { gatewaymakerbasic.on_bytes(maker1_fix_client, b, n); };
-        fix_wire::Initiator<std::function<void(const char*, std::size_t)>, FixTold&> maker1_fix_session(fix_wire::InitiatorConfig{ "FIX.4.2", "MAKER1", "IEXG" }, maker1_fix_to, maker1_fix_handler);
-        maker1_fix_client = gatewaymakerbasic.connect([&](const char* b, std::size_t n) { maker1_fix_pending.append(b, n); });
-        auto maker1_fix_read = [&] { while (!maker1_fix_pending.empty()) { std::string got; got.swap(maker1_fix_pending); maker1_fix_session.on_bytes(got.data(), got.size(), sim::clock::now_nanos()); } };
-        maker1_fix_session.login(30, sim::clock::now_nanos());
-        maker1_fix_read();
-        BOOST_REQUIRE(maker1_fix_session.in_logged_on());
-        // Send NewOrderSingle as MAKER1 on Fix: ClOrdID 'S1', Symbol 'ZIEXT', Side '2', OrderQty '100', OrdType '2', Price '10.00', TimeInForce '0', OrderCapacity 'A', TransactTime '20261210-14:30:00.000'
-        {
-            maker1_fix_read();
-            std::string body;
-            fix_put(body, 11, std::string_view{"S1"});   // ClOrdID
-            fix_put(body, 55, std::string_view{"ZIEXT"});   // Symbol
-            fix_put(body, 54, std::string_view{"2"});   // Side
-            fix_put(body, 38, std::string_view{"100"});   // OrderQty
-            fix_put(body, 40, std::string_view{"2"});   // OrdType
-            fix_put(body, 44, std::string_view{"10.00"});   // Price
-            fix_put(body, 59, std::string_view{"0"});   // TimeInForce
-            fix_put(body, 47, std::string_view{"A"});   // OrderCapacity
-            fix_put(body, 60, std::string_view{"20261210-14:30:00.000"});   // TransactTime
-            maker1_fix_session.message("D", body, sim::clock::now_nanos());
-            maker1_fix_read();
-        }
-        heard.backlog = 10001;   // the gateways hold 10001 message(s) unread from here on
-        // Send OrderCancelReplaceRequest as MAKER1 on Fix: ClOrdID 'S2', OrigClOrdID 'S1', Symbol 'ZIEXT', Side '2', OrderQty '100', OrdType '2', Price '10.01', TimeInForce '0', OrderCapacity 'A', TransactTime '20261210-14:30:01.000'
-        {
-            maker1_fix_read();
-            std::string body;
-            fix_put(body, 11, std::string_view{"S2"});   // ClOrdID
-            fix_put(body, 41, std::string_view{"S1"});   // OrigClOrdID
-            fix_put(body, 55, std::string_view{"ZIEXT"});   // Symbol
-            fix_put(body, 54, std::string_view{"2"});   // Side
-            fix_put(body, 38, std::string_view{"100"});   // OrderQty
-            fix_put(body, 40, std::string_view{"2"});   // OrdType
-            fix_put(body, 44, std::string_view{"10.01"});   // Price
-            fix_put(body, 59, std::string_view{"0"});   // TimeInForce
-            fix_put(body, 47, std::string_view{"A"});   // OrderCapacity
-            fix_put(body, 60, std::string_view{"20261210-14:30:01.000"});   // TransactTime
-            maker1_fix_session.message("G", body, sim::clock::now_nanos());
-            maker1_fix_read();
-        }
-        const std::size_t before_9_ipc = heard.ipc.size();
-        // Send OrderCancelRequest as MAKER1 on Fix: ClOrdID 'C1', OrigClOrdID 'S1', Symbol 'ZIEXT', Side '2', OrderQty '100', TransactTime '20261210-14:30:02.000'
-        {
-            maker1_fix_read();
-            std::string body;
-            fix_put(body, 11, std::string_view{"C1"});   // ClOrdID
-            fix_put(body, 41, std::string_view{"S1"});   // OrigClOrdID
-            fix_put(body, 55, std::string_view{"ZIEXT"});   // Symbol
-            fix_put(body, 54, std::string_view{"2"});   // Side
-            fix_put(body, 38, std::string_view{"100"});   // OrderQty
-            fix_put(body, 60, std::string_view{"20261210-14:30:02.000"});   // TransactTime
-            maker1_fix_session.message("F", body, sim::clock::now_nanos());
-            maker1_fix_read();
-        }
-
-        // Every ExecutionReport MAKER1 was told on Fix, in the order said.
-        maker1_fix_read();
-        auto maker1_fix_executionreport = said(maker1_fix_told, 0, [](const std::string& m) { return fix_wire::field(m, 35) == "8"; });
-        BOOST_REQUIRE_EQUAL(maker1_fix_executionreport.size(), 2u);
-        {
-            const std::string& m = maker1_fix_executionreport[0];
-            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 11), "S1"), "ClOrdID (11) is '" << fix_wire::field(m, 11) << "', not 'S1'");
-            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 150), "0"), "ExecType (150) is '" << fix_wire::field(m, 150) << "', not '0'");
-            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 39), "0"), "OrdStatus (39) is '" << fix_wire::field(m, 39) << "', not '0'");
-        }
-        {
-            const std::string& m = maker1_fix_executionreport[1];
-            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 11), "S1"), "ClOrdID (11) is '" << fix_wire::field(m, 11) << "', not 'S1'");
-            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 150), "4"), "ExecType (150) is '" << fix_wire::field(m, 150) << "', not '4'");
-        }
-        // Every OrderCancelReject MAKER1 was told on Fix, in the order said.
-        maker1_fix_read();
-        auto maker1_fix_ordercancelreject = said(maker1_fix_told, 0, [](const std::string& m) { return fix_wire::field(m, 35) == "9"; });
-        BOOST_REQUIRE_EQUAL(maker1_fix_ordercancelreject.size(), 1u);
-        {
-            const std::string& m = maker1_fix_ordercancelreject[0];
-            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 11), "S2"), "ClOrdID (11) is '" << fix_wire::field(m, 11) << "', not 'S2'");
-            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 102), "2"), "CxlRejReason (102) is '" << fix_wire::field(m, 102) << "', not '2'");
-            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 434), "2"), "CxlRejResponseTo (434) is '" << fix_wire::field(m, 434) << "', not '2'");
-            BOOST_CHECK_MESSAGE(fix_said(fix_wire::field(m, 58), "Gateway busy"), "Text (58) is '" << fix_wire::field(m, 58) << "', not 'Gateway busy'");
-        }
-        // Every Order Accepted Message the engine said, in the order said.
-        auto ipc_order_accepted_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderAccepted; });
-        BOOST_REQUIRE_EQUAL(ipc_order_accepted_message.size(), 1u);
-        {
-            const auto* m = sim::ipc_ns::order_accepted_message::parse(reinterpret_cast<std::byte*>(ipc_order_accepted_message[0].data()) + 3);
-        }
-        // Every Order Canceled Message the engine said, in the order said.
-        auto ipc_order_canceled_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderCanceled; });
-        BOOST_REQUIRE_EQUAL(ipc_order_canceled_message.size(), 1u);
-        {
-            const auto* m = sim::ipc_ns::order_canceled_message::parse(reinterpret_cast<std::byte*>(ipc_order_canceled_message[0].data()) + 3);
-        }
-        // No Order Replaced Message the engine said from the last message sent before this was written.
-        BOOST_CHECK_EQUAL(said(heard.ipc, before_9_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderReplaced; }).size(), 0u);
     });
 }
 

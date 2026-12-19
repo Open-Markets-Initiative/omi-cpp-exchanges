@@ -107,6 +107,7 @@ struct Runner {
             auto emit = [&](const char* bytes, std::size_t length) { outbound.heard(1, 0, std::string_view(bytes, length)); };
             matching::engine_place = 1;   // its place among the venue's engines, in each id it makes
             sim::components::Engine<decltype(emit), sim::boarda_instruments> engine(emit, trades);
+            engine.rule(cfg);   // its trading rules, as the venue's settings give them
             whole += replayed(engine, copied(run, cfg.restart_journal + ".sequencera"), "sequencera");
         }
         {
@@ -114,6 +115,7 @@ struct Runner {
             auto emit = [&](const char* bytes, std::size_t length) { outbound.heard(2, 0, std::string_view(bytes, length)); };
             matching::engine_place = 2;   // its place among the venue's engines, in each id it makes
             sim::components::Engine<decltype(emit), sim::boardb_instruments> engine(emit, trades);
+            engine.rule(cfg);   // its trading rules, as the venue's settings give them
             whole += replayed(engine, copied(run, cfg.restart_journal + ".sequencerb"), "sequencerb");
         }
         outbound.report();

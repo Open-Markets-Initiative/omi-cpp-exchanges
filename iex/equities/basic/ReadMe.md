@@ -1,3 +1,5 @@
+[![Iex](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/blob/main/Organizations/Iex/Images/Logo.png)](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/tree/main/Organizations/Iex)
+
 # Investors Exchange Equities Basic Simulator
 
 Generated exchange simulator for Investors Exchange Equities Basic: the order-entry gateways it names, each admitting the clients naming it, an always open price-time matching engine,

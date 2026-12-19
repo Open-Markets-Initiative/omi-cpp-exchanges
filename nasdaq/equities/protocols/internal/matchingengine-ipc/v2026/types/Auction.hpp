@@ -16,6 +16,7 @@ struct auction {
         none = 'N',
         opening = 'O',
         intraday = 'I',
+        released = 'R',
         closing = 'C',
         extended = 'A',
         extended_life = 'E',
@@ -23,7 +24,7 @@ struct auction {
         closing_imbalance_only = 'L'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 8> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 9> from_string_map = {{
         {"Closing", enum_type::closing},
         {"Closing Imbalance Only", enum_type::closing_imbalance_only},
         {"Extended", enum_type::extended},
@@ -31,7 +32,8 @@ struct auction {
         {"Intraday", enum_type::intraday},
         {"None", enum_type::none},
         {"Opening", enum_type::opening},
-        {"Opening Imbalance Only", enum_type::opening_imbalance_only}
+        {"Opening Imbalance Only", enum_type::opening_imbalance_only},
+        {"Released", enum_type::released}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
@@ -39,6 +41,7 @@ struct auction {
             case enum_type::none: return "None";
             case enum_type::opening: return "Opening";
             case enum_type::intraday: return "Intraday";
+            case enum_type::released: return "Released";
             case enum_type::closing: return "Closing";
             case enum_type::extended: return "Extended";
             case enum_type::extended_life: return "Extended Life";

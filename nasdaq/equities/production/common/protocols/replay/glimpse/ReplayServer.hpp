@@ -18,6 +18,7 @@
 #include "external/totalview-itch/v5.0.2026/messages/application/OrderExecutedWithPriceMessage.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/OrderCancelMessage.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/OrderReplaceMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/SystemEventMessage.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/StockDirectoryMessage.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/StockTradingActionMessage.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/RegShoShortSalePriceTestRestrictedIndicatorMessage.hpp"
@@ -60,25 +61,30 @@ public:
         if (length <= 2) return;
         const auto* bytes = reinterpret_cast<const std::byte*>(message);
         // What the snapshot serves ahead of the book, kept as the feed published it.
+        if (message[2] == 'S') {
+            const auto& m = *feed_ns::system_event_message::parse(const_cast<std::byte*>(bytes));
+            (void)m;
+            kept_0_ = Kept{ second_, std::string(message, length) };
+        }
         if (message[2] == 'R') {
             const auto& m = *feed_ns::stock_directory_message::parse(const_cast<std::byte*>(bytes));
             (void)m;
-            kept_0_[std::string(reinterpret_cast<const char*>(&m.fields.stock_locate), sizeof m.fields.stock_locate)] = Kept{ second_, std::string(message, length) };
+            kept_1_[std::string(reinterpret_cast<const char*>(&m.fields.stock_locate), sizeof m.fields.stock_locate)] = Kept{ second_, std::string(message, length) };
         }
         if (message[2] == 'H') {
             const auto& m = *feed_ns::stock_trading_action_message::parse(const_cast<std::byte*>(bytes));
             (void)m;
-            kept_1_[std::string(reinterpret_cast<const char*>(&m.fields.stock_locate), sizeof m.fields.stock_locate)] = Kept{ second_, std::string(message, length) };
+            kept_2_[std::string(reinterpret_cast<const char*>(&m.fields.stock_locate), sizeof m.fields.stock_locate)] = Kept{ second_, std::string(message, length) };
         }
         if (message[2] == 'Y') {
             const auto& m = *feed_ns::reg_sho_short_sale_price_test_restricted_indicator_message::parse(const_cast<std::byte*>(bytes));
             (void)m;
-            kept_2_[std::string(reinterpret_cast<const char*>(&m.fields.locate_code), sizeof m.fields.locate_code)] = Kept{ second_, std::string(message, length) };
+            kept_3_[std::string(reinterpret_cast<const char*>(&m.fields.locate_code), sizeof m.fields.locate_code)] = Kept{ second_, std::string(message, length) };
         }
         if (message[2] == 'h') {
             const auto& m = *feed_ns::operational_halt_message::parse(const_cast<std::byte*>(bytes));
             (void)m;
-            kept_3_[std::string(reinterpret_cast<const char*>(&m.fields.stock_locate), sizeof m.fields.stock_locate)] = Kept{ second_, std::string(message, length) };
+            kept_4_[std::string(reinterpret_cast<const char*>(&m.fields.stock_locate), sizeof m.fields.stock_locate)] = Kept{ second_, std::string(message, length) };
         }
         switch (message[2]) {
             case 'A': {
@@ -178,10 +184,11 @@ public:
                 if (!second.empty() && second != served) { client->session.sequenced(second.data() + 2, second.size() - 2); served = second; }
                 client->session.sequenced(message.data() + 2, message.size() - 2);
             };
-            for (const auto& [key, kept] : kept_0_) serve(kept.second, kept.message);
+            if (kept_0_) serve(kept_0_->second, kept_0_->message);
             for (const auto& [key, kept] : kept_1_) serve(kept.second, kept.message);
             for (const auto& [key, kept] : kept_2_) serve(kept.second, kept.message);
             for (const auto& [key, kept] : kept_3_) serve(kept.second, kept.message);
+            for (const auto& [key, kept] : kept_4_) serve(kept.second, kept.message);
             for (const auto& [reference, resting] : book_) {
                 const auto stamp = stamped_.find(reference);
                 serve(stamp == stamped_.end() ? std::string{} : stamp->second, resting);
@@ -261,10 +268,11 @@ private:
     std::map<std::uint64_t, std::string> book_;   // the reference each resting order is known by
     struct Kept { std::string second; std::string message; };   // a message, and the Seconds message it was stamped under
     std::string second_;   // the feed's last Seconds message, which what follows it is stamped under
-    std::map<std::string, Kept> kept_0_;   // the last stock_directory_message for each fields.stock_locate
-    std::map<std::string, Kept> kept_1_;   // the last stock_trading_action_message for each fields.stock_locate
-    std::map<std::string, Kept> kept_2_;   // the last reg_sho_short_sale_price_test_restricted_indicator_message for each fields.locate_code
-    std::map<std::string, Kept> kept_3_;   // the last operational_halt_message for each fields.stock_locate
+    std::optional<Kept> kept_0_;   // the last system_event_message
+    std::map<std::string, Kept> kept_1_;   // the last stock_directory_message for each fields.stock_locate
+    std::map<std::string, Kept> kept_2_;   // the last stock_trading_action_message for each fields.stock_locate
+    std::map<std::string, Kept> kept_3_;   // the last reg_sho_short_sale_price_test_restricted_indicator_message for each fields.locate_code
+    std::map<std::string, Kept> kept_4_;   // the last operational_halt_message for each fields.stock_locate
     std::map<std::uint64_t, std::string> stamped_;   // the Seconds message each resting order was added under
 };
 

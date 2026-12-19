@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <charconv>
 #include "FixAcceptor.hpp"
 #include "../ipc/IpcBus.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/NewOrderMessage.hpp"
@@ -30,6 +31,7 @@ using value_of = std::remove_cvref_t<decltype(std::declval<const Field&>().get()
 
 // The tags the gateway reads and writes, as Odx.OdxSecurityToken.OrderEntry.Fix.v1.1 numbers them.
 struct Tag {
+    static constexpr std::uint32_t Account = 1;
     static constexpr std::uint32_t AvgPx = 6;
     static constexpr std::uint32_t ClOrdID = 11;
     static constexpr std::uint32_t CumQty = 14;
@@ -50,6 +52,7 @@ struct Tag {
     static constexpr std::uint32_t OrigClOrdID = 41;
     static constexpr std::uint32_t Price = 44;
     static constexpr std::uint32_t Rule80A = 47;
+    static constexpr std::uint32_t SecurityID = 48;
     static constexpr std::uint32_t SenderCompID = 49;
     static constexpr std::uint32_t Side = 54;
     static constexpr std::uint32_t Symbol = 55;
@@ -57,6 +60,44 @@ struct Tag {
     static constexpr std::uint32_t TransactTime = 60;
     static constexpr std::uint32_t TrdMatchID = 880;
 };
+
+// A number as FIX writes it, its decimals and sign included: false where the text is no number.
+inline bool number_of(std::string_view text, double& value) {
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    return error == std::errc{} && end == text.data() + text.size();
+}
+
+// Is a number from low to high, both included? A field the request leaves out holds no value to refuse; a text that is
+// no number is refused.
+inline bool number_in(std::string_view text, double low, double high) {
+    if (text.empty()) {
+        return true;
+    }
+    double value = 0;
+    if (!number_of(text, value)) {
+        return false;
+    }
+    return value >= low && value <= high;
+}
+
+// Has a number no more decimal places than these, the zeros its writing trails left off? A field the request leaves out
+// holds no value to refuse.
+inline bool number_decimals(std::string_view text, std::size_t places) {
+    const std::size_t point = text.find('.');
+    if (point == std::string_view::npos) {
+        return true;
+    }
+    std::size_t end = text.size();
+    while (end > point + 1 && text[end - 1] == '0') {
+        --end;
+    }
+    return end - point - 1 <= places;
+}
+
+// Has a text from low to high characters, both included? A field the request leaves out holds none.
+inline bool text_length(std::string_view text, std::size_t low, std::size_t high) {
+    return text.empty() || (text.size() >= low && text.size() <= high);
+}
 
 // An order the gateway admitted: its id, the client's reference to it, the shares still open,
 // and the Account that owns it - its port's, whichever connection entered it.
@@ -170,6 +211,150 @@ inline void to_fix_order_rejected_limit(protocol::Writer& out, std::string_view 
     out.put(Tag::Symbol, protocol::field(m, Tag::Symbol));
     out.put(Tag::TimeInForce, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"16"});
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+}
+
+// NewOrderSingle -> ExecutionReport  (OdxSecurityToken.Ipc.Transforms.xml: fix_invalid_quantity)
+inline void to_fix_invalid_quantity(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::AvgPx, std::string_view{"0"});
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, std::string_view{"0"});
+    out.put(Tag::ExecID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, protocol::field(m, Tag::OrderQty));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, protocol::field(m, Tag::OrdType));
+    if (!protocol::field(m, Tag::Price).empty()) { out.put(Tag::Price, protocol::field(m, Tag::Price)); }
+    out.put(Tag::Rule80A, std::string_view{"P"});
+    out.put(Tag::Side, protocol::field(m, Tag::Side));
+    out.put(Tag::Symbol, protocol::field(m, Tag::Symbol));
+    out.put(Tag::TimeInForce, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"13"});
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+}
+
+// NewOrderSingle -> ExecutionReport  (OdxSecurityToken.Ipc.Transforms.xml: fix_invalid_clordid)
+inline void to_fix_invalid_clordid(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::AvgPx, std::string_view{"0"});
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, std::string_view{"0"});
+    out.put(Tag::ExecID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, protocol::field(m, Tag::OrderQty));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, protocol::field(m, Tag::OrdType));
+    if (!protocol::field(m, Tag::Price).empty()) { out.put(Tag::Price, protocol::field(m, Tag::Price)); }
+    out.put(Tag::Rule80A, std::string_view{"P"});
+    out.put(Tag::Side, protocol::field(m, Tag::Side));
+    out.put(Tag::Symbol, protocol::field(m, Tag::Symbol));
+    out.put(Tag::TimeInForce, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"99"});
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+}
+
+// NewOrderSingle -> ExecutionReport  (OdxSecurityToken.Ipc.Transforms.xml: fix_invalid_account)
+inline void to_fix_invalid_account(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::AvgPx, std::string_view{"0"});
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, std::string_view{"0"});
+    out.put(Tag::ExecID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, protocol::field(m, Tag::OrderQty));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, protocol::field(m, Tag::OrdType));
+    if (!protocol::field(m, Tag::Price).empty()) { out.put(Tag::Price, protocol::field(m, Tag::Price)); }
+    out.put(Tag::Rule80A, std::string_view{"P"});
+    out.put(Tag::Side, protocol::field(m, Tag::Side));
+    out.put(Tag::Symbol, protocol::field(m, Tag::Symbol));
+    out.put(Tag::TimeInForce, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"99"});
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+}
+
+// NewOrderSingle -> ExecutionReport  (OdxSecurityToken.Ipc.Transforms.xml: fix_invalid_price)
+inline void to_fix_invalid_price(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::AvgPx, std::string_view{"0"});
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, std::string_view{"0"});
+    out.put(Tag::ExecID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, protocol::field(m, Tag::OrderQty));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, protocol::field(m, Tag::OrdType));
+    if (!protocol::field(m, Tag::Price).empty()) { out.put(Tag::Price, protocol::field(m, Tag::Price)); }
+    out.put(Tag::Rule80A, std::string_view{"P"});
+    out.put(Tag::Side, protocol::field(m, Tag::Side));
+    out.put(Tag::Symbol, protocol::field(m, Tag::Symbol));
+    out.put(Tag::TimeInForce, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"99"});
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+}
+
+// NewOrderSingle -> ExecutionReport  (OdxSecurityToken.Ipc.Transforms.xml: fix_invalid_symbol)
+inline void to_fix_invalid_symbol(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::AvgPx, std::string_view{"0"});
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, std::string_view{"0"});
+    out.put(Tag::ExecID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, protocol::field(m, Tag::OrderQty));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, protocol::field(m, Tag::OrdType));
+    if (!protocol::field(m, Tag::Price).empty()) { out.put(Tag::Price, protocol::field(m, Tag::Price)); }
+    out.put(Tag::Rule80A, std::string_view{"P"});
+    out.put(Tag::Side, protocol::field(m, Tag::Side));
+    out.put(Tag::Symbol, protocol::field(m, Tag::Symbol));
+    out.put(Tag::TimeInForce, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"99"});
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+}
+
+// NewOrderSingle -> ExecutionReport  (OdxSecurityToken.Ipc.Transforms.xml: fix_invalid_security_id)
+inline void to_fix_invalid_security_id(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put(Tag::AvgPx, std::string_view{"0"});
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, std::string_view{"0"});
+    out.put(Tag::ExecID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderQty, protocol::field(m, Tag::OrderQty));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, protocol::field(m, Tag::OrdType));
+    if (!protocol::field(m, Tag::Price).empty()) { out.put(Tag::Price, protocol::field(m, Tag::Price)); }
+    out.put(Tag::Rule80A, std::string_view{"P"});
+    out.put(Tag::Side, protocol::field(m, Tag::Side));
+    out.put(Tag::Symbol, protocol::field(m, Tag::Symbol));
+    out.put(Tag::TimeInForce, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"99"});
     out.put(Tag::ExecType, std::string_view{"8"});
     out.put(Tag::LeavesQty, std::string_view{"0"});
 }
@@ -520,6 +705,27 @@ private:
         const auto now = clock_();
 
         if (type == "D") {   // NewOrderSingle: fix_new_order
+            const auto rejected = [&](auto&& report, std::string_view kind) {
+                Order order{};
+                order.id = numbered();
+                order.reference = std::string(protocol::field(m, Tag::ClOrdID));
+                order.account = account_;
+                order.requested = order.reference;
+                order.entered_ord_type = std::string(protocol::field(m, Tag::OrdType));
+                order.entered_price = std::string(protocol::field(m, Tag::Price));
+                order.entered_side = std::string(protocol::field(m, Tag::Side));
+                order.entered_symbol = std::string(protocol::field(m, Tag::Symbol));
+                const auto ipc = to_fix_new_order(m, order);
+                order.remaining = ipc.quantity.get().value();
+                order.quantity = order.remaining;
+                respond(kind, [&](protocol::Writer& out) { report(out, order); }, now);
+            };
+            if (!number_in(protocol::field(m, Tag::OrderQty), 0, 999999999)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_quantity(out, m, order, now); }, "8"); return; }
+            if (!text_length(protocol::field(m, Tag::ClOrdID), 1, 32)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_clordid(out, m, order, now); }, "8"); return; }
+            if (!text_length(protocol::field(m, Tag::Account), 1, 60)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_account(out, m, order, now); }, "8"); return; }
+            if (!(number_in(protocol::field(m, Tag::Price), 0, 21474836.46) && number_decimals(protocol::field(m, Tag::Price), 2))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_price(out, m, order, now); }, "8"); return; }
+            if (!text_length(protocol::field(m, Tag::Symbol), 1, 12)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_symbol(out, m, order, now); }, "8"); return; }
+            if (!text_length(protocol::field(m, Tag::SecurityID), 1, 12)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_security_id(out, m, order, now); }, "8"); return; }
             Order order{ numbered(), std::string(protocol::field(m, Tag::ClOrdID)), 0, account_, {}, {}, {}, {}, 0, {}, {} };
             auto ipc = to_fix_new_order(m, order);
             order.remaining = ipc.quantity.get().value();

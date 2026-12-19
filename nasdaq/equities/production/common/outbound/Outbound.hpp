@@ -393,7 +393,7 @@ private:
 
     // Is a Trade's Auction code a fill of an uncross: one of the crosses an uncross ends, or an imbalance-only order's offset in one.
     static bool uncrossing(char auction) {
-        return auction == 'O' || auction == 'I' || auction == 'C' || auction == 'M' || auction == 'L';
+        return auction == 'O' || auction == 'I' || auction == 'R' || auction == 'C' || auction == 'M' || auction == 'L';
     }
 
     Tell  tell_;

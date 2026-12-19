@@ -2,12 +2,9 @@
 
 [![Build](https://github.com/Open-Markets-Initiative/omi-cpp-exchanges/actions/workflows/build.yml/badge.svg)](https://github.com/Open-Markets-Initiative/omi-cpp-exchanges/actions/workflows/build.yml)
 
-[![Omi](https://github.com/Open-Markets-Initiative/Directory/blob/main/About/Images/Logo.png)](https://github.com/Open-Markets-Initiative/Directory)
-
-**Beta**: this repository is an early release - interfaces, generated layouts, and
-protocols are still evolving and may change without notice.
-
 Omi C++ exchanges provide generated exchange simulators for common market data and order entry protocols.
+
+Useful? A star on [this repository](https://github.com/Open-Markets-Initiative/omi-cpp-exchanges "Omi C++ Exchanges") helps others find these simulators.
 
 Each simulator is a standalone C++ project: an order-entry gateway, a price-time matching engine -
 trading continuously, or running the venue's trading day - market data feed publishers, the replay
@@ -37,7 +34,8 @@ carries it.
 | Odx Security Token Complete | [odx/securitytoken/complete](odx/securitytoken/complete) | Trading day | process, system, distributed |
 | Odx Security Token Open | [odx/securitytoken/open](odx/securitytoken/open) | Trading day | process, system, distributed |
 
-Each simulator's own ReadMe lists every protocol it speaks with its participants and the role it speaks it in.
+Each simulator's own ReadMe says how to build and run it, lists every protocol it speaks with its participants and
+the role it speaks it in, and links its documentation.
 
 ## Protocols
 
@@ -50,86 +48,14 @@ Each one's ReadMe lists every protocol and version, what each holds and which si
 Requirements: C++20, CMake 3.28+, Boost 1.82+
 
 Everything at once - the root CMakeLists.txt builds each exchange and replay in the build of its
-own that the lines after it use:
+own:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ```
 
-Or one at a time:
-
-```bash
-cmake -S iex/equities/basic -B build/iex/equities/basic -DCMAKE_BUILD_TYPE=Release
-cmake --build build/iex/equities/basic --parallel
-cmake -S iex/equities/complete -B build/iex/equities/complete -DCMAKE_BUILD_TYPE=Release
-cmake --build build/iex/equities/complete --parallel
-cmake -S iex/equities/open -B build/iex/equities/open -DCMAKE_BUILD_TYPE=Release
-cmake --build build/iex/equities/open --parallel
-cmake -S iex/equities/production -B build/iex/equities/production -DCMAKE_BUILD_TYPE=Release
-cmake --build build/iex/equities/production --parallel
-cmake -S nasdaq/equities/basic -B build/nasdaq/equities/basic -DCMAKE_BUILD_TYPE=Release
-cmake --build build/nasdaq/equities/basic --parallel
-cmake -S nasdaq/equities/complete -B build/nasdaq/equities/complete -DCMAKE_BUILD_TYPE=Release
-cmake --build build/nasdaq/equities/complete --parallel
-cmake -S nasdaq/equities/open -B build/nasdaq/equities/open -DCMAKE_BUILD_TYPE=Release
-cmake --build build/nasdaq/equities/open --parallel
-cmake -S nasdaq/equities/production -B build/nasdaq/equities/production -DCMAKE_BUILD_TYPE=Release
-cmake --build build/nasdaq/equities/production --parallel
-cmake -S nse/fo/v20260907/basic -B build/nse/fo/v20260907/basic -DCMAKE_BUILD_TYPE=Release
-cmake --build build/nse/fo/v20260907/basic --parallel
-cmake -S nse/fo/v20260907/complete -B build/nse/fo/v20260907/complete -DCMAKE_BUILD_TYPE=Release
-cmake --build build/nse/fo/v20260907/complete --parallel
-cmake -S nse/fo/v20260907/open -B build/nse/fo/v20260907/open -DCMAKE_BUILD_TYPE=Release
-cmake --build build/nse/fo/v20260907/open --parallel
-cmake -S odx/equities/complete -B build/odx/equities/complete -DCMAKE_BUILD_TYPE=Release
-cmake --build build/odx/equities/complete --parallel
-cmake -S odx/equities/open -B build/odx/equities/open -DCMAKE_BUILD_TYPE=Release
-cmake --build build/odx/equities/open --parallel
-cmake -S odx/securitytoken/complete -B build/odx/securitytoken/complete -DCMAKE_BUILD_TYPE=Release
-cmake --build build/odx/securitytoken/complete --parallel
-cmake -S odx/securitytoken/open -B build/odx/securitytoken/open -DCMAKE_BUILD_TYPE=Release
-cmake --build build/odx/securitytoken/open --parallel
-```
-
-## Run
-
-```bash
-./build/iex/equities/basic/iex_simulator    # endpoints from iex/equities/basic/simulator.ini (--config <file> to override)
-./build/iex/equities/basic/simulator_tests    # Boost.Test suite
-./build/iex/equities/complete/iex_simulator    # endpoints from iex/equities/complete/simulator.ini (--config <file> to override)
-./build/iex/equities/complete/simulator_tests    # Boost.Test suite
-./build/iex/equities/open/iex_simulator    # endpoints from iex/equities/open/simulator.ini (--config <file> to override)
-./build/iex/equities/open/simulator_tests    # Boost.Test suite
-./build/iex/equities/production/iex_simulator    # endpoints from iex/equities/production/simulator.ini (--config <file> to override)
-./build/iex/equities/production/simulator_tests    # Boost.Test suite
-./build/nasdaq/equities/basic/nasdaq_simulator    # endpoints from nasdaq/equities/basic/simulator.ini (--config <file> to override)
-./build/nasdaq/equities/basic/simulator_tests    # Boost.Test suite
-./build/nasdaq/equities/complete/nasdaq_simulator    # endpoints from nasdaq/equities/complete/simulator.ini (--config <file> to override)
-./build/nasdaq/equities/complete/simulator_tests    # Boost.Test suite
-./build/nasdaq/equities/open/nasdaq_simulator    # endpoints from nasdaq/equities/open/simulator.ini (--config <file> to override)
-./build/nasdaq/equities/open/simulator_tests    # Boost.Test suite
-./build/nasdaq/equities/production/nasdaq_simulator    # endpoints from nasdaq/equities/production/simulator.ini (--config <file> to override)
-./build/nasdaq/equities/production/simulator_tests    # Boost.Test suite
-./build/nse/fo/v20260907/basic/nse_simulator    # endpoints from nse/fo/v20260907/basic/simulator.ini (--config <file> to override)
-./build/nse/fo/v20260907/basic/simulator_tests    # Boost.Test suite
-./build/nse/fo/v20260907/complete/nse_simulator    # endpoints from nse/fo/v20260907/complete/simulator.ini (--config <file> to override)
-./build/nse/fo/v20260907/complete/simulator_tests    # Boost.Test suite
-./build/nse/fo/v20260907/open/nse_simulator    # endpoints from nse/fo/v20260907/open/simulator.ini (--config <file> to override)
-./build/nse/fo/v20260907/open/simulator_tests    # Boost.Test suite
-./build/odx/equities/complete/odx_simulator    # endpoints from odx/equities/complete/simulator.ini (--config <file> to override)
-./build/odx/equities/complete/simulator_tests    # Boost.Test suite
-./build/odx/equities/open/odx_simulator    # endpoints from odx/equities/open/simulator.ini (--config <file> to override)
-./build/odx/equities/open/simulator_tests    # Boost.Test suite
-./build/odx/securitytoken/complete/odx_simulator    # endpoints from odx/securitytoken/complete/simulator.ini (--config <file> to override)
-./build/odx/securitytoken/complete/simulator_tests    # Boost.Test suite
-./build/odx/securitytoken/open/odx_simulator    # endpoints from odx/securitytoken/open/simulator.ini (--config <file> to override)
-./build/odx/securitytoken/open/simulator_tests    # Boost.Test suite
-```
-
-Runtime endpoints (IPs/ports for the order-entry gateway, feed multicast groups, and
-snapshot servers) are read from each exchange's simulator.ini at process start; edit and
-restart to repoint connections, no regeneration required.
+Or one simulator on its own, from its directory, as its ReadMe says.
 
 ## Three ways to run a venue
 
@@ -147,5 +73,27 @@ The latency lab is a repository of its own, `omi-latency-lab`, generated from th
 declarations: it reads a capture of a venue running in containers through the venue's own
 address table and framing, and reports the matching engine, the fan out, the feed and each
 trader's own turn as percentiles, as plots and on a page. The exchanges carry nothing of it.
+
+## Development
+
+Updates are greatly appreciated; however, this entire repository is source generated...including the words you
+are reading right now. If you wish to suggest updates, the recommended process is to create an issue with the
+changes and an explanation. Time permitting, we will update the declarations and regenerate.
+
+## Testing
+
+Every simulator carries its own tests, which the repository's build runs on every push to main. Please report any
+simulator error as an [issue](https://github.com/Open-Markets-Initiative/omi-cpp-exchanges/issues "Omi C++ Exchanges Issues"). Include the simulator, what it was sent,
+what it answered, and what the venue's specification says it should have; a link to that specification, or its pdf,
+helps.
+
+## Open Markets Initiative
+
+[![Omi](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/blob/main/About/Images/Logo.png)](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative)
+
+The Open Markets Initiative (Omi) is a group of technologists dedicated to enhancing the stability of electronic
+financial markets using modern development methods.
+
+Other generated code can be found at [Omi Projects](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/tree/main/Projects "Open Markets Initiative Projects"); for Omi rules and regulations, see [Omi Directory](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative "Open Markets Initiative Directory").
 
 Any questions, comments or requests: Open-Markets-Initiative@outlook.com

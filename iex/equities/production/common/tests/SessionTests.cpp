@@ -25,7 +25,7 @@
 
 // The session tests of Iex.IexEquities.Equities.Complete.Fix.Gateway, as Iex.IexEquities.Equities.Complete.Fix.Gateway.Session.Verification publishes them: each a test of a rule
 // Iex.IexEquities.Fix states, run against the venue's Fix gateway with the test as its client.
-// Compiled against Iex.IexEquities.OrderEntry.Fix.v3.12 (sha256:f19c6e24), Iex.IexEquities.Fix (sha256:f21aa889).
+// Compiled against Iex.IexEquities.OrderEntry.Fix.v3.12 (sha256:b663a7e5), Iex.IexEquities.Fix (sha256:f21aa889).
 namespace fix_session {
 
 namespace protocol = ::iexequities::order_entry;

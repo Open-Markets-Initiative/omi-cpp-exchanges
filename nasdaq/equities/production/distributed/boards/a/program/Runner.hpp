@@ -52,6 +52,7 @@ struct Runner {
 
         matching::engine_place = 1;   // its place among the venue's engines, in each id it makes
         sim::components::Engine<decltype(emit), sim::boarda_instruments> engine(emit, trades);
+        engine.rule(cfg);   // its trading rules, as the venue's settings give them
         engine.dump(cfg.book_dump.empty() ? cfg.book_dump : cfg.book_dump + ".boarda");   // its own book, also written out where the settings name a file: this engine's own
 
         std::printf("nasdaq-boarda: matching, 1 in, 1 out\n");

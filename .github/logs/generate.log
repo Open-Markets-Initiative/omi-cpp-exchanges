@@ -18,4 +18,4 @@ Generate Omi C++ Exchanges GitHub Repository
   Exchange:   Odx Equities Open
   Exchange:   Odx Security Token Complete
   Exchange:   Odx Security Token Open
-  Done:         9038 generated files across 15 simulators of 5 exchanges and 0 replays + ReadMe.md + CMakeLists.txt + .github/workflows/build.yml
+  Done:         9042 generated files across 15 simulators of 5 exchanges and 0 replays + ReadMe.md + CMakeLists.txt + .github/workflows/build.yml

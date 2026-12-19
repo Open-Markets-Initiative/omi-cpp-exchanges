@@ -1,3 +1,5 @@
+[![Nasdaq](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/blob/main/Organizations/Nasdaq/Images/Logo.png)](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/tree/main/Organizations/Nasdaq)
+
 # Nasdaq Stock Market Open Simulator
 
 Generated exchange simulator for Nasdaq Stock Market Open: the order-entry gateways it names, each admitting the clients naming it, an always open price-time matching engine,

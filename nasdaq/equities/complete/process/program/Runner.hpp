@@ -811,6 +811,7 @@ struct Runner {
         // The engine component, built the same way the per-component binaries build it:
         // what it matches is its own, and where its events go is whatever emit it was handed.
         sim::components::Engine<decltype(event_emit), sim::instruments> engine_component(event_emit, trades);
+        engine_component.rule(cfg);   // its trading rules, as the venue's settings give them
         engine_component.dump(cfg.book_dump);
         // The venue's market operations: what its supervisor asks - a match broken - put in order with the
         // orders bound for the engine, on a link of its own to its sequencer. A served venue listens for the

@@ -559,7 +559,7 @@ inline protocol::order_executed_message to_ouch_executed_resting(const ipc_ns::t
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'P': return '2'; case 'R': return 'A'; case 'A': return 'A'; case 'C': return 'A'; default: return value; } }(static_cast<char>(m.market_session.get().value()))));
-    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
+    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'R' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'K'; case 'R': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
     out.fields.match_number.set(m.execution_id.get().value());
     return out;
 }
@@ -574,7 +574,7 @@ inline protocol::order_executed_message to_ouch_executed_resting_improving(const
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'P': return '5'; case 'R': return '7'; case 'A': return 'A'; case 'C': return 'A'; default: return value; } }(static_cast<char>(m.market_session.get().value()))));
-    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
+    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'R' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'K'; case 'R': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
     out.fields.match_number.set(m.execution_id.get().value());
     return out;
 }
@@ -589,7 +589,7 @@ inline protocol::order_executed_message to_ouch_executed_resting_retail(const ip
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'P': return '2'; case 'R': return 'e'; case 'A': return 'e'; case 'C': return 'e'; default: return value; } }(static_cast<char>(m.market_session.get().value()))));
-    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
+    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'R' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'K'; case 'R': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
     out.fields.match_number.set(m.execution_id.get().value());
     return out;
 }
@@ -604,7 +604,7 @@ inline protocol::order_executed_message to_ouch_executed_hidden(const ipc_ns::tr
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'P': return '9'; case 'R': return 'J'; case 'A': return 'J'; case 'C': return 'J'; default: return value; } }(static_cast<char>(m.market_session.get().value()))));
-    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
+    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'R' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'K'; case 'R': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
     out.fields.match_number.set(m.execution_id.get().value());
     return out;
 }
@@ -619,7 +619,7 @@ inline protocol::order_executed_message to_ouch_executed_reserve(const ipc_ns::t
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'P': return '9'; case 'R': return 'u'; case 'A': return 'u'; case 'C': return 'u'; default: return value; } }(static_cast<char>(m.market_session.get().value()))));
-    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
+    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'R' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'K'; case 'R': return 'H'; case 'C': return 'C'; case 'M': return 'M'; case 'L': return 'L'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
     out.fields.match_number.set(m.execution_id.get().value());
     return out;
 }
@@ -648,7 +648,7 @@ inline protocol::order_executed_message to_ouch_executed_aggressor(const ipc_ns:
     out.fields.quantity.set(m.quantity.get().value());
     out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(m.price.get().value_or(2147483647)));
     out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'P': return '3'; case 'R': return 'R'; case 'A': return 'R'; case 'C': return 'R'; default: return value; } }(static_cast<char>(m.market_session.get().value()))));
-    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'H'; case 'C': return 'C'; case 'M': return 'O'; case 'L': return 'C'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
+    if (static_cast<char>(m.auction.get().value()) == 'A' || static_cast<char>(m.auction.get().value()) == 'E' || static_cast<char>(m.auction.get().value()) == 'O' || static_cast<char>(m.auction.get().value()) == 'I' || static_cast<char>(m.auction.get().value()) == 'R' || static_cast<char>(m.auction.get().value()) == 'C' || static_cast<char>(m.auction.get().value()) == 'M' || static_cast<char>(m.auction.get().value()) == 'L') out.fields.liquidity_flag.set(static_cast<value_of<decltype(out.fields.liquidity_flag)>>([](char value) { switch (value) { case 'A': return 'i'; case 'E': return 'n'; case 'O': return 'O'; case 'I': return 'K'; case 'R': return 'H'; case 'C': return 'C'; case 'M': return 'O'; case 'L': return 'C'; default: return 'i'; } }(static_cast<char>(m.auction.get().value()))));
     out.fields.match_number.set(m.aggressor_execution_id.get().value());
     return out;
 }
@@ -871,9 +871,9 @@ inline protocol::canceled_message to_ouch_eliminated_market(const ipc_ns::order_
     (void)order;
     protocol::canceled_message out{};
     out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
-    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>('Z'));
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
     out.fields.quantity.set(m.quantity.get().value());
+    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>([](char value) { switch (value) { case 'D': return 'D'; default: return 'Z'; } }(static_cast<char>(m.elimination_reason.get().value()))));
     return out;
 }
 
@@ -883,9 +883,9 @@ inline protocol::canceled_message to_ouch_expired(const ipc_ns::order_eliminated
     (void)order;
     protocol::canceled_message out{};
     out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
-    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>('T'));
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
     out.fields.quantity.set(m.quantity.get().value());
+    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>([](char value) { switch (value) { case 'D': return 'D'; default: return 'T'; } }(static_cast<char>(m.elimination_reason.get().value()))));
     return out;
 }
 
@@ -895,9 +895,9 @@ inline protocol::canceled_message to_ouch_expired_extended(const ipc_ns::order_e
     (void)order;
     protocol::canceled_message out{};
     out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
-    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>('T'));
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
     out.fields.quantity.set(m.quantity.get().value());
+    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>([](char value) { switch (value) { case 'D': return 'D'; default: return 'T'; } }(static_cast<char>(m.elimination_reason.get().value()))));
     return out;
 }
 
@@ -907,9 +907,9 @@ inline protocol::canceled_message to_ouch_expired_timed(const ipc_ns::order_elim
     (void)order;
     protocol::canceled_message out{};
     out.fields.user_ref_num.set(static_cast<value_of<decltype(out.fields.user_ref_num)>>(order.reference));
-    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>('T'));
     out.fields.timestamp.set(nanoseconds_since_midnight(m.timestamp.get().value(), new_york()));
     out.fields.quantity.set(m.quantity.get().value());
+    out.fields.cancel_order_reason.set(static_cast<value_of<decltype(out.fields.cancel_order_reason)>>([](char value) { switch (value) { case 'D': return 'D'; default: return 'T'; } }(static_cast<char>(m.elimination_reason.get().value()))));
     return out;
 }
 

@@ -157,6 +157,9 @@ public:
             std::printf("INSTRUMENT %.*s is none this engine trades: not said on\n", static_cast<int>(instrument.size()), instrument.data());
             return;
         }
+        // Its listing's tier and previous close, which its book's price bands' Percentage Parameter is chosen by, and the
+        // prices that parameter is chosen and capped by and its bands rounded to, in the book's units (Trade.PriceBandSource OwnTrades).
+        book_.band_listed(static_cast<std::int64_t>(static_cast<char>(m->luld_tier.get().value()) == '1' ? 1LL : static_cast<char>(m->luld_tier.get().value()) == '2' ? 2LL : 0LL), static_cast<std::int64_t>(m->reference.get().value()), 30000LL, 7500LL, 1500LL, 100LL);
         emit_(message.data(), message.size());
     }
 
@@ -164,6 +167,7 @@ public:
 private:
     void matched(const matching::Trade& trade) {
         trades_.fetch_add(1, std::memory_order_relaxed);
+        book_.band_traded(trade.price);   // a price its book's price bands' reference is the mean of
                   noted(trade);   // what it takes of an order not yet acknowledged
         std::printf("TRADE aggressor=%llu resting=%llu px=%lld qty=%llu\n",
                     (unsigned long long)trade.aggressor_id, (unsigned long long)trade.resting_id,

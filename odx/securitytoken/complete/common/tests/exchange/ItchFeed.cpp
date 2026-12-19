@@ -7,7 +7,7 @@
 // transform itch_system_event: DayStartsAndEndsWithSystemEvents
 // Says (transform itch_system_event): An event of the day is a System Event, whose Group is "Blank = system wide event"
 BOOST_AUTO_TEST_CASE(VerifyItchSystemEventDayStartsAndEndsWithSystemEvents) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -62,7 +62,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchSystemEventDayStartsAndEndsWithSystemEvents) {
 // transform itch_trading_state: TradingStateSpinAnnouncesTheOrderbookTrading
 // Says (transform itch_system_event): an orderbook's trading state is its Trading State, under the orderbook's group
 BOOST_AUTO_TEST_CASE(VerifyItchTradingStateTradingStateSpinAnnouncesTheOrderbookTrading) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -85,7 +85,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchTradingStateTradingStateSpinAnnouncesTheOrderbook
 // transform itch_order_book_state: OrderBookStateNamesEachPeriodOfTheDay
 // Says (transform itch_system_event): The period of START's day an orderbook is in is its Order Book State, whose State Name is the period's name in words
 BOOST_AUTO_TEST_CASE(VerifyItchOrderBookStateOrderBookStateNamesEachPeriodOfTheDay) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -184,7 +184,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchOrderBookStateOrderBookStateNamesEachPeriodOfTheD
 // transform itch_price_tick_size: TickSizesArePublishedRowByRow
 // Says (transform itch_price_tick_size): the Price Tick Size Message, "used to communicate tick size information for a given price range", once per row of each table
 BOOST_AUTO_TEST_CASE(VerifyItchPriceTickSizeTickSizesArePublishedRowByRow) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -232,7 +232,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchPriceTickSizeTickSizesArePublishedRowByRow) {
 // Says (transform itch_price_tick_size): the Orderbook Directory Message, "used to disseminate orderbook information for all active orderbooks"
 // Judgement (transform itch_price_tick_size): The Exchange Symbol is the orderbook's own
 BOOST_AUTO_TEST_CASE(VerifyItchOrderbookDirectoryOrderbookDirectoryListsTheOrderbook) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -264,7 +264,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchOrderbookDirectoryOrderbookDirectoryListsTheOrder
 // transform itch_orderbook_directory: OrderbookDirectoryPublishesTheDaysPriceLimits
 // Says (transform itch_price_tick_size): Its Upper and Lower Price Limit are the day's, as the start-of-day announcement carries them
 BOOST_AUTO_TEST_CASE(VerifyItchOrderbookDirectoryOrderbookDirectoryPublishesTheDaysPriceLimits) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -363,7 +363,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchOrderbookDirectoryOrderbookDirectoryPublishesTheD
 // transform itch_order_added: RestingOrderIsAnOrderAdded
 // Says (transform itch_order_added): A resting order is an Order Added: "a new order has been accepted by the ODX PTS execution system and was added to the book".
 BOOST_AUTO_TEST_CASE(VerifyItchOrderAddedRestingOrderIsAnOrderAdded) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -408,7 +408,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchOrderAddedRestingOrderIsAnOrderAdded) {
 // transform itch_order_deleted: CanceledOrderIsAnOrderDeleted
 // Says (transform itch_order_deleted): A canceled resting order leaves the book: "sent whenever an order in the book has been cancelled".
 BOOST_AUTO_TEST_CASE(VerifyItchOrderDeletedCanceledOrderIsAnOrderDeleted) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -453,7 +453,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchOrderDeletedCanceledOrderIsAnOrderDeleted) {
 // transform itch_crossed_sell: ItayoseFillExecutesBothOrdersAtTheCross
 // Says (transform itch_crossed_sell): one Order Executed with Price for the sell and one for the buy, under one match number, at the price the auction crossed at, each Occurred as Cross Y
 BOOST_AUTO_TEST_CASE(VerifyItchCrossedSellItayoseFillExecutesBothOrdersAtTheCross) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -523,7 +523,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchCrossedSellItayoseFillExecutesBothOrdersAtTheCros
 // Says (transform itch_equilibrium_price): Equilibrium Price Update, "sent during Pre-Open, Pre-Open NCP, Pre-Close or Pre-Close NCP periods ... to inform the market the potential crossing price"
 // Says (transform itch_equilibrium_crossed): "After the crossing completed, equilibrium price is sent with 7FFFFFFF hex."
 BOOST_AUTO_TEST_CASE(VerifyItchEquilibriumPriceEquilibriumPriceIsWhatTheItayoseWouldCrossAt) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -592,7 +592,7 @@ BOOST_AUTO_TEST_CASE(VerifyItchEquilibriumPriceEquilibriumPriceIsWhatTheItayoseW
 // transform itch_order_expired: ExpiredOrderIsAnOrderDeleted
 // Judgement (transform itch_order_expired): leaves the book as a canceled one does: ITCH 1.2 has no expiry message
 BOOST_AUTO_TEST_CASE(VerifyItchOrderExpiredExpiredOrderIsAnOrderDeleted) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};

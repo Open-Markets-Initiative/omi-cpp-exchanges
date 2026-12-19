@@ -96,6 +96,8 @@ struct RuntimeConfig {
     // Those resolved, once, as the venue starts: the seconds each change is asked for, and whether it is off.
     std::array<int, 20> day_at{};
     std::array<bool, 20> day_off{};
+    int price_band_window_seconds;   // the seconds the reference is the mean of the book's trades over
+    int price_band_hold_seconds;   // the least seconds a reference stands before it moves
     // Where a served venue keeps what carries its day on when it is started again.
     std::string restart_journal;   // every message its sequencer put in order
     std::string restart_day;   // when its day started
@@ -416,6 +418,8 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("schedule.close", po::value<std::string>(&c.day_given[17])->default_value("270"))
         ("schedule.extendedtradingcloseend", po::value<std::string>(&c.day_given[18])->default_value("275"))
         ("schedule.end", po::value<std::string>(&c.day_given[19])->default_value("300"))
+        ("price-bands.window-seconds", po::value<int>(&c.price_band_window_seconds)->default_value(300))
+        ("price-bands.hold-seconds", po::value<int>(&c.price_band_hold_seconds)->default_value(30))
         ("clock.tick-milliseconds", po::value<int>(&c.clock_tick_milliseconds)->default_value(1000))
         ("restart.journal", po::value<std::string>(&c.restart_journal)->default_value("sequencer.journal"))
         ("restart.day", po::value<std::string>(&c.restart_day)->default_value("day.started"))

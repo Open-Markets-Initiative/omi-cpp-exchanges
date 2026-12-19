@@ -7,7 +7,7 @@
 // transform fix_filled_resting: OrdersAreCollectedUntilTheItayose
 // Says (transform fix_filled_resting): an order a session takes is collected, not crossed
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingOrdersAreCollectedUntilTheItayose) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -91,7 +91,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingOrdersAreCollectedUntilTheItayose) {
 // Says (transform fix_filled_resting): All of it crosses at one price, the 制度要綱's Conditions 1 to 5
 // Says (transform fix_filled_resting): the price where buy and sell meet that executes the most
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesWhereTheMostExecutes) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -192,7 +192,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesWhereTheMostExecutes) {
 // transform fix_filled_resting: ItayoseCrossesWhereTheLeastIsLeftOver
 // Says (transform fix_filled_resting): then the least difference between the cumulative sell and buy quantities
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesWhereTheLeastIsLeftOver) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -276,7 +276,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesWhereTheLeastIsLeftOver
 // transform fix_filled_resting: ItayoseCrossesLowestWhereSellsAreLeftOver
 // Says (transform fix_filled_resting): then the lowest such price where the difference is sells
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesLowestWhereSellsAreLeftOver) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -348,7 +348,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesLowestWhereSellsAreLeft
 // transform fix_filled_resting: ItayoseCrossesHighestWhereBuysAreLeftOver
 // Says (transform fix_filled_resting): the highest where it is buys
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesHighestWhereBuysAreLeftOver) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -421,7 +421,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesHighestWhereBuysAreLeft
 // Says (transform fix_filled_resting): else the base price itself
 // Says (transform fix_filled_resting): The base price is the orderbook's reference.
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesAtTheBasePriceTheBookStraddles) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -493,7 +493,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesAtTheBasePriceTheBookSt
 // transform fix_filled_resting: ItayoseCrossesLowestWhereAllPricesAreAboveTheBase
 // Says (transform fix_filled_resting): the lowest if all are above
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesLowestWhereAllPricesAreAboveTheBase) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -565,7 +565,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseCrossesLowestWhereAllPricesAre
 // transform fix_filled_resting: MarketOrdersAloneCrossAtTheBasePrice
 // Says (transform fix_filled_resting): With no limit order at all, the base price.
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingMarketOrdersAloneCrossAtTheBasePrice) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -637,7 +637,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingMarketOrdersAloneCrossAtTheBasePrice)
 // transform fix_filled_resting: ItayoseFillsByPriceThenTimePriority
 // Says (transform fix_filled_resting): price priority then time priority
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseFillsByPriceThenTimePriority) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -742,7 +742,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingItayoseFillsByPriceThenTimePriority) 
 // transform fix_filled_resting: BasePriceIsTheDayBeforesLastTrade
 // Says (transform fix_filled_resting): From the next day it is the last price the day before traded at
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingBasePriceIsTheDayBeforesLastTrade) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -891,7 +891,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingBasePriceIsTheDayBeforesLastTrade) {
 // transform fix_filled_resting: BasePriceCarriesOverADayWithoutATrade
 // Says (transform fix_filled_resting): and the day before's base where it did not trade
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingBasePriceCarriesOverADayWithoutATrade) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -1007,7 +1007,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingBasePriceCarriesOverADayWithoutATrade
 // transform fix_filled_resting: UntradedBaseIsTheLimitsMidpoint
 // Says (transform fix_filled_resting): where it did not trade, the price the orders it left give
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseIsTheLimitsMidpoint) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -1147,7 +1147,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseIsTheLimitsMidpoint) {
 // transform fix_filled_resting: UntradedBaseIsTheMidpointNearerTheBase
 // Says (transform fix_filled_resting): where it did not trade, the price the orders it left give
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseIsTheMidpointNearerTheBase) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -1287,7 +1287,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseIsTheMidpointNearerTheBas
 // transform fix_filled_resting: UntradedBaseIsTheLimitNearerTheBaseATickApart
 // Says (transform fix_filled_resting): where it did not trade, the price the orders it left give
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseIsTheLimitNearerTheBaseATickApart) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -1428,7 +1428,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseIsTheLimitNearerTheBaseAT
 // Says (transform fix_filled_resting): where it did not trade, the price the orders it left give
 // Says (transform fix_filled_resting): held within 100 ticks of its base
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfSellsAloneIsCapped) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -1569,7 +1569,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfSellsAloneIsCapped) {
 // Says (transform fix_filled_resting): where it did not trade, the price the orders it left give
 // Says (transform fix_filled_resting): held within 100 ticks of its base
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfBuysAloneIsCapped) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -1709,7 +1709,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfBuysAloneIsCapped) {
 // transform fix_filled_resting: UntradedBaseOfSellLimitsIsTheLowest
 // Says (transform fix_filled_resting): where it did not trade, the price the orders it left give
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfSellLimitsIsTheLowest) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -1849,7 +1849,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfSellLimitsIsTheLowest) 
 // transform fix_filled_resting: UntradedBaseOfBuyLimitsIsTheHighest
 // Says (transform fix_filled_resting): where it did not trade, the price the orders it left give
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfBuyLimitsIsTheHighest) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -1990,7 +1990,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfBuyLimitsIsTheHighest) 
 // Says (transform fix_filled_resting): where it did not trade, the price the orders it left give
 // Says (transform fix_filled_resting): held within 100 ticks of its base
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfMarketSellsIsCapped) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -2119,7 +2119,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfMarketSellsIsCapped) {
 // Says (transform fix_filled_resting): where it did not trade, the price the orders it left give
 // Says (transform fix_filled_resting): held within 100 ticks of its base
 BOOST_AUTO_TEST_CASE(VerifyFixFilledRestingUntradedBaseOfMarketBuysIsCapped) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};

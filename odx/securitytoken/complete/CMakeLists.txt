@@ -67,6 +67,7 @@ add_executable(exchange_tests
     common/tests/exchange/Fixture.cpp
     common/tests/exchange/SecurityTokenMatchingEngine1.cpp
     common/tests/exchange/SecurityTokenMatchingEngine2.cpp
+    common/tests/exchange/FixGateway.cpp
     common/tests/exchange/ItchFeed.cpp
 )
 target_include_directories(exchange_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})

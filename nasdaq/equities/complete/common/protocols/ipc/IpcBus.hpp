@@ -186,6 +186,9 @@ inline char offset_auctioned(matching::Cross cross) {
     return '?';
 }
 
+// And a fill in the cross releasing a halt held to no collar, which is the venue's Halt Cross too.
+inline constexpr char auctioned_released = 'R';
+
 // How long an order lives, by the code of its time in force, as the venue codes it; none for a code that means nothing to the engine yet.
 template <typename Code>
 constexpr std::optional<matching::Lifetime> lifetime_of(Code code) {
@@ -1025,7 +1028,7 @@ inline void emit_trade(Emit& emit, const matching::Trade& trade, std::string_vie
     m.aggressor_execution_id.set(aggressor_execution != 0 ? aggressor_execution : trade.match_id);
     m.price.set(trade.price);
     m.quantity.set(static_cast<std::uint32_t>(trade.qty));
-    m.auction.set(static_cast<std::remove_cvref_t<decltype(m.auction.get().value())>>(trade.offset ? offset_auctioned(trade.cross) : auctioned(trade.cross)));
+    m.auction.set(static_cast<std::remove_cvref_t<decltype(m.auction.get().value())>>(trade.released ? auctioned_released : trade.offset ? offset_auctioned(trade.cross) : auctioned(trade.cross)));
     m.resting_display.set(static_cast<std::remove_cvref_t<decltype(m.resting_display.get().value())>>(trade.resting_shown ? 'Y' : 'N'));
     m.aggressor_display.set(static_cast<std::remove_cvref_t<decltype(m.aggressor_display.get().value())>>(trade.aggressor_shown ? 'Y' : 'N'));
     m.resting_midpoint.set(static_cast<std::remove_cvref_t<decltype(m.resting_midpoint.get().value())>>(trade.resting_midpoint ? 'Y' : 'N'));
@@ -1064,7 +1067,7 @@ inline void emit_canceled(Emit& emit, const matching::Order& order, std::string_
     m.prevented_quantity.set(static_cast<std::remove_cvref_t<decltype(m.prevented_quantity.get().value())>>(order.prevented.qty));
     m.prevented_price.set(static_cast<std::remove_cvref_t<decltype(m.prevented_price.get().value())>>(order.prevented.price));
     m.prevented_strategy.set(static_cast<std::remove_cvref_t<decltype(m.prevented_strategy.get().value())>>(order.prevented.strategy));
-    m.elimination_reason.set(static_cast<std::remove_cvref_t<decltype(m.elimination_reason.get().value())>>(order.eliminated == matching::Elimination::Halt ? 'H' : order.eliminated == matching::Elimination::Protection ? 'X' : order.eliminated == matching::Elimination::Pegging ? 'Z' : order.eliminated == matching::Elimination::Withdrawn ? 'S' : order.eliminated == matching::Elimination::ShortSale ? 'D' : 'N'));
+    m.elimination_reason.set(static_cast<std::remove_cvref_t<decltype(m.elimination_reason.get().value())>>(order.eliminated == matching::Elimination::Halt ? 'H' : order.eliminated == matching::Elimination::Protection ? 'X' : order.eliminated == matching::Elimination::Pegging ? 'Z' : order.eliminated == matching::Elimination::Withdrawn ? 'S' : order.eliminated == matching::Elimination::Band ? 'D' : order.eliminated == matching::Elimination::ShortSale ? 'D' : 'N'));
     detail_ipc::emit_framed(emit, IpcType::OrderCanceled, m);
 }
 
@@ -1091,7 +1094,7 @@ inline void emit_eliminated(Emit& emit, const matching::Order& order, std::strin
     m.quantity.set(static_cast<std::uint32_t>(order.qty));
     m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.shown ? 'Y' : 'N'));
     m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>(order.lifetime == matching::Lifetime::Session ? '0' : order.lifetime == matching::Lifetime::Immediate ? '3' : order.lifetime == matching::Lifetime::Extended ? '5' : '6'));
-    m.elimination_reason.set(static_cast<std::remove_cvref_t<decltype(m.elimination_reason.get().value())>>(order.eliminated == matching::Elimination::Halt ? 'H' : order.eliminated == matching::Elimination::Protection ? 'X' : order.eliminated == matching::Elimination::Pegging ? 'Z' : order.eliminated == matching::Elimination::Withdrawn ? 'S' : order.eliminated == matching::Elimination::ShortSale ? 'D' : 'N'));
+    m.elimination_reason.set(static_cast<std::remove_cvref_t<decltype(m.elimination_reason.get().value())>>(order.eliminated == matching::Elimination::Halt ? 'H' : order.eliminated == matching::Elimination::Protection ? 'X' : order.eliminated == matching::Elimination::Pegging ? 'Z' : order.eliminated == matching::Elimination::Withdrawn ? 'S' : order.eliminated == matching::Elimination::Band ? 'D' : order.eliminated == matching::Elimination::ShortSale ? 'D' : 'N'));
     detail_ipc::emit_framed(emit, IpcType::OrderEliminated, m);
 }
 

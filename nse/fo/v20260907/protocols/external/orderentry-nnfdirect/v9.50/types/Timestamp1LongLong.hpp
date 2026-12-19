@@ -13,20 +13,20 @@ struct timestamp_1_long_long {
     static constexpr std::size_t size = 8;
     static constexpr bool is_optional = false;
 
-    using result_type = required<std::int64_t>;
+    using result_type = required<std::uint64_t>;
     using storage_type = result_type;
 
     constexpr timestamp_1_long_long()
      : value{ 0 } {}
 
-    timestamp_1_long_long(std::int64_t v)
-     : value{ static_cast<std::int64_t>(__builtin_bswap64(v)) } {}
+    timestamp_1_long_long(std::uint64_t v)
+     : value{ static_cast<std::uint64_t>(__builtin_bswap64(v)) } {}
 
     [[nodiscard]] result_type get() const {
-        return result_type{static_cast<std::int64_t>(__builtin_bswap64(value))};
+        return result_type{static_cast<std::uint64_t>(__builtin_bswap64(value))};
     }
 
-    void set(std::int64_t v) {
+    void set(std::uint64_t v) {
         value = __builtin_bswap64(v);
     }
 
@@ -38,6 +38,6 @@ struct timestamp_1_long_long {
     }
 
   protected:
-    std::int64_t value;
+    std::uint64_t value;
 };
 }

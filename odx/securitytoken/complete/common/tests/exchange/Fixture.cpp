@@ -9,9 +9,10 @@
 
 // The exchange tests of Odx.OdxSecurityToken.SecurityToken.MatchingEngine, as Odx.OdxSecurityToken.SecurityToken.MatchingEngine.Exchange.Verification publishes them, run on Odx.OdxSecurityToken.SecurityToken.Complete.Exchange: each
 // a series of messages that set the venue's state and check what it says, written from the evidence it quotes.
-// Compiled against Odx.OdxSecurityToken.SecurityToken.MatchingEngine (sha256:354d0e61), Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 (sha256:712e860c), Odx.OdxSecurityToken.SecurityToken.Complete.Exchange (sha256:876ba7f5), Odx.OdxSecurityToken.SecurityToken.Complete.Inbound.Sequencer (sha256:5629082d), Odx.OdxSecurityToken.SecurityToken.Complete.Fix.Gateway (sha256:418954c6), Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed (sha256:0f637afc), Odx.OdxSecurityToken.SecurityToken.Complete.ItchTcp.Recovery (sha256:89581b18), Odx.OdxSecurityToken.SecurityToken.Complete.Participants (sha256:cb9a057d), OdxSecurityToken.Ipc.Transforms (sha256:8d2b6eb6).
-// Then the tests of Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed, as Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed.Exchange.Verification publishes them, compiled against Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 (sha256:712e860c), Odx.OdxSecurityToken.SecurityToken.Complete.Exchange (sha256:876ba7f5), Odx.OdxSecurityToken.SecurityToken.Complete.Inbound.Sequencer (sha256:5629082d), Odx.OdxSecurityToken.SecurityToken.Complete.Fix.Gateway (sha256:418954c6), Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed (sha256:0f637afc), Odx.OdxSecurityToken.SecurityToken.Complete.ItchTcp.Recovery (sha256:89581b18), Odx.OdxSecurityToken.SecurityToken.Complete.Participants (sha256:cb9a057d), OdxSecurityToken.Ipc.Transforms (sha256:8d2b6eb6), Odx.OdxSecurityToken.Pts.Itch.v1.2 (sha256:b8a4510d).
-// Each is written in the file of its family (SecurityTokenMatchingEngine1.cpp, SecurityTokenMatchingEngine2.cpp, ItchFeed.cpp), compiled apart from the venue.
+// Compiled against Odx.OdxSecurityToken.SecurityToken.MatchingEngine (sha256:354d0e61), Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 (sha256:49372fe8), Odx.OdxSecurityToken.SecurityToken.Complete.Exchange (sha256:876ba7f5), Odx.OdxSecurityToken.SecurityToken.Complete.Inbound.Sequencer (sha256:5629082d), Odx.OdxSecurityToken.SecurityToken.Complete.Fix.Gateway (sha256:418954c6), Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed (sha256:0f637afc), Odx.OdxSecurityToken.SecurityToken.Complete.ItchTcp.Recovery (sha256:89581b18), Odx.OdxSecurityToken.SecurityToken.Complete.Participants (sha256:cb9a057d), OdxSecurityToken.Ipc.Transforms (sha256:95fafe08).
+// Then the tests of Odx.OdxSecurityToken.SecurityToken.Complete.Fix.Gateway, as Odx.OdxSecurityToken.SecurityToken.Complete.Fix.Gateway.Exchange.Verification publishes them, compiled against Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 (sha256:49372fe8), Odx.OdxSecurityToken.SecurityToken.Complete.Exchange (sha256:876ba7f5), Odx.OdxSecurityToken.SecurityToken.Complete.Inbound.Sequencer (sha256:5629082d), Odx.OdxSecurityToken.SecurityToken.Complete.Fix.Gateway (sha256:418954c6), Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed (sha256:0f637afc), Odx.OdxSecurityToken.SecurityToken.Complete.ItchTcp.Recovery (sha256:89581b18), Odx.OdxSecurityToken.SecurityToken.Complete.Participants (sha256:cb9a057d), OdxSecurityToken.Ipc.Transforms (sha256:95fafe08), Odx.OdxSecurityToken.OrderEntry.Fix.v1.1 (sha256:df410278).
+// Then the tests of Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed, as Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed.Exchange.Verification publishes them, compiled against Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 (sha256:49372fe8), Odx.OdxSecurityToken.SecurityToken.Complete.Exchange (sha256:876ba7f5), Odx.OdxSecurityToken.SecurityToken.Complete.Inbound.Sequencer (sha256:5629082d), Odx.OdxSecurityToken.SecurityToken.Complete.Fix.Gateway (sha256:418954c6), Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed (sha256:0f637afc), Odx.OdxSecurityToken.SecurityToken.Complete.ItchTcp.Recovery (sha256:89581b18), Odx.OdxSecurityToken.SecurityToken.Complete.Participants (sha256:cb9a057d), OdxSecurityToken.Ipc.Transforms (sha256:95fafe08), Odx.OdxSecurityToken.Pts.Itch.v1.2 (sha256:0e4f69e1).
+// Each is written in the file of its family (SecurityTokenMatchingEngine1.cpp, SecurityTokenMatchingEngine2.cpp, FixGateway.cpp, ItchFeed.cpp), compiled apart from the venue.
 
 namespace {
 
@@ -43,9 +44,17 @@ struct Handed {
 // order entry, Fix, is not driven here - and each feed's transforms after it. Every event the engine
 // says goes to each feed and to what the test heard. The test is handed what it heard and a way to send a message on
 // the Ipc as the venue's components do; it tells the engine its instruments in Instrument Messages of its own.
-void on_venue(const std::function<void(Heard&, const Sender&)>& test) {
+void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&)>& test) {
     Heard heard;
     std::function<void(const char*, std::size_t)> to_engine;
+    // gatewaymakerbasic: the venue's Fix gateway, as its deployments make it, each client naming it allowed on it.
+    auto gatewaymakerbasic_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> gatewaymakerbasic(gatewaymakerbasic_emit, 1, 2);
+    gatewaymakerbasic.allow("MAKER1", "maker10000");
+    gatewaymakerbasic.allow("TESTER", "tester0000");
+    auto tell_gatewaymakerbasic = [&](const auto& event) { if constexpr (requires { gatewaymakerbasic.on_event(event); }) { gatewaymakerbasic.on_event(event); } };
+    sim::IpcEventServer gatewaymakerbasic_events(tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic);
+
     // Itch: its transforms, as its component runs them, publishing into what the test heard.
     Published itch{ heard.itch };
     Replayed to_itchtcp;
@@ -204,6 +213,7 @@ void on_venue(const std::function<void(Heard&, const Sender&)>& test) {
 
     auto event_emit = [&](const char* b, std::size_t n) {
         heard.ipc.emplace_back(b, n);
+        gatewaymakerbasic_events.on_message(std::string_view(b, n));
         itch_events.on_message(std::string_view(b, n));
     };
     std::atomic<std::uint64_t> trades{0};
@@ -211,6 +221,6 @@ void on_venue(const std::function<void(Heard&, const Sender&)>& test) {
     to_engine = [&](const char* b, std::size_t n) { Handed handed{ std::string_view(b, n) }; engine.step(handed); };
     const Sender send{ to_engine };
 
-    test(heard, send);
+    test(heard, send, gatewaymakerbasic);
 }
 

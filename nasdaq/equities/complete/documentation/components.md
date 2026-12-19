@@ -311,7 +311,7 @@ Reads:
 
 Writes:
 
-- `Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026`: stock_directory_message, stock_trading_action_message, operational_halt_message, end_of_snapshot_message
+- `Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026`: system_event_message, stock_directory_message, stock_trading_action_message, operational_halt_message, end_of_snapshot_message
 - `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: reg_sho_short_sale_price_test_restricted_indicator_message, add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message
 
 In [`system/operations/glimpse/`](../system/operations/glimpse) and [`distributed/operations/glimpse/`](../distributed/operations/glimpse), on machine `recovery`.

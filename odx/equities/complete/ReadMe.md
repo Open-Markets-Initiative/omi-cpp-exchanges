@@ -1,3 +1,5 @@
+[![Odx](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/blob/main/Organizations/Odx/Images/Logo.png)](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/tree/main/Organizations/Odx)
+
 # Odx Equities Complete Simulator
 
 Generated exchange simulator for Odx Equities Complete: the order-entry gateways it names, each admitting the clients naming it, a price-time matching engine running the trading day,

@@ -132,6 +132,30 @@ inline std::int64_t utc_nanos(std::string_view text) {
     return ((days * 86'400 + hour * 3'600 + minute * 60 + second) * 1'000'000'000) + fraction;
 }
 
+// A number as FIX writes it, its decimals and sign included: false where the text is no number.
+inline bool number_of(std::string_view text, double& value) {
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    return error == std::errc{} && end == text.data() + text.size();
+}
+
+// Is a number from low to high, both included? A field the request leaves out holds no value to refuse; a text that is
+// no number is refused.
+inline bool number_in(std::string_view text, double low, double high) {
+    if (text.empty()) {
+        return true;
+    }
+    double value = 0;
+    if (!number_of(text, value)) {
+        return false;
+    }
+    return value >= low && value <= high;
+}
+
+// Does a text hold none of these characters? A field the request leaves out holds none.
+inline bool text_excludes(std::string_view text, std::string_view characters) {
+    return text.find_first_of(characters) == std::string_view::npos;
+}
+
 // The whole seconds from the venue's clock now until a time in nanoseconds since the epoch, rounded up, so an order
 // lives at least until the time its request states: 0 for no time, or one already past.
 inline std::int64_t seconds_until(const std::int64_t at) {
@@ -1028,7 +1052,7 @@ inline void to_fix_filled_resting(protocol::Writer& out, const ipc_ns::trade_mes
     out.put(Tag::ClOrdID, std::string_view{order.reference});
     if (order.price) { out.put_scaled(Tag::Price, *order.price, 4); }
     out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
-    out.put(Tag::LiquidityFlag, [](char v0, char v1, char v2, char v3) -> std::string_view { if (v0 == 'I') return "H"; if (v0 == 'O') return "O"; if (v0 == 'C') return "C"; if (v0 == 'M') return "M"; if (v0 == 'L') return "L"; if (v0 == 'A') return "i"; if (v0 == 'E') return "n"; if (v0 == 'N' && v1 == 'N' && v2 == 'N' && v3 == 'N') return "J"; if (v0 == 'N' && v2 == 'Y' && v3 == 'N') return "k"; if (v0 == 'N' && v2 == 'N' && v3 == 'Y') return "u"; return "A"; }(static_cast<char>(m.auction.get().value()), static_cast<char>(m.resting_display.get().value()), static_cast<char>(m.resting_midpoint.get().value()), static_cast<char>(m.resting_reserve.get().value())));
+    out.put(Tag::LiquidityFlag, [](char v0, char v1, char v2, char v3) -> std::string_view { if (v0 == 'I') return "K"; if (v0 == 'R') return "H"; if (v0 == 'O') return "O"; if (v0 == 'C') return "C"; if (v0 == 'M') return "M"; if (v0 == 'L') return "L"; if (v0 == 'A') return "i"; if (v0 == 'E') return "n"; if (v0 == 'N' && v1 == 'N' && v2 == 'N' && v3 == 'N') return "J"; if (v0 == 'N' && v2 == 'Y' && v3 == 'N') return "k"; if (v0 == 'N' && v2 == 'N' && v3 == 'Y') return "u"; return "A"; }(static_cast<char>(m.auction.get().value()), static_cast<char>(m.resting_display.get().value()), static_cast<char>(m.resting_midpoint.get().value()), static_cast<char>(m.resting_reserve.get().value())));
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
 }
@@ -1053,7 +1077,7 @@ inline void to_fix_partially_filled_resting(protocol::Writer& out, const ipc_ns:
     out.put(Tag::ClOrdID, std::string_view{order.reference});
     if (order.price) { out.put_scaled(Tag::Price, *order.price, 4); }
     out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
-    out.put(Tag::LiquidityFlag, [](char v0, char v1, char v2, char v3) -> std::string_view { if (v0 == 'I') return "H"; if (v0 == 'O') return "O"; if (v0 == 'C') return "C"; if (v0 == 'M') return "M"; if (v0 == 'L') return "L"; if (v0 == 'A') return "i"; if (v0 == 'E') return "n"; if (v0 == 'N' && v1 == 'N' && v2 == 'N' && v3 == 'N') return "J"; if (v0 == 'N' && v2 == 'Y' && v3 == 'N') return "k"; if (v0 == 'N' && v2 == 'N' && v3 == 'Y') return "u"; return "A"; }(static_cast<char>(m.auction.get().value()), static_cast<char>(m.resting_display.get().value()), static_cast<char>(m.resting_midpoint.get().value()), static_cast<char>(m.resting_reserve.get().value())));
+    out.put(Tag::LiquidityFlag, [](char v0, char v1, char v2, char v3) -> std::string_view { if (v0 == 'I') return "K"; if (v0 == 'R') return "H"; if (v0 == 'O') return "O"; if (v0 == 'C') return "C"; if (v0 == 'M') return "M"; if (v0 == 'L') return "L"; if (v0 == 'A') return "i"; if (v0 == 'E') return "n"; if (v0 == 'N' && v1 == 'N' && v2 == 'N' && v3 == 'N') return "J"; if (v0 == 'N' && v2 == 'Y' && v3 == 'N') return "k"; if (v0 == 'N' && v2 == 'N' && v3 == 'Y') return "u"; return "A"; }(static_cast<char>(m.auction.get().value()), static_cast<char>(m.resting_display.get().value()), static_cast<char>(m.resting_midpoint.get().value()), static_cast<char>(m.resting_reserve.get().value())));
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
 }
@@ -1078,7 +1102,7 @@ inline void to_fix_filled_aggressor(protocol::Writer& out, const ipc_ns::trade_m
     out.put(Tag::ClOrdID, std::string_view{order.reference});
     if (order.price) { out.put_scaled(Tag::Price, *order.price, 4); }
     out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
-    out.put(Tag::LiquidityFlag, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('N' << 8 | 'Y'): return "m"; case ('N' << 8 | 'N'): return "R"; case ('A' << 8 | 'Y'): return "i"; case ('A' << 8 | 'N'): return "i"; case ('E' << 8 | 'Y'): return "n"; case ('E' << 8 | 'N'): return "n"; case ('I' << 8 | 'Y'): return "H"; case ('I' << 8 | 'N'): return "H"; case ('O' << 8 | 'Y'): return "O"; case ('O' << 8 | 'N'): return "O"; case ('C' << 8 | 'Y'): return "C"; case ('C' << 8 | 'N'): return "C"; case ('M' << 8 | 'Y'): return "O"; case ('M' << 8 | 'N'): return "O"; case ('L' << 8 | 'Y'): return "C"; case ('L' << 8 | 'N'): return "C"; default: return "R"; } }(static_cast<unsigned char>(m.auction.get().value()), static_cast<unsigned char>(m.resting_midpoint.get().value())));
+    out.put(Tag::LiquidityFlag, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('N' << 8 | 'Y'): return "m"; case ('N' << 8 | 'N'): return "R"; case ('A' << 8 | 'Y'): return "i"; case ('A' << 8 | 'N'): return "i"; case ('E' << 8 | 'Y'): return "n"; case ('E' << 8 | 'N'): return "n"; case ('I' << 8 | 'Y'): return "K"; case ('I' << 8 | 'N'): return "K"; case ('R' << 8 | 'Y'): return "H"; case ('R' << 8 | 'N'): return "H"; case ('O' << 8 | 'Y'): return "O"; case ('O' << 8 | 'N'): return "O"; case ('C' << 8 | 'Y'): return "C"; case ('C' << 8 | 'N'): return "C"; case ('M' << 8 | 'Y'): return "O"; case ('M' << 8 | 'N'): return "O"; case ('L' << 8 | 'Y'): return "C"; case ('L' << 8 | 'N'): return "C"; default: return "R"; } }(static_cast<unsigned char>(m.auction.get().value()), static_cast<unsigned char>(m.resting_midpoint.get().value())));
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
 }
@@ -1103,7 +1127,7 @@ inline void to_fix_partially_filled_aggressor(protocol::Writer& out, const ipc_n
     out.put(Tag::ClOrdID, std::string_view{order.reference});
     if (order.price) { out.put_scaled(Tag::Price, *order.price, 4); }
     out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
-    out.put(Tag::LiquidityFlag, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('N' << 8 | 'Y'): return "m"; case ('N' << 8 | 'N'): return "R"; case ('A' << 8 | 'Y'): return "i"; case ('A' << 8 | 'N'): return "i"; case ('E' << 8 | 'Y'): return "n"; case ('E' << 8 | 'N'): return "n"; case ('I' << 8 | 'Y'): return "H"; case ('I' << 8 | 'N'): return "H"; case ('O' << 8 | 'Y'): return "O"; case ('O' << 8 | 'N'): return "O"; case ('C' << 8 | 'Y'): return "C"; case ('C' << 8 | 'N'): return "C"; case ('M' << 8 | 'Y'): return "O"; case ('M' << 8 | 'N'): return "O"; case ('L' << 8 | 'Y'): return "C"; case ('L' << 8 | 'N'): return "C"; default: return "R"; } }(static_cast<unsigned char>(m.auction.get().value()), static_cast<unsigned char>(m.resting_midpoint.get().value())));
+    out.put(Tag::LiquidityFlag, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('N' << 8 | 'Y'): return "m"; case ('N' << 8 | 'N'): return "R"; case ('A' << 8 | 'Y'): return "i"; case ('A' << 8 | 'N'): return "i"; case ('E' << 8 | 'Y'): return "n"; case ('E' << 8 | 'N'): return "n"; case ('I' << 8 | 'Y'): return "K"; case ('I' << 8 | 'N'): return "K"; case ('R' << 8 | 'Y'): return "H"; case ('R' << 8 | 'N'): return "H"; case ('O' << 8 | 'Y'): return "O"; case ('O' << 8 | 'N'): return "O"; case ('C' << 8 | 'Y'): return "C"; case ('C' << 8 | 'N'): return "C"; case ('M' << 8 | 'Y'): return "O"; case ('M' << 8 | 'N'): return "O"; case ('L' << 8 | 'Y'): return "C"; case ('L' << 8 | 'N'): return "C"; default: return "R"; } }(static_cast<unsigned char>(m.auction.get().value()), static_cast<unsigned char>(m.resting_midpoint.get().value())));
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
 }
@@ -2821,7 +2845,7 @@ private:
             if (risk.controls.rate_thresholds_symbol) tallied(risk.rate_thresholds_symbol[std::string(std::string_view{replaced.entered_symbol})], now, risk.controls.rate_thresholds_symbol_milliseconds * 1000000);   // RateThresholds.Symbol: the messages it sent naming the instrument, within the window
             if (busy()) { respond(client, "9", [&](protocol::Writer& out) { to_fix_replace_busy(out, m, replaced, now); }, now); return; }   // past its backlog limit: busy, the order standing
             if (risk.stopped) { respond(client, "9", [&](protocol::Writer& out) { to_fix_risk_stopped_replace(out, m, replaced, now); }, now); return; }   // a breach stopped its client for the day
-            if (!(protocol::field(m, Tag::ExecInst).find_first_of("I") == std::string_view::npos)) { respond(client, "9", [&](protocol::Writer& out) { to_fix_replace_rejected_inav_peg(out, m, replaced, now); }, now); return; }
+            if (!(text_excludes(protocol::field(m, Tag::ExecInst), "I"))) { respond(client, "9", [&](protocol::Writer& out) { to_fix_replace_rejected_inav_peg(out, m, replaced, now); }, now); return; }
             const auto& controls = clients_.at(client)->controls;   // the risk controls the venue declares of the client
             if (controls.share_size_control && static_cast<long double>(protocol::field_scaled(m, Tag::OrderQty, 0)) > controls.share_size_control_shares) { respond(client, "9", [&](protocol::Writer& out) { to_fix_risk_share_size_replace(out, m, replaced, now); }, now); return; }
             if (controls.maximum_single_order_notional && !(protocol::field(m, Tag::OrdType) == "1") && static_cast<long double>(protocol::field_scaled(m, Tag::OrderQty, 0)) * static_cast<long double>(protocol::field_scaled(m, Tag::Price, 4)) > controls.maximum_single_order_notional_dollars * 10000) { respond(client, "9", [&](protocol::Writer& out) { to_fix_risk_notional_replace(out, m, replaced, now); }, now); return; }
@@ -2877,15 +2901,15 @@ private:
             if (busy()) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_busy(out, m, order, now, reported()); }, "8"); return; }   // past its backlog limit: busy
             if (risk.stopped) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_risk_stopped(out, m, order, now, reported()); }, "8"); return; }   // a breach stopped its client for the day
             if (entry_state_.message_enter() == ::sim::gateway::entry_state::Refusal::Blocked) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_disabled(out, m, order, now, reported()); }, "8"); return; }   // its port asked to take no new orders
-            if (!([](std::string_view text) { double value = 0; const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value); return text.empty() || (error == std::errc{} && end == text.data() + text.size() && value >= 1 && value <= 999999); }(protocol::field(m, Tag::OrderQty)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_quantity(out, m, order, now, reported()); }, "8"); return; }
+            if (!(number_in(protocol::field(m, Tag::OrderQty), 1, 999999))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_quantity(out, m, order, now, reported()); }, "8"); return; }
             if (!([](std::string_view text) { std::uint64_t value = 0; const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value); return text.empty() || (error == std::errc{} && end == text.data() + text.size() && value % 100 == 0); }(protocol::field(m, Tag::MinQty)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_min_qty(out, m, order, now, reported()); }, "8"); return; }
-            if (!(protocol::field(m, Tag::ExecInst).find_first_of("I") == std::string_view::npos)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_inav_peg(out, m, order, now, reported()); }, "8"); return; }
+            if (!(text_excludes(protocol::field(m, Tag::ExecInst), "I"))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_inav_peg(out, m, order, now, reported()); }, "8"); return; }
             if (!(listed_.contains(protocol::field(m, Tag::Symbol)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_symbol(out, m, order, now, reported()); }, "8"); return; }
             if (!(protocol::field(m, Tag::Side) == "1" || protocol::field(m, Tag::Side) == "2" || protocol::field(m, Tag::Side) == "5" || protocol::field(m, Tag::Side) == "6")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_side(out, m, order, now, reported()); }, "8"); return; }
             if (!(protocol::field(m, Tag::AIQStrategy).empty() || protocol::field(m, Tag::AIQStrategy) == "*" || protocol::field(m, Tag::AIQStrategy) == "N" || protocol::field(m, Tag::AIQStrategy) == "Y" || protocol::field(m, Tag::AIQStrategy) == "D" || protocol::field(m, Tag::AIQStrategy) == "O" || protocol::field(m, Tag::AIQStrategy) == "W" || protocol::field(m, Tag::AIQStrategy) == "R" || protocol::field(m, Tag::AIQStrategy) == "y" || protocol::field(m, Tag::AIQStrategy) == "d" || protocol::field(m, Tag::AIQStrategy) == "o" || protocol::field(m, Tag::AIQStrategy) == "w" || protocol::field(m, Tag::AIQStrategy) == "r" || protocol::field(m, Tag::AIQStrategy) == "Z" || protocol::field(m, Tag::AIQStrategy) == "E" || protocol::field(m, Tag::AIQStrategy) == "P" || protocol::field(m, Tag::AIQStrategy) == "X" || protocol::field(m, Tag::AIQStrategy) == "S" || protocol::field(m, Tag::AIQStrategy) == "0" || protocol::field(m, Tag::AIQStrategy) == "1" || protocol::field(m, Tag::AIQStrategy) == "2" || protocol::field(m, Tag::AIQStrategy) == "4" || protocol::field(m, Tag::AIQStrategy) == "5")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_aiq(out, m, order, now, reported()); }, "8"); return; }
             if (!(protocol::field(m, Tag::OrdType) == "1" || protocol::field(m, Tag::OrdType) == "2")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_type(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::OrdType) == "2" && !(!protocol::field(m, Tag::Price).empty())) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_unpriced(out, m, order, now, reported()); }, "8"); return; }
-            if (!([](std::string_view text) { double value = 0; const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value); return text.empty() || (error == std::errc{} && end == text.data() + text.size() && value >= 0 && value <= 199999.99); }(protocol::field(m, Tag::Price)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_price(out, m, order, now, reported()); }, "8"); return; }
+            if (!(number_in(protocol::field(m, Tag::Price), 0, 199999.99))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_price(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::TimeInForce) == "6" && !(by_today(protocol::field(m, Tag::ExpireTime)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_expire_later(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::Side) == "5" && !(protocol::field(m, Tag::LocateReqd) == "N")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_locate_short(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::Side) == "6" && !(protocol::field(m, Tag::LocateReqd) == "N")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_rejected_locate_exempt(out, m, order, now, reported()); }, "8"); return; }
@@ -3024,7 +3048,7 @@ private:
             if (risk.controls.rate_thresholds_symbol) tallied(risk.rate_thresholds_symbol[std::string(std::string_view{replaced.entered_symbol})], now, risk.controls.rate_thresholds_symbol_milliseconds * 1000000);   // RateThresholds.Symbol: the messages it sent naming the instrument, within the window
             if (busy()) { respond(client, "9", [&](protocol::Writer& out) { to_fix_replace_busy(out, m, replaced, now); }, now); return; }   // past its backlog limit: busy, the order standing
             if (risk.stopped) { respond(client, "9", [&](protocol::Writer& out) { to_fix_risk_stopped_replace(out, m, replaced, now); }, now); return; }   // a breach stopped its client for the day
-            if (!(protocol::field(m, Tag::ExecInst).find_first_of("I") == std::string_view::npos)) { respond(client, "9", [&](protocol::Writer& out) { to_fix_replace_rejected_inav_peg(out, m, replaced, now); }, now); return; }
+            if (!(text_excludes(protocol::field(m, Tag::ExecInst), "I"))) { respond(client, "9", [&](protocol::Writer& out) { to_fix_replace_rejected_inav_peg(out, m, replaced, now); }, now); return; }
             const auto& controls = clients_.at(client)->controls;   // the risk controls the venue declares of the client
             if (controls.share_size_control && static_cast<long double>(protocol::field_scaled(m, Tag::OrderQty, 0)) > controls.share_size_control_shares) { respond(client, "9", [&](protocol::Writer& out) { to_fix_risk_share_size_replace(out, m, replaced, now); }, now); return; }
             if (controls.maximum_single_order_notional && !(protocol::field(m, Tag::OrdType) == "1") && static_cast<long double>(protocol::field_scaled(m, Tag::OrderQty, 0)) * static_cast<long double>(protocol::field_scaled(m, Tag::Price, 4)) > controls.maximum_single_order_notional_dollars * 10000) { respond(client, "9", [&](protocol::Writer& out) { to_fix_risk_notional_replace(out, m, replaced, now); }, now); return; }

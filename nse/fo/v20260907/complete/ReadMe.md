@@ -1,3 +1,5 @@
+[![NseIndia](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/blob/main/Organizations/NseIndia/Images/Logo.png)](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/tree/main/Organizations/NseIndia)
+
 # Nse Futures and Options Complete Simulator
 
 Generated exchange simulator for Nse Futures and Options Complete: an order-entry gateway, a price-time matching engine running the trading day,

@@ -1,3 +1,5 @@
+[![NseIndia](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/blob/main/Organizations/NseIndia/Images/Logo.png)](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/tree/main/Organizations/NseIndia)
+
 # Nse Futures and Options Basic Simulator
 
 Generated exchange simulator for Nse Futures and Options Basic: an order-entry gateway for each client, an always open price-time matching engine,

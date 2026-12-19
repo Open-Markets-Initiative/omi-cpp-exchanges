@@ -43,7 +43,7 @@ public:
 
     // The time, in nanoseconds, as the owner hands it with each message it gives the
     // day: what a timer set now is due from. The day keeps no clock of its own.
-    void at(std::int64_t now) { now_ = now; }
+    void at(std::int64_t now) { now_ = now; engine_.band_at(now); }   // and the book its price bands' time
 
     // The time come, as the owner's clock hands it: each timer due by then fires, in
     // the order the chart sets them, and is not set again until the chart sets it.
@@ -52,6 +52,7 @@ public:
         engine_.lapse(now);   // what expires by a time of its own, its time come
         engine_.resume_extended();   // and what the Extended Trading Close may now match
         engine_.lives(now);   // and what of the Midpoint Extended Life orders may now begin its holding period, or trade
+        engine_.band_clock(now);   // and the book's price bands' reference, worked out as things stand now
         if (collar_due_ != 0 && now >= collar_due_) {   // a collared pause's extension over: its release tried again
             collar_due_ = 0;
             resume();
@@ -415,6 +416,7 @@ public:
         }
         if (moved(Phase::Continuous, Phase::Halted)) {
             on_announced_(Announcement::Halted);
+            engine_.band_stop();   // and none from now
             engine_.stop_lives();   // the Midpoint Extended Life orders held, ineligible
             engine_.expire_midpoint_posting(matching::Elimination::Pegging);   // the Midpoint Peg Post-Only Orders canceled back
             engine_.join(Cross::Intraday);   // what waits for its cross joins it as it collects
@@ -427,6 +429,7 @@ public:
     bool open() {
         if (moved(Phase::PreOpen, Phase::Continuous)) {
             on_announced_(Announcement::StartOfMarketHours);
+            engine_.band_start(now_);   // the price bands from now, the next trade the first reference
             if (tested(Cross::Opening)) crossed(Cross::Opening, engine_.uncross(Cross::Opening, reference_, floor_of(Cross::Opening), ceiling_of(Cross::Opening))); else abandoned(Cross::Opening); engine_.cancel_pending();
             engine_.ended(Cross::Opening);
             engine_.start_lives(now_, false);   // the Midpoint Extended Life orders may trade, each held one beginning its holding period
@@ -434,6 +437,7 @@ public:
         }
         if (moved(Phase::OpeningLockIn, Phase::Continuous)) {
             on_announced_(Announcement::StartOfMarketHours);
+            engine_.band_start(now_);   // the price bands from now, the next trade the first reference
             if (tested(Cross::Opening)) crossed(Cross::Opening, engine_.uncross(Cross::Opening, reference_, floor_of(Cross::Opening), ceiling_of(Cross::Opening))); else abandoned(Cross::Opening); engine_.cancel_pending();
             engine_.ended(Cross::Opening);
             engine_.start_lives(now_, false);   // the Midpoint Extended Life orders may trade, each held one beginning its holding period
@@ -441,6 +445,7 @@ public:
         }
         if (moved(Phase::OpeningLockOut, Phase::Continuous)) {
             on_announced_(Announcement::StartOfMarketHours);
+            engine_.band_start(now_);   // the price bands from now, the next trade the first reference
             if (tested(Cross::Opening)) crossed(Cross::Opening, engine_.uncross(Cross::Opening, reference_, floor_of(Cross::Opening), ceiling_of(Cross::Opening))); else abandoned(Cross::Opening); engine_.cancel_pending();
             engine_.ended(Cross::Opening);
             engine_.start_lives(now_, false);   // the Midpoint Extended Life orders may trade, each held one beginning its holding period
@@ -448,6 +453,7 @@ public:
         }
         if (moved(Phase::OpeningLate, Phase::Continuous)) {
             on_announced_(Announcement::StartOfMarketHours);
+            engine_.band_start(now_);   // the price bands from now, the next trade the first reference
             if (tested(Cross::Opening)) crossed(Cross::Opening, engine_.uncross(Cross::Opening, reference_, floor_of(Cross::Opening), ceiling_of(Cross::Opening))); else abandoned(Cross::Opening); engine_.cancel_pending();
             engine_.ended(Cross::Opening);
             engine_.start_lives(now_, false);   // the Midpoint Extended Life orders may trade, each held one beginning its holding period
@@ -500,6 +506,7 @@ public:
         }
         if (moved(Phase::Halted, Phase::PreClose)) {
             on_announced_(Announcement::Resumed);
+            engine_.band_start(now_);   // the price bands from now, the next trade the first reference
             engine_.start_lives(now_, true);   // the Midpoint Extended Life orders trade again, each whose holding period had not passed beginning the resumed one
             engine_.join(Cross::Closing);   // what waits for its cross joins it as it collects
             keep_indicated(Cross::Closing, true);   // the Current Reference Price its indication states now
@@ -512,6 +519,7 @@ public:
         }
         if (moved(Phase::Quoting, Phase::PreClose)) {
             on_announced_(Announcement::Resumed);
+            engine_.band_start(now_);   // the price bands from now, the next trade the first reference
             engine_.start_lives(now_, true);   // the Midpoint Extended Life orders trade again, each whose holding period had not passed beginning the resumed one
             engine_.join(Cross::Closing);   // what waits for its cross joins it as it collects
             keep_indicated(Cross::Closing, true);   // the Current Reference Price its indication states now
@@ -544,7 +552,9 @@ public:
     bool resume() {
         if (hold_ != Hold::None && phase_ == Phase::Halted && extended()) return true;   // not yet to be released: extended
         if (moved(Phase::Halted, Phase::Continuous)) {
+            engine_.releasing(hold_ == Hold::Ipoq);   // does its cross release a halt held to no collar
             hold_ = Hold::None; collar_due_ = 0;   // released: the halt is over
+            engine_.band_start(now_);   // the price bands from now, the next trade the first reference
             crossed(Cross::Intraday, engine_.uncross(Cross::Intraday, reference_, floor_of(Cross::Intraday), ceiling_of(Cross::Intraday))); engine_.cancel_pending();
             engine_.ended(Cross::Intraday);
             engine_.expire(matching::Lifetime::Immediate);
@@ -554,7 +564,9 @@ public:
         }
         if (hold_ != Hold::None && phase_ == Phase::Quoting && extended()) return true;   // not yet to be released: extended
         if (moved(Phase::Quoting, Phase::Continuous)) {
+            engine_.releasing(hold_ == Hold::Ipoq);   // does its cross release a halt held to no collar
             hold_ = Hold::None; collar_due_ = 0;   // released: the halt is over
+            engine_.band_start(now_);   // the price bands from now, the next trade the first reference
             crossed(Cross::Intraday, engine_.uncross(Cross::Intraday, reference_, floor_of(Cross::Intraday), ceiling_of(Cross::Intraday))); engine_.cancel_pending();
             engine_.ended(Cross::Intraday);
             engine_.expire(matching::Lifetime::Immediate);
@@ -583,6 +595,7 @@ public:
     bool close() {
         if (moved(Phase::PreClose, Phase::PostMarket)) {
             on_announced_(Announcement::EndOfMarketHours);
+            engine_.band_stop();   // and none from now
             const Indicative closing = crossed(Cross::Closing, engine_.uncross(Cross::Closing, reference_, floor_of(Cross::Closing), ceiling_of(Cross::Closing))); close_ = closed(closing); engine_.cancel_pending();
             if (closing.qty > 0) { engine_.extend_from(close_); }   // the Extended Trading Close, at the Nasdaq Official Closing Price
             engine_.ended(Cross::Closing);
@@ -593,6 +606,7 @@ public:
         }
         if (moved(Phase::ClosingLockOut, Phase::PostMarket)) {
             on_announced_(Announcement::EndOfMarketHours);
+            engine_.band_stop();   // and none from now
             const Indicative closing = crossed(Cross::Closing, engine_.uncross(Cross::Closing, reference_, floor_of(Cross::Closing), ceiling_of(Cross::Closing))); close_ = closed(closing); engine_.cancel_pending();
             if (closing.qty > 0) { engine_.extend_from(close_); }   // the Extended Trading Close, at the Nasdaq Official Closing Price
             engine_.ended(Cross::Closing);
@@ -603,6 +617,7 @@ public:
         }
         if (moved(Phase::ClosingFreeze, Phase::PostMarket)) {
             on_announced_(Announcement::EndOfMarketHours);
+            engine_.band_stop();   // and none from now
             const Indicative closing = crossed(Cross::Closing, engine_.uncross(Cross::Closing, reference_, floor_of(Cross::Closing), ceiling_of(Cross::Closing))); close_ = closed(closing); engine_.cancel_pending();
             if (closing.qty > 0) { engine_.extend_from(close_); }   // the Extended Trading Close, at the Nasdaq Official Closing Price
             engine_.ended(Cross::Closing);

@@ -34,7 +34,7 @@
 
 // The session tests of Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery, as Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery.Session.Verification publishes them: each a test of a rule
 // Nasdaq.SoupBinTcp states, run against the venue's Glimpse with the test as its client.
-// Compiled against Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026 (sha256:b89715f1), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
+// Compiled against Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026 (sha256:e29c6cc7), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
 namespace glimpse_session {
 
 namespace protocol = ::nasdaq::nsmequities::totalview::glimpse::v5_0_2026;
@@ -298,7 +298,7 @@ BOOST_AUTO_TEST_CASE(glimpse_session_Debug_DebugBeforeALoginIsUnanswered) {
 
 // The session tests of Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery, as Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery.Session.Verification publishes them: each a test of a rule
 // Nasdaq.SoupBinTcp states, run against the venue's TotalViewTcp with the test as its client.
-// Compiled against Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:b27ac57a), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
+// Compiled against Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:19ce1124), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
 namespace totalviewtcp_session {
 
 namespace protocol = ::nasdaq::nsmequities::totalview::itch::v5_0_2026;

@@ -287,6 +287,14 @@ public:
 
     // The trading day, for a test that walks it by hand.
     Days& day() { return days_; }
+
+    // The venue's trading rules as its settings give them, set before it trades: each instrument's
+    // static limits, and each board's timers and how far a market order sweeps. One nothing sets
+    // them for keeps what its declaration and charts give.
+    template <typename Settings>
+    void rule(const Settings& c) {
+        for (std::size_t at = 0; at < Traded.size(); ++at) books_[at].band_times(static_cast<std::int64_t>(c.price_band_window_seconds) * 1000000000LL, static_cast<std::int64_t>(c.price_band_hold_seconds) * 1000000000LL);   // the price bands' window and hold, as the settings give them
+    }
     // The file the engine's book is also written to as it is said; none where the path is empty. A
     // line is
     //   sequence,book,where,side,price,quantity,order,shown,showing
@@ -333,6 +341,15 @@ public:
             // another engine's: every engine hears every instrument the venue lists, and says on only its own
             return;
         }
+        // Its listing's tier and previous close, which its book's price bands' Percentage Parameter is chosen by, and the
+        // prices that parameter is chosen and capped by and its bands rounded to, in the book's units (Trade.PriceBandSource OwnTrades).
+        static constexpr std::array<std::int64_t, 3> band_high_above{ 30000LL, 30000LL, 30000LL };
+        static constexpr std::array<std::int64_t, 3> band_middle_from{ 7500LL, 7500LL, 7500LL };
+        static constexpr std::array<std::int64_t, 3> band_low_amount{ 1500LL, 1500LL, 1500LL };
+        static constexpr std::array<std::int64_t, 3> band_rounding{ 100LL, 100LL, 100LL };
+        for (std::size_t at = 0; at < Traded.size(); ++at) {
+            if (Traded[at] == instrument) { books_[at].band_listed(static_cast<std::int64_t>(static_cast<char>(m->luld_tier.get().value()) == '1' ? 1LL : static_cast<char>(m->luld_tier.get().value()) == '2' ? 2LL : 0LL), static_cast<std::int64_t>(m->reference.get().value()), band_high_above[sim::venue_at(Traded[at])], band_middle_from[sim::venue_at(Traded[at])], band_low_amount[sim::venue_at(Traded[at])], band_rounding[sim::venue_at(Traded[at])]); }
+        }
         emit_(message.data(), message.size());
     }
 
@@ -340,6 +357,7 @@ public:
 private:
     void matched(const matching::Trade& trade, std::size_t book) {
         trades_.fetch_add(1, std::memory_order_relaxed);
+        books_[book].band_traded(trade.price);   // a price its book's price bands' reference is the mean of
                   noted(trade);   // what it takes of an order not yet acknowledged
         std::printf("TRADE aggressor=%llu resting=%llu px=%lld qty=%llu\n",
                     (unsigned long long)trade.aggressor_id, (unsigned long long)trade.resting_id,

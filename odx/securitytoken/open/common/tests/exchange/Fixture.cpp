@@ -9,7 +9,7 @@
 
 // The exchange tests of Odx.OdxSecurityToken.SecurityToken.Open.Itch.Feed, as Odx.OdxSecurityToken.SecurityToken.Open.Itch.Feed.Exchange.Verification publishes them, run on Odx.OdxSecurityToken.SecurityToken.Open.Exchange: each
 // a series of messages that set the venue's state and check what it says, written from the evidence it quotes.
-// Compiled against Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 (sha256:712e860c), Odx.OdxSecurityToken.SecurityToken.Open.Exchange (sha256:56ee8412), Odx.OdxSecurityToken.SecurityToken.Open.Inbound.Sequencer (sha256:08cb13c3), Odx.OdxSecurityToken.SecurityToken.Open.Fix.Gateway (sha256:f6d0cb67), Odx.OdxSecurityToken.SecurityToken.Open.Itch.Feed (sha256:37672cf4), Odx.OdxSecurityToken.SecurityToken.Open.ItchTcp.Recovery (sha256:6cbfdba6), Odx.OdxSecurityToken.SecurityToken.Open.Participants (sha256:8e22d458), OdxSecurityToken.Ipc.Transforms (sha256:8d2b6eb6), Odx.OdxSecurityToken.Pts.Itch.v1.2 (sha256:b8a4510d).
+// Compiled against Odx.OdxSecurityToken.MatchingEngine.Ipc.v2026 (sha256:49372fe8), Odx.OdxSecurityToken.SecurityToken.Open.Exchange (sha256:56ee8412), Odx.OdxSecurityToken.SecurityToken.Open.Inbound.Sequencer (sha256:08cb13c3), Odx.OdxSecurityToken.SecurityToken.Open.Fix.Gateway (sha256:f6d0cb67), Odx.OdxSecurityToken.SecurityToken.Open.Itch.Feed (sha256:37672cf4), Odx.OdxSecurityToken.SecurityToken.Open.ItchTcp.Recovery (sha256:6cbfdba6), Odx.OdxSecurityToken.SecurityToken.Open.Participants (sha256:8e22d458), OdxSecurityToken.Ipc.Transforms (sha256:95fafe08), Odx.OdxSecurityToken.Pts.Itch.v1.2 (sha256:0e4f69e1).
 // Each is written in the file of its family (ItchFeed.cpp), compiled apart from the venue.
 
 namespace {

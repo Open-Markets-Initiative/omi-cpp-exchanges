@@ -7,7 +7,7 @@
 // transform fix_expired: WhatSessionOneLeavesIsCarriedIntoSessionTwo
 // Says (transform fix_expired): What Session 1's itayose leaves "is carried into Session 2 unless instructed otherwise"
 BOOST_AUTO_TEST_CASE(VerifyFixExpiredWhatSessionOneLeavesIsCarriedIntoSessionTwo) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -105,7 +105,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixExpiredWhatSessionOneLeavesIsCarriedIntoSessionTwo
 // transform fix_expired: SessionTwoExpiresWhatIsLeft
 // Says (transform fix_expired): after Session 2's "every order not executed expires (全て失効します)"
 BOOST_AUTO_TEST_CASE(VerifyFixExpiredSessionTwoExpiresWhatIsLeft) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -166,7 +166,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixExpiredSessionTwoExpiresWhatIsLeft) {
 // transform fix_expired: SessionOneOnlyOrderExpiresAtSessionOnesItayose
 // Says (transform fix_expired): An order for Session 1 only is instructed otherwise: what Session 1's itayose leaves of it expires then, told so too.
 BOOST_AUTO_TEST_CASE(VerifyFixExpiredSessionOneOnlyOrderExpiresAtSessionOnesItayose) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -247,7 +247,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixExpiredSessionOneOnlyOrderExpiresAtSessionOnesItay
 // transform fix_canceled: CancelWhileASessionTakesOrdersIsTaken
 // Says (transform fix_canceled): A cancel is taken while a session takes orders
 BOOST_AUTO_TEST_CASE(VerifyFixCanceledCancelWhileASessionTakesOrdersIsTaken) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -314,7 +314,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixCanceledCancelWhileASessionTakesOrdersIsTaken) {
 // Says (transform fix_cancel_refused_phase): 「発注済みの注文の取消し、価格変更、発注数量変更は行えないこととする」
 // Says (transform fix_order_rejected): A new order is taken in a No Cancel Period: "新規発注は可能です".
 BOOST_AUTO_TEST_CASE(VerifyFixCancelRefusedPhaseCancelInTheNoCancelPeriodIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -410,7 +410,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixCancelRefusedPhaseCancelInTheNoCancelPeriodIsRefus
 // Says (transform fix_cancel_refused_phase): or outside order acceptance
 // Judgement (transform fix_cancel_refused_phase): The order stands.
 BOOST_AUTO_TEST_CASE(VerifyFixCancelRefusedPhaseCancelBetweenTheSessionsIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -470,7 +470,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixCancelRefusedPhaseCancelBetweenTheSessionsIsRefuse
 // transform fix_order_rejected: OrderOutsideOrderAcceptanceIsRefused
 // Says (transform fix_order_rejected): before the day, between the sessions and after Session 2 it is refused for the phase
 BOOST_AUTO_TEST_CASE(VerifyFixOrderRejectedOrderOutsideOrderAcceptanceIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send New Order Message on Ipc: order_id 1, orderbook 'ST01', side 'B', price 100000, quantity 10
         {
             sim::ipc_ns::new_order_message m{};
@@ -605,7 +605,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixOrderRejectedOrderOutsideOrderAcceptanceIsRefused)
 // transform fix_order_rejected: PriceBeyondTheLimitsIsRefused
 // Says (transform fix_order_rejected): One priced beyond the limits is rejected 16, "Price exceeds current price band"
 BOOST_AUTO_TEST_CASE(VerifyFixOrderRejectedPriceBeyondTheLimitsIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -675,7 +675,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixOrderRejectedPriceBeyondTheLimitsIsRefused) {
 // Says (transform fix_order_rejected): One priced beyond the limits is rejected 16, "Price exceeds current price band"
 // Says (transform itch_price_tick_size): which follows the base from day to day
 BOOST_AUTO_TEST_CASE(VerifyFixOrderRejectedPriceLimitsFollowTheBase) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -844,7 +844,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixOrderRejectedPriceLimitsFollowTheBase) {
 // transform fix_new_order: SessionTwoOnlyOrderIsRefusedInSessionOne
 // Says (transform fix_new_order): is Session 2 only (Data File Formats 1.4, "Only session2")
 BOOST_AUTO_TEST_CASE(VerifyFixNewOrderSessionTwoOnlyOrderIsRefusedInSessionOne) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -887,7 +887,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixNewOrderSessionTwoOnlyOrderIsRefusedInSessionOne) 
 // transform fix_new_order: SessionTwoOnlyOrderCrossesAtSessionTwosItayose
 // Says (transform fix_new_order): it is entered as a market or a limit order whose time in force is At the Close (7)
 BOOST_AUTO_TEST_CASE(VerifyFixNewOrderSessionTwoOnlyOrderCrossesAtSessionTwosItayose) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};
@@ -973,7 +973,7 @@ BOOST_AUTO_TEST_CASE(VerifyFixNewOrderSessionTwoOnlyOrderCrossesAtSessionTwosIta
 // transform fix_new_order: SessionOneOnlyOrderIsRefusedInSessionTwo
 // Says (transform fix_new_order): 2 (At the opening) is Session 1 only
 BOOST_AUTO_TEST_CASE(VerifyFixNewOrderSessionOneOnlyOrderIsRefusedInSessionTwo) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic) {
         // Send Phase Request Message on Ipc: phase_change 'S'
         {
             sim::ipc_ns::phase_request_message m{};

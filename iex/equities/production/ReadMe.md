@@ -1,3 +1,5 @@
+[![Iex](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/blob/main/Organizations/Iex/Images/Logo.png)](https://github.com/Open-Markets-Initiative/Open-Markets-Initiative/tree/main/Organizations/Iex)
+
 # Investors Exchange Equities Production Simulator
 
 Generated exchange simulator for Investors Exchange Equities Production: the order-entry gateways it names, each admitting the clients naming it, a price-time matching engine running each board's trading day,

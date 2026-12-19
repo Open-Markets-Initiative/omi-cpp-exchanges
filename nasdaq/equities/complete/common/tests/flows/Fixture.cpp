@@ -704,9 +704,8 @@ void on_totalview(const std::function<void(Heard&, const Sender&)>& test) {
 // Not built: Indicate Indicate:Uncollected at Nasdaq.NsmEquities.Equities.Complete.Matching.Engine, no verification test witnesses it, so nothing states the engine's state it is taken in.
 // Not built: Indicate PublishIndicated:Indicated at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Imbalance Direction the model states meets its term Field:Imbalance Direction != O.
 // Not built: Indicate PublishIndicated:Insufficient at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Imbalance Direction the model states meets its term Field:Imbalance Direction == O.
-// Not built: Expire Expire:Expired at Nasdaq.NsmEquities.Equities.Complete.Matching.Engine, no verification test witnesses it, so nothing states the engine's state it is taken in.
-// Not built: Expire Expire:Unexpired at Nasdaq.NsmEquities.Equities.Complete.Matching.Engine, no verification test witnesses it, so nothing states the engine's state it is taken in.
 // Not built: Expire AnswerEliminatedOuch:Timed at Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, its part, Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, is of family Gateway, which has no fixture in this cut.
+// Not built: Expire AnswerEliminatedOuch:Restricted at Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, its part, Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, is of family Gateway, which has no fixture in this cut.
 // Not built: Expire AnswerEliminatedFix:Canceled at Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, its part, Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, is of family Gateway, which has no fixture in this cut.
 // Not built: Expire PublishEliminated:Deleted at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Display the model states meets its term Field:Display == Y.
 // Not built: Expire PublishEliminated:Unshown at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, it sends nothing and states no never, so a feed alone shows nothing of it.

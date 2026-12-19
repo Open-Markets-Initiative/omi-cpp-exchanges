@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <set>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <charconv>
 #include <vector>
 #include "FixAcceptor.hpp"
 #include "../ipc/IpcBus.hpp"
@@ -74,6 +74,25 @@ struct Tag {
     static constexpr std::uint32_t TradeLiquidityIndicator = 9730;
     static constexpr std::uint32_t TransactTime = 60;
 };
+
+// A number as FIX writes it, its decimals and sign included: false where the text is no number.
+inline bool number_of(std::string_view text, double& value) {
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    return error == std::errc{} && end == text.data() + text.size();
+}
+
+// Is a number from low to high, both included? A field the request leaves out holds no value to refuse; a text that is
+// no number is refused.
+inline bool number_in(std::string_view text, double low, double high) {
+    if (text.empty()) {
+        return true;
+    }
+    double value = 0;
+    if (!number_of(text, value)) {
+        return false;
+    }
+    return value >= low && value <= high;
+}
 
 // An order the gateway admitted: its id, the client's reference to it, the shares still open,
 // the comp id's session that entered it, which its reports go to, and the Account that owns it -
@@ -1002,7 +1021,7 @@ private:
                 respond(client, kind, [&](protocol::Writer& out) { report(out, order); }, now);
             };
             if (!(!used_.contains({ client, std::string(protocol::field(m, Tag::ClOrdID)) }))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_clordid(out, m, order, now, reported()); }, "8"); return; }
-            if (!([](std::string_view text) { double value = 0; const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value); return text.empty() || (error == std::errc{} && end == text.data() + text.size() && value >= 1 && value <= 10000000); }(protocol::field(m, Tag::OrderQty)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_quantity(out, m, order, now, reported()); }, "8"); return; }
+            if (!number_in(protocol::field(m, Tag::OrderQty), 1, 10000000)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_quantity(out, m, order, now, reported()); }, "8"); return; }
             if (!(protocol::field(m, Tag::Side) == "1" || protocol::field(m, Tag::Side) == "2" || protocol::field(m, Tag::Side) == "5" || protocol::field(m, Tag::Side) == "6")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_side(out, m, order, now, reported()); }, "8"); return; }
             if (!(protocol::field(m, Tag::Symbol) == "ZIEXT")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_symbol(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::OrdType) == "2" && !(!protocol::field(m, Tag::Price).empty())) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_price(out, m, order, now, reported()); }, "8"); return; }

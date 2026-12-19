@@ -676,6 +676,20 @@ struct Runner {
 // Not taken: OuchEnterOrder/Admitted/Accepted/SweptShortSale/Dead/Immediate/Unshown, Match:Accepted/SweptShortSale is taken for a reason, which the order the client enters does not give.
 // Not taken: OuchEnterOrder/Admitted/Accepted/SweptShortSale/Dead/Market/Deleted, Match:Accepted/SweptShortSale is taken for a reason, which the order the client enters does not give.
 // Not taken: OuchEnterOrder/Admitted/Accepted/SweptShortSale/Dead/Market/Unshown, Match:Accepted/SweptShortSale is taken for a reason, which the order the client enters does not give.
+// Not taken: OuchEnterOrder/Admitted/Accepted/RepricedToBand/Live/Added, Match:Accepted/RepricedToBand is taken for a reason, which the order the client enters does not give.
+// Not taken: OuchEnterOrder/Admitted/Accepted/RepricedToBand/Live/Attributed, Match:Accepted/RepricedToBand is taken for a reason, which the order the client enters does not give.
+// Not taken: OuchEnterOrder/Admitted/Accepted/RepricedToBand/Live/Unshown, Match:Accepted/RepricedToBand is taken for a reason, which the order the client enters does not give.
+// Not taken: OuchEnterOrder/Admitted/Accepted/RepricedToBand/Dead/Added, Match:Accepted/RepricedToBand is taken for a reason, which the order the client enters does not give.
+// Not taken: OuchEnterOrder/Admitted/Accepted/RepricedToBand/Dead/Attributed, Match:Accepted/RepricedToBand is taken for a reason, which the order the client enters does not give.
+// Not taken: OuchEnterOrder/Admitted/Accepted/RepricedToBand/Dead/Unshown, Match:Accepted/RepricedToBand is taken for a reason, which the order the client enters does not give.
+// Not taken: OuchEnterOrder/Admitted/Accepted/PeggedBeyondBand/Live/Immediate/Deleted, Match:Accepted/PeggedBeyondBand is taken where 'a pegged order priced beyond a price band', which is not read as terms.
+// Not taken: OuchEnterOrder/Admitted/Accepted/PeggedBeyondBand/Live/Immediate/Unshown, Match:Accepted/PeggedBeyondBand is taken where 'a pegged order priced beyond a price band', which is not read as terms.
+// Not taken: OuchEnterOrder/Admitted/Accepted/PeggedBeyondBand/Live/Market/Deleted, Match:Accepted/PeggedBeyondBand is taken where 'a pegged order priced beyond a price band', which is not read as terms.
+// Not taken: OuchEnterOrder/Admitted/Accepted/PeggedBeyondBand/Live/Market/Unshown, Match:Accepted/PeggedBeyondBand is taken where 'a pegged order priced beyond a price band', which is not read as terms.
+// Not taken: OuchEnterOrder/Admitted/Accepted/PeggedBeyondBand/Dead/Immediate/Deleted, Match:Accepted/PeggedBeyondBand is taken where 'a pegged order priced beyond a price band', which is not read as terms.
+// Not taken: OuchEnterOrder/Admitted/Accepted/PeggedBeyondBand/Dead/Immediate/Unshown, Match:Accepted/PeggedBeyondBand is taken where 'a pegged order priced beyond a price band', which is not read as terms.
+// Not taken: OuchEnterOrder/Admitted/Accepted/PeggedBeyondBand/Dead/Market/Deleted, Match:Accepted/PeggedBeyondBand is taken where 'a pegged order priced beyond a price band', which is not read as terms.
+// Not taken: OuchEnterOrder/Admitted/Accepted/PeggedBeyondBand/Dead/Market/Unshown, Match:Accepted/PeggedBeyondBand is taken where 'a pegged order priced beyond a price band', which is not read as terms.
 // Not taken: OuchEnterOrder/Admitted/Accepted/Prevented/Live/Deleted/Canceled, Match:Accepted/Prevented is taken where 'State:Crosses == true and the order it would trade with is its owner's, of its AIQ Group ID', which is not read as terms.
 // Not taken: OuchEnterOrder/Admitted/Accepted/Prevented/Live/Deleted/Unshown, Match:Accepted/Prevented is taken where 'State:Crosses == true and the order it would trade with is its owner's, of its AIQ Group ID', which is not read as terms.
 // Not taken: OuchEnterOrder/Admitted/Accepted/Prevented/Live/Unshown/Canceled, Match:Accepted/Prevented is taken where 'State:Crosses == true and the order it would trade with is its owner's, of its AIQ Group ID', which is not read as terms.
@@ -1341,8 +1355,14 @@ struct Runner {
 // Not taken: Indicate/Indicated/Indicated, it enters on an event of the venue's, not at its edge.
 // Not taken: Indicate/Indicated/Insufficient, it enters on an event of the venue's, not at its edge.
 // Not taken: Indicate/Uncollected, it enters on an event of the venue's, not at its edge.
-// Not taken: Expire/Expired/Deleted, it enters on an event of the venue's, not at its edge.
-// Not taken: Expire/Expired/Unshown, it enters on an event of the venue's, not at its edge.
+// Not taken: Expire/Expired/Timed/Deleted, it enters on an event of the venue's, not at its edge.
+// Not taken: Expire/Expired/Timed/Unshown, it enters on an event of the venue's, not at its edge.
+// Not taken: Expire/Expired/Restricted/Deleted, it enters on an event of the venue's, not at its edge.
+// Not taken: Expire/Expired/Restricted/Unshown, it enters on an event of the venue's, not at its edge.
+// Not taken: Expire/BandMovedPast/Timed/Deleted, it enters on an event of the venue's, not at its edge.
+// Not taken: Expire/BandMovedPast/Timed/Unshown, it enters on an event of the venue's, not at its edge.
+// Not taken: Expire/BandMovedPast/Restricted/Deleted, it enters on an event of the venue's, not at its edge.
+// Not taken: Expire/BandMovedPast/Restricted/Unshown, it enters on an event of the venue's, not at its edge.
 // Not taken: Expire/Unexpired, it enters on an event of the venue's, not at its edge.
 // Not taken: EndOfDay/Ended/EndOfDay/SystemHoursEnded/Extended/Deleted, it enters on an event of the venue's, not at its edge.
 // Not taken: EndOfDay/Ended/EndOfDay/SystemHoursEnded/Extended/Unshown, it enters on an event of the venue's, not at its edge.
