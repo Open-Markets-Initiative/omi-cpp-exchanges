@@ -46,8 +46,8 @@ struct Runner {
         sim::IpcSocket to_sequencerb_gatewayrequests("gatewayrequests -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewayrequests_link.host, cfg.to_sequencerb_gatewayrequests_link.port);
         sim::IpcSocket to_sequencerb_gatewaymakersecond("gatewaymakersecond -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewaymakersecond_link.host, cfg.to_sequencerb_gatewaymakersecond_link.port);
         sim::IpcSocket to_sequencerb_gatewaytakersecond("gatewaytakersecond -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewaytakersecond_link.host, cfg.to_sequencerb_gatewaytakersecond_link.port);
-        sim::IpcSocket to_sequencerb_gatewayfixmaker("gatewayfixmaker -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewayfixmaker_link.host, cfg.to_sequencerb_gatewayfixmaker_link.port);
-        sim::IpcSocket to_sequencerb_gatewayfixtaker("gatewayfixtaker -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewayfixtaker_link.host, cfg.to_sequencerb_gatewayfixtaker_link.port);
+        sim::IpcSocket to_sequencerb_gatewayfixmakerorders("gatewayfixmakerorders -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewayfixmakerorders_link.host, cfg.to_sequencerb_gatewayfixmakerorders_link.port);
+        sim::IpcSocket to_sequencerb_gatewayfixtakerorders("gatewayfixtakerorders -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewayfixtakerorders_link.host, cfg.to_sequencerb_gatewayfixtakerorders_link.port);
         sim::IpcSocket from_outboundb("outbound -> sequencerb", sim::IpcSocket::End::Reads, cfg.from_outboundb_link.host, cfg.from_outboundb_link.port);
         sim::IpcSocket sequencedb("sequencerb -> boardb", sim::IpcSocket::End::Writes, cfg.sequencedb_link.host, cfg.sequencedb_link.port);
         sim::IpcSocket sequenced_standbyb("sequencerb -> standbyb", sim::IpcSocket::End::Writes, cfg.sequenced_standbyb_link.host, cfg.sequenced_standbyb_link.port);
@@ -85,15 +85,15 @@ struct Runner {
                 && to_sequencerb_gatewayrequests.finished(false)
                 && to_sequencerb_gatewaymakersecond.finished(false)
                 && to_sequencerb_gatewaytakersecond.finished(false)
-                && to_sequencerb_gatewayfixmaker.finished(false)
-                && to_sequencerb_gatewayfixtaker.finished(false)
+                && to_sequencerb_gatewayfixmakerorders.finished(false)
+                && to_sequencerb_gatewayfixtakerorders.finished(false)
                 && from_outboundb.finished(false)
                 && sequencedb.flushed()
                 && sequenced_standbyb.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
-            const bool worked = sequencer.step(from_storeb, to_sequencerb_gatewaymakerbasic, to_sequencerb_gatewaytakerbasic, to_sequencerb_gatewayreplay, to_sequencerb_gatewayrequests, to_sequencerb_gatewaymakersecond, to_sequencerb_gatewaytakersecond, to_sequencerb_gatewayfixmaker, to_sequencerb_gatewayfixtaker, from_outboundb);
+            const bool worked = sequencer.step(from_storeb, to_sequencerb_gatewaymakerbasic, to_sequencerb_gatewaytakerbasic, to_sequencerb_gatewayreplay, to_sequencerb_gatewayrequests, to_sequencerb_gatewaymakersecond, to_sequencerb_gatewaytakersecond, to_sequencerb_gatewayfixmakerorders, to_sequencerb_gatewayfixtakerorders, from_outboundb);
             sequencedb.deliver();
             sequenced_standbyb.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
@@ -106,8 +106,8 @@ struct Runner {
         if (to_sequencerb_gatewayrequests.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewayrequests -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewayrequests.gaps());
         if (to_sequencerb_gatewaymakersecond.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewaymakersecond -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewaymakersecond.gaps());
         if (to_sequencerb_gatewaytakersecond.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewaytakersecond -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewaytakersecond.gaps());
-        if (to_sequencerb_gatewayfixmaker.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewayfixmaker -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewayfixmaker.gaps());
-        if (to_sequencerb_gatewayfixtaker.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewayfixtaker -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewayfixtaker.gaps());
+        if (to_sequencerb_gatewayfixmakerorders.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewayfixmakerorders -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewayfixmakerorders.gaps());
+        if (to_sequencerb_gatewayfixtakerorders.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewayfixtakerorders -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewayfixtakerorders.gaps());
         if (from_outboundb.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on outbound -> sequencerb — messages were lost\n", (unsigned long long)from_outboundb.gaps());
         std::printf("nasdaq-sequencerb: stopped — %llu sequenced, %zu of %zu scheduled change(s)\n", (unsigned long long)sequencer.sequenced(), sequencer.schedule().asked(), sequencer.schedule().due());
 

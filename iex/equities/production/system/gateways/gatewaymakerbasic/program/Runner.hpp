@@ -65,6 +65,12 @@ struct Runner {
         gatewaymakerbasic.allow("MAKER1", "maker10000");
         gatewaymakerbasic.allow("ARCLIM", "arclim0000");
         gatewaymakerbasic.allow("ARCNET", "arcnet0000");
+        gatewaymakerbasic.allow("AIQMA1", "aiqma10000");
+        gatewaymakerbasic.allow("AIQMA2", "aiqma20000");
+        gatewaymakerbasic.allow("AIQOR1", "aiqor10000");
+        gatewaymakerbasic.allow("AIQOR2", "aiqor20000");
+        gatewaymakerbasic.allow("AIQMP1", "aiqmp10000");
+        gatewaymakerbasic.allow("AIQMP2", "aiqmp20000");
 
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer gatewaymakerbasic_events(

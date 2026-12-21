@@ -7,7 +7,7 @@
 // transform ouch_rejected_symbol: UnlistedSymbolIsRejected
 // Says (transform ouch_rejected_symbol): 0x0017 Invalid Symbol
 BOOST_AUTO_TEST_CASE(VerifyOuchRejectedSymbolUnlistedSymbolIsRejected) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 3
         {
             sim::ipc_ns::instrument_message m{};
@@ -190,7 +190,7 @@ BOOST_AUTO_TEST_CASE(VerifyOuchRejectedSymbolUnlistedSymbolIsRejected) {
 // Says (rule Hidden): "Orders with a Non-Display Attribute, including the Non-Displayed portion of an Order with Reserve Size, will be ranked in time priority"
 // Judgement (rule Reserve): an arriving order takes the non-displayed part directly rather than the new displayed order
 BOOST_AUTO_TEST_CASE(VerifyReserveReserveIsTakenAfterEveryShownOrderAtItsPrice) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -384,7 +384,7 @@ BOOST_AUTO_TEST_CASE(VerifyReserveReserveIsTakenAfterEveryShownOrderAtItsPrice) 
 // Written for Engine/LimitOrderProtection/Percent 10, as the venue declares it.
 // Written for Engine/LimitOrderProtection/Dollars 0.50, as the venue declares it.
 BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionBuyAboveTheThresholdIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -506,7 +506,7 @@ BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionBuyAboveTheThresholdIsRefused) {
 // Written for Engine/LimitOrderProtection/Percent 10, as the venue declares it.
 // Written for Engine/LimitOrderProtection/Dollars 0.50, as the venue declares it.
 BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionBuyAtTheThresholdIsTaken) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -629,7 +629,7 @@ BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionBuyAtTheThresholdIsTaken) {
 // Written for Engine/LimitOrderProtection/Percent 10, as the venue declares it.
 // Written for Engine/LimitOrderProtection/Dollars 0.50, as the venue declares it.
 BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionBuyAboveTheDollarFloorIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -778,7 +778,7 @@ BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionBuyAboveTheDollarFloorIsRefused) 
 // Written for Engine/LimitOrderProtection/Percent 10, as the venue declares it.
 // Written for Engine/LimitOrderProtection/Dollars 0.50, as the venue declares it.
 BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionSweepBuyAboveTheThresholdIsTaken) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -900,7 +900,7 @@ BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionSweepBuyAboveTheThresholdIsTaken)
 // Written for Engine/LimitOrderProtection/Percent 10, as the venue declares it.
 // Written for Engine/LimitOrderProtection/Dollars 0.50, as the venue declares it.
 BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionSellBelowTheThresholdIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -1017,7 +1017,7 @@ BOOST_AUTO_TEST_CASE(VerifyLimitOrderProtectionSellBelowTheThresholdIsRefused) {
 // rule ShortSaleTest: SweepShortSaleUnderTheTestIsCanceledRatherThanRepriced
 // Says (rule ShortSaleTest): Inter-market sweep orders not marked 'short exempt' will be handled in the same manner as IOC orders
 BOOST_AUTO_TEST_CASE(VerifyShortSaleTestSweepShortSaleUnderTheTestIsCanceledRatherThanRepriced) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -1134,7 +1134,7 @@ BOOST_AUTO_TEST_CASE(VerifyShortSaleTestSweepShortSaleUnderTheTestIsCanceledRath
 // rule ShortSaleTest: UndisplayedShortSaleRisesWithTheBid
 // Says (rule ShortSaleTest): Non-displayed orders between the Nasdaq bid and offer at the time of receipt will also be re-priced upward to a Permitted Price to correspond with a rise in the national best bid
 BOOST_AUTO_TEST_CASE(VerifyShortSaleTestUndisplayedShortSaleRisesWithTheBid) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -1313,7 +1313,7 @@ BOOST_AUTO_TEST_CASE(VerifyShortSaleTestUndisplayedShortSaleRisesWithTheBid) {
 // rule ShortSaleTest: OpeningShortSaleIsPricedAboveTheBidAsTheCrossCollects
 // Says (rule ShortSaleTest): shall be re-priced as described above
 BOOST_AUTO_TEST_CASE(VerifyShortSaleTestOpeningShortSaleIsPricedAboveTheBidAsTheCrossCollects) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -1432,7 +1432,7 @@ BOOST_AUTO_TEST_CASE(VerifyShortSaleTestOpeningShortSaleIsPricedAboveTheBidAsThe
 // rule ShortSaleTest: RemarkedShortSaleBelowThePermittedPriceIsCanceled
 // Says (rule ShortSaleTest): the System will cancel the order unless it is priced at a Permitted Price or higher
 BOOST_AUTO_TEST_CASE(VerifyShortSaleTestRemarkedShortSaleBelowThePermittedPriceIsCanceled) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -1561,7 +1561,7 @@ BOOST_AUTO_TEST_CASE(VerifyShortSaleTestRemarkedShortSaleBelowThePermittedPriceI
 // rule ShortSaleTest: RemarkedShortSaleAtThePermittedPriceRests
 // Says (rule ShortSaleTest): the System will cancel the order unless it is priced at a Permitted Price or higher
 BOOST_AUTO_TEST_CASE(VerifyShortSaleTestRemarkedShortSaleAtThePermittedPriceRests) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -1688,7 +1688,7 @@ BOOST_AUTO_TEST_CASE(VerifyShortSaleTestRemarkedShortSaleAtThePermittedPriceRest
 // Written for Engine/ShortSaleTrigger/Percent 10, as the venue declares it.
 // Written for Engine/ShortSaleTrigger/From Reference, as the venue declares it.
 BOOST_AUTO_TEST_CASE(VerifyShortSaleTestTradeTenPercentDownPutsTheSecurityUnderTheTest) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZWZZT', locate 13169, reference 10000, round_lot 100, round_lots_only 'N', market_category 'S', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'N', reg_sho '0', ipo_flag 'N', ipo_price 0, luld_tier ' ', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -1813,7 +1813,7 @@ BOOST_AUTO_TEST_CASE(VerifyShortSaleTestTradeTenPercentDownPutsTheSecurityUnderT
 // Written for Engine/ShortSaleTrigger/Percent 10, as the venue declares it.
 // Written for Engine/ShortSaleTrigger/From Reference, as the venue declares it.
 BOOST_AUTO_TEST_CASE(VerifyShortSaleTestClosingCrossTenPercentDownPutsTheSecurityUnderTheTest) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZWZZT', locate 13169, reference 10000, round_lot 100, round_lots_only 'N', market_category 'S', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'N', reg_sho '0', ipo_flag 'N', ipo_price 0, luld_tier ' ', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -1961,7 +1961,7 @@ BOOST_AUTO_TEST_CASE(VerifyShortSaleTestClosingCrossTenPercentDownPutsTheSecurit
 // rule ImbalanceOnly: OpeningImbalanceOnlyBuyIsPricedDownToTheBid
 // Says (rule ImbalanceOnly): If the highest bid subsequently became $10.98, the OIO Order would again be repriced.
 BOOST_AUTO_TEST_CASE(VerifyImbalanceOnlyOpeningImbalanceOnlyBuyIsPricedDownToTheBid) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -2139,7 +2139,7 @@ BOOST_AUTO_TEST_CASE(VerifyImbalanceOnlyOpeningImbalanceOnlyBuyIsPricedDownToThe
 // rule ImbalanceOnly: OpeningImbalanceOnlyOffsetsAnEarlyMarketHoursOrder
 // Says (rule ImbalanceOnly): may be executed only in the Nasdaq Opening Cross and only against MOO Orders, LOO Orders, or Early Market Hours Orders
 BOOST_AUTO_TEST_CASE(VerifyImbalanceOnlyOpeningImbalanceOnlyOffsetsAnEarlyMarketHoursOrder) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -2286,7 +2286,7 @@ BOOST_AUTO_TEST_CASE(VerifyImbalanceOnlyOpeningImbalanceOnlyOffsetsAnEarlyMarket
 // rule ImbalanceOnly: OpeningImbalanceOnlyOffsetsADayOrderEnteredJustBeforeTheLockOut
 // Says (rule ImbalanceOnly): if entered into the System prior to 9:28 a.m.
 BOOST_AUTO_TEST_CASE(VerifyImbalanceOnlyOpeningImbalanceOnlyOffsetsADayOrderEnteredJustBeforeTheLockOut) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -2439,7 +2439,7 @@ BOOST_AUTO_TEST_CASE(VerifyImbalanceOnlyOpeningImbalanceOnlyOffsetsADayOrderEnte
 // rule ImbalanceOnly: OpeningImbalanceOnlyLeavesADayOrderEnteredFromTheLockOut
 // Says (rule ImbalanceOnly): if entered into the System prior to 9:28 a.m.
 BOOST_AUTO_TEST_CASE(VerifyImbalanceOnlyOpeningImbalanceOnlyLeavesADayOrderEnteredFromTheLockOut) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};
@@ -2591,7 +2591,7 @@ BOOST_AUTO_TEST_CASE(VerifyImbalanceOnlyOpeningImbalanceOnlyLeavesADayOrderEnter
 // rule ImbalanceOnly: ImbalanceOnlyForNoCrossIsRefused
 // Says (rule ImbalanceOnly): an Order entered with a price that may be executed only in the Nasdaq Closing Cross and only against MOC Orders or LOC Orders
 BOOST_AUTO_TEST_CASE(VerifyImbalanceOnlyImbalanceOnlyForNoCrossIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& gatewayfixmaker) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& ouch_maker1, [[maybe_unused]] auto& ouch_taker1, [[maybe_unused]] auto& ouch_riskst, [[maybe_unused]] auto& ouch_deflt1, [[maybe_unused]] auto& ouch_deflt2, [[maybe_unused]] auto& gatewayfixmaker, [[maybe_unused]] auto& gatewayfixtaker) {
         // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
         {
             sim::ipc_ns::instrument_message m{};

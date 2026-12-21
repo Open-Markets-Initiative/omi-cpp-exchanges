@@ -6,7 +6,7 @@ Runtime endpoints are read from simulator.ini at process start:
 
 | Connection | Default |
 | --- | --- |
-| Order entry (Tcp) | 127.0.0.1:a port for each of its 6 gateways, below |
+| Order entry (Tcp) | 127.0.0.1:a port for each of its 8 gateways, below |
 | Fix order entry (Tcp) | 127.0.0.1:18117 (FixMaker), 18118 (FixTaker) |
 | TotalView feed (Udp multicast) | 233.54.12.112:26479 |
 | Glimpse snapshot (Tcp) | 127.0.0.1:18102 |
@@ -22,6 +22,8 @@ The Ouch order entry's gateways, the port each listens on and whose it is:
 | `gatewayrequests` | 18114 | Requests |
 | `gatewaymakersecond` | 18115 | MakerSecond |
 | `gatewaytakersecond` | 18116 | TakerSecond |
+| `gatewayfixmakerorders` | 18119 | FixMakerOrders |
+| `gatewayfixtakerorders` | 18120 | FixTakerOrders |
 
 Recording output (order-entry log, market data captures) lands under `recordings/`.
 

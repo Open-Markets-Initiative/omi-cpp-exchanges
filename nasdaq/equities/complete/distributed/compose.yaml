@@ -89,8 +89,8 @@ services:
         ports:
             - "15116:15116"   # TakerSecond's order entry
 
-    # FixMaker's order entry: one of the gateways the venue names, each publishing a port of
-    # its own to the host, their orders meeting only in the engine's sequencer.
+    # FixMaker's order entry, an order router: it publishes a port of its own to the host, and enters
+    # each client's orders at gatewayfixmakerorders, logged in there as that client. It is linked to no sequencer.
     gatewayfixmaker:
         <<: *component
         entrypoint: ["./nasdaq_distributed_gatewayfixmaker"]
@@ -99,8 +99,8 @@ services:
         ports:
             - "15117:15117"   # FixMaker's order entry
 
-    # FixTaker's order entry: one of the gateways the venue names, each publishing a port of
-    # its own to the host, their orders meeting only in the engine's sequencer.
+    # FixTaker's order entry, an order router: it publishes a port of its own to the host, and enters
+    # each client's orders at gatewayfixtakerorders, logged in there as that client. It is linked to no sequencer.
     gatewayfixtaker:
         <<: *component
         entrypoint: ["./nasdaq_distributed_gatewayfixtaker"]
@@ -108,6 +108,26 @@ services:
             nasdaq.tier: "entry"
         ports:
             - "15118:15118"   # FixTaker's order entry
+
+    # FixMakerOrders's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewayfixmakerorders:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewayfixmakerorders"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15119:15119"   # FixMakerOrders's order entry
+
+    # FixTakerOrders's order entry: one of the gateways the venue names, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewayfixtakerorders:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_gatewayfixtakerorders"]
+        labels:
+            nasdaq.tier: "entry"
+        ports:
+            - "15120:15120"   # FixTakerOrders's order entry
 
     # Board A's books, on their own: each is a matching engine of its own, so one failing
     # is not another's.

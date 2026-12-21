@@ -105,7 +105,7 @@ public:
         if (listing_ == 0 || listed_ < listing_) {
             if (!take(listed)) return false;
             ++listed_;
-            if (journal_) journal_->flush();
+            say();
             return true;
         }
         return each(listed, inbound...);
@@ -116,7 +116,7 @@ public:
     bool each(Inbound&... inbound) {
         bool worked = injected();   // what the schedule has due, put in order before what the links bring
         ((worked = take(inbound) || worked), ...);
-        if (journal_) journal_->flush();
+        say();
         return worked;
     }
 
@@ -139,6 +139,25 @@ private:
         if (held > 0)
             std::printf("SEQUENCER carried the day in %s on: %zu messages, to place %llu, %zu of them changes of phase\n", journal_->path().c_str(), held, (unsigned long long)sequence_, asked_again_);
         return true;
+    }
+
+    // What it put in order, for its engine: kept first where it keeps a journal, and held until the pass's is with the
+    // system (say); handed on at once where it keeps none.
+    void hand() {
+        if (!journal_) {
+            emit_(frame_.data(), frame_.size());
+            return;
+        }
+        journal_->write(frame_.data(), frame_.size());
+        unsaid_.hold(0, frame_.data(), frame_.size());
+    }
+
+    // The pass's journal handed to the system, then what it holds to the engine: the engine never reads a place the
+    // journal does not hold, so one killed at any moment and started again gives no place twice.
+    void say() {
+        if (!journal_) return;
+        journal_->flush();
+        unsaid_.say([this](std::size_t, const char* frame, std::size_t length) { emit_(frame, length); });
     }
 
     // What the schedule has to put in order now: what the startup run asked, then every change, question,
@@ -191,13 +210,11 @@ private:
         if (!sim::stamp_sequence(frame_.data(), frame_.size(), sequence_ + 1, sim::send_time_nanos())) {
             // A frame of no kind an engine is sent: handed on as it is, and said so.
             std::printf("UNSEQUENCED frame of kind '%c' handed to the engine as it is\n", message.size() > 2 ? message[2] : '?');
-            if (journal_) journal_->write(frame_.data(), frame_.size());
-            emit_(frame_.data(), frame_.size());
+            hand();
             return;
         }
         ++sequence_;
-        if (journal_) journal_->write(frame_.data(), frame_.size());
-        emit_(frame_.data(), frame_.size());
+        hand();
     }
 
     Emit          emit_;
@@ -206,6 +223,7 @@ private:
     std::size_t   listing_ = 0;    // the instruments the store lists for its engine, as its messages say: none known before the first
     std::size_t   listed_ = 0;     // how many of them it has put in order
     std::optional<sim::restart::Journal> journal_;   // where a served venue keeps what it hands its engine
+    sim::restart::Unsaid unsaid_;    // what the pass put in order, until its journal is with the system
     bool          carried_ = false;  // the day its journal held is handed on
     std::size_t   asked_again_ = 0;  // changes of phase in the journal, which the day started again asks for again
     Scheduling    schedule_;       // the venue's schedule, put in order as it comes due

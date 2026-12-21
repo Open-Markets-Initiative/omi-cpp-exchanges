@@ -46,12 +46,14 @@ struct Tag {
     static constexpr std::uint32_t CumQty = 14;
     static constexpr std::uint32_t CxlRejReason = 102;
     static constexpr std::uint32_t CxlRejResponseTo = 434;
+    static constexpr std::uint32_t DisplayInst = 9140;
     static constexpr std::uint32_t ExecID = 17;
     static constexpr std::uint32_t ExecInst = 18;
     static constexpr std::uint32_t ExecRefID = 19;
     static constexpr std::uint32_t ExecTransType = 20;
     static constexpr std::uint32_t ExecType = 150;
     static constexpr std::uint32_t ExpireTime = 126;
+    static constexpr std::uint32_t ExtendedExecInst = 9416;
     static constexpr std::uint32_t LastLiquidityInd = 851;
     static constexpr std::uint32_t LastMkt = 30;
     static constexpr std::uint32_t LastPx = 31;
@@ -71,6 +73,7 @@ struct Tag {
     static constexpr std::uint32_t OrigTime = 42;
     static constexpr std::uint32_t PegDifference = 211;
     static constexpr std::uint32_t Price = 44;
+    static constexpr std::uint32_t RoutingInst = 9303;
     static constexpr std::uint32_t SecondaryOrderID = 198;
     static constexpr std::uint32_t SenderCompID = 49;
     static constexpr std::uint32_t Side = 54;
@@ -159,10 +162,66 @@ inline bool text_length(std::string_view text, std::size_t low, std::size_t high
     return text.empty() || (text.size() >= low && text.size() <= high);
 }
 
+// How a client's port is set up for self-match prevention, as the venue declares its participants: who it is at a
+// level, the level and who it is at it where the venue sets the port at one (Level), its default strategy
+// (Strategy). None where it declares nothing, so its orders are kept from no other at that level.
+inline std::string_view port_self_match(std::string_view username, std::string_view setting) {
+    if (username == "MAKER1" && setting == "Mpid") return "MKR1";
+    if (username == "MAKER1" && setting == "Organization") return "ORGM";
+    if (username == "MAKER1" && setting == "Member") return "MEMM";
+    if (username == "MAKER1" && setting == "Level") return "Mpid:MKR1";
+    if (username == "TAKER1" && setting == "Mpid") return "TKR1";
+    if (username == "TAKER1" && setting == "Organization") return "ORGT";
+    if (username == "TAKER1" && setting == "Member") return "MEMT";
+    if (username == "TAKER1" && setting == "Level") return "Mpid:TKR1";
+    if (username == "ARCLIM" && setting == "Mpid") return "ARCL";
+    if (username == "ARCLIM" && setting == "Organization") return "ORGA";
+    if (username == "ARCLIM" && setting == "Member") return "MEMA";
+    if (username == "ARCLIM" && setting == "Level") return "Mpid:ARCL";
+    if (username == "ARCNET" && setting == "Mpid") return "ARCN";
+    if (username == "ARCNET" && setting == "Organization") return "ORGA";
+    if (username == "ARCNET" && setting == "Member") return "MEMA";
+    if (username == "ARCNET" && setting == "Level") return "Mpid:ARCN";
+    if (username == "AIQMA1" && setting == "Mpid") return "AMA1";
+    if (username == "AIQMA1" && setting == "Organization") return "ORGX";
+    if (username == "AIQMA1" && setting == "Member") return "MEMX";
+    if (username == "AIQMA1" && setting == "Level") return "Member:MEMX";
+    if (username == "AIQMA2" && setting == "Mpid") return "AMA2";
+    if (username == "AIQMA2" && setting == "Organization") return "ORGX";
+    if (username == "AIQMA2" && setting == "Member") return "MEMX";
+    if (username == "AIQMA2" && setting == "Level") return "Member:MEMX";
+    if (username == "AIQOR1" && setting == "Mpid") return "AOR1";
+    if (username == "AIQOR1" && setting == "Organization") return "ORGX";
+    if (username == "AIQOR1" && setting == "Member") return "MEMY";
+    if (username == "AIQOR1" && setting == "Level") return "Organization:ORGX";
+    if (username == "AIQOR2" && setting == "Mpid") return "AOR2";
+    if (username == "AIQOR2" && setting == "Organization") return "ORGX";
+    if (username == "AIQOR2" && setting == "Member") return "MEMZ";
+    if (username == "AIQOR2" && setting == "Level") return "Organization:ORGX";
+    if (username == "AIQMP1" && setting == "Mpid") return "AMP1";
+    if (username == "AIQMP1" && setting == "Organization") return "ORGX";
+    if (username == "AIQMP1" && setting == "Member") return "MEMX";
+    if (username == "AIQMP1" && setting == "Level") return "Mpid:AMP1";
+    if (username == "AIQMP2" && setting == "Mpid") return "AMP2";
+    if (username == "AIQMP2" && setting == "Organization") return "ORGX";
+    if (username == "AIQMP2" && setting == "Member") return "MEMX";
+    if (username == "AIQMP2" && setting == "Level") return "Mpid:AMP2";
+    (void)username; (void)setting;
+    return {};
+}
+// What a request states where its value may stand for its port's default: the default its port declares where it
+// leaves the field out ('\0') or states the value standing for it - that value where the port declares none.
+inline char port_default(char stated, char standing, std::string_view username, std::string_view setting) {
+    if (stated != '\0' && stated != standing) return stated;
+    const std::string_view declared = port_self_match(username, setting);
+    if (declared.empty()) return standing;
+    return declared.front();
+}
+
 // An order the gateway admitted: its id, the client's reference to it, the shares still open,
 // the comp id's session that entered it, which its reports go to, and the Account that owns it -
 // its port's, whichever comp id entered it.
-// It also keeps what the client entered it with that its reports name: ExecInst, MinQty, MaxFloor, OrdType, OrderCapacity, Side, Symbol, Account, ExpireTime, AntiInternalizationQualifiersAIQID, OrderQty, TimeInForce.
+// It also keeps what the client entered it with that its reports name: ExecInst, ExtendedExecInst, MinQty, MaxFloor, OrdType, OrderCapacity, Side, Symbol, Account, ExpireTime, AntiInternalizationQualifiersAIQID, OrderQty, TimeInForce, DisplayInst, RoutingInst.
 struct Order {
     std::uint64_t id = 0;
     std::string reference;
@@ -170,6 +229,7 @@ struct Order {
     std::size_t client = 0;
     std::size_t account = 0;   // the Account that owns it: its port's
     std::string entered_exec_inst;
+    std::string entered_extended_exec_inst;
     std::string entered_min_qty;
     std::string entered_max_floor;
     std::string entered_ord_type;
@@ -181,6 +241,8 @@ struct Order {
     std::string entered_anti_internalization_qualifiers_aiqid;
     std::string entered_order_qty;
     std::string entered_time_in_force;
+    std::string entered_display_inst;
+    std::string entered_routing_inst;
     std::uint64_t quantity = 0;   // what it was admitted with, which its reports count executions against
     std::string requested;   // the ClOrdID the latest request naming it was sent under: its own until another names it
     std::uint64_t replaced_id = 0;   // the order it replaces, until the engine has replaced it
@@ -190,6 +252,7 @@ struct Order {
     char time_in_force = 0;   // how long the engine was told it lives, its own code
     char display = 0;   // whether the engine was told to show it, its own code
     std::uint64_t executed_value = 0;   // each execution's price times its shares, summed: what its average price is read from
+    std::string port;   // the comp id its client logged on as, whose port's self-match settings it reads
     char status = 0;   // FIX's OrdStatus once it has left the book - 2 filled, 4 canceled, 8 rejected - and 0 while it is open
     std::string owner{};   // the username of the client that entered it, whose risk controls count it
     char side = 0;   // the side the engine was told, which its client's net limits count it on
@@ -225,11 +288,14 @@ inline ipc_ns::new_order_message to_fix_new_order(std::string_view m, const Orde
     out.peg.set(static_cast<value_of<decltype(out.peg)>>([](char value) { switch (value) { case 'M': return 'M'; case 'R': return 'R'; case 'd': return 'd'; case 'z': return 'z'; case 'Q': return 'Q'; case 'o': return 'o'; case 'P': return 'P'; case '\0': return 'N'; default: return 'N'; } }([](std::string_view text) { return text.size() == 1 ? text.front() : text.empty() ? '\0' : '\x01'; }(protocol::field(m, Tag::ExecInst)))));
     out.peg_difference.set(static_cast<value_of<decltype(out.peg_difference)>>(protocol::field_scaled(m, Tag::PegDifference, 4)));
     out.min_qty.set(static_cast<value_of<decltype(out.min_qty)>>(protocol::field_scaled(m, Tag::MinQty, 0)));
+    out.post_only.set(static_cast<value_of<decltype(out.post_only)>>([](char value) { switch (value) { case 'P': return 'P'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::DisplayInst))));
+    out.trade_now.set(static_cast<value_of<decltype(out.trade_now)>>([](char value) { switch (value) { case 'N': return 'Y'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::RoutingInst))));
+    out.peg_fixing.set(static_cast<value_of<decltype(out.peg_fixing)>>([](char value) { switch (value) { case 'F': return 'F'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::ExtendedExecInst))));
     out.self_match_modifier.set(static_cast<value_of<decltype(out.self_match_modifier)>>([](char value) { switch (value) { case 'D': return 'S'; case '\0': return 'O'; default: return value; } }([](std::string_view text) { return text.size() >= 3 ? text[2] : '\0'; }(protocol::field(m, Tag::AntiInternalizationQualifiersAIQID)))));
     out.instruction.set(static_cast<value_of<decltype(out.instruction)>>([](char value) { switch (value) { case 'i': return 'i'; case 'u': return 'u'; case 'r': return 'u'; case 's': return 'u'; case 't': return 'u'; case 'f': return 'f'; case 'y': return 'y'; case 'j': return 'j'; case 'M': return 'i'; case 'R': return 'i'; case 'd': return 'i'; case 'z': return 'i'; case 'Q': return 'i'; case 'o': return 'i'; case 'P': return 'i'; case '\0': return 'i'; default: return '?'; } }([](std::string_view text) { return text.size() == 1 ? text.front() : text.empty() ? '\0' : '\x01'; }(protocol::field(m, Tag::ExecInst)))));
     out.cross_type.set(static_cast<value_of<decltype(out.cross_type)>>([](char value) { switch (value) { case '2': return 'O'; case '7': return 'C'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::TimeInForce))));
     out.expire_time.set(static_cast<value_of<decltype(out.expire_time)>>(utc_nanos(protocol::field(m, Tag::ExpireTime))));
-    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; mix(std::to_string(order.account)); { const auto held = protocol::field(m, Tag::AntiInternalizationQualifiersAIQID); std::string_view text{held}; if (text.size() >= 1) text = text.substr(0, 2); else text = {}; if (text.empty() || text == "--") return 0; mix(text); } return key == 0 ? 1 : key; }()));
+    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Level"); if (text.empty()) return 0; mix(text); } { const auto held = protocol::field(m, Tag::AntiInternalizationQualifiersAIQID); std::string_view text{held}; if (text.size() >= 1) text = text.substr(0, 2); else text = {}; if (text.empty() || text == "--") return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -263,10 +329,13 @@ inline ipc_ns::replace_order_message to_fix_replace_order(std::string_view m, co
     out.peg.set(static_cast<value_of<decltype(out.peg)>>([](char value) { switch (value) { case 'M': return 'M'; case 'R': return 'R'; case 'd': return 'd'; case 'z': return 'z'; case 'Q': return 'Q'; case 'o': return 'o'; case 'P': return 'P'; case '\0': return 'N'; default: return 'N'; } }([](std::string_view text) { return text.size() == 1 ? text.front() : text.empty() ? '\0' : '\x01'; }(protocol::field(m, Tag::ExecInst)))));
     out.peg_difference.set(static_cast<value_of<decltype(out.peg_difference)>>(protocol::field_scaled(m, Tag::PegDifference, 4)));
     out.min_qty.set(static_cast<value_of<decltype(out.min_qty)>>(protocol::field_scaled(m, Tag::MinQty, 0)));
+    out.post_only.set(static_cast<value_of<decltype(out.post_only)>>([](char value) { switch (value) { case 'P': return 'P'; case '\0': return 'N'; default: return 'N'; } }((order.entered_display_inst.empty() ? '\0' : order.entered_display_inst.front()))));
+    out.trade_now.set(static_cast<value_of<decltype(out.trade_now)>>([](char value) { switch (value) { case 'N': return 'Y'; case '\0': return 'N'; default: return 'N'; } }((order.entered_routing_inst.empty() ? '\0' : order.entered_routing_inst.front()))));
+    out.peg_fixing.set(static_cast<value_of<decltype(out.peg_fixing)>>([](char value) { switch (value) { case 'F': return 'F'; case '\0': return 'N'; default: return 'N'; } }((order.entered_extended_exec_inst.empty() ? '\0' : order.entered_extended_exec_inst.front()))));
     out.self_match_modifier.set(static_cast<value_of<decltype(out.self_match_modifier)>>([](char value) { switch (value) { case 'D': return 'S'; case '\0': return 'O'; default: return value; } }([](std::string_view text) { return text.size() >= 3 ? text[2] : '\0'; }(std::string_view{order.entered_anti_internalization_qualifiers_aiqid}))));
     out.instruction.set(static_cast<value_of<decltype(out.instruction)>>([](char value) { switch (value) { case 'i': return 'i'; case 'u': return 'u'; case 'r': return 'u'; case 's': return 'u'; case 't': return 'u'; case 'f': return 'f'; case 'y': return 'y'; case 'j': return 'j'; case 'M': return 'i'; case 'R': return 'i'; case 'd': return 'i'; case 'z': return 'i'; case 'Q': return 'i'; case 'o': return 'i'; case 'P': return 'i'; case '\0': return 'i'; default: return '?'; } }([](std::string_view text) { return text.size() == 1 ? text.front() : text.empty() ? '\0' : '\x01'; }(protocol::field(m, Tag::ExecInst)))));
     out.cross_type.set(static_cast<value_of<decltype(out.cross_type)>>([](char value) { switch (value) { case '2': return 'O'; case '7': return 'C'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::TimeInForce))));
-    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; mix(std::to_string(order.account)); { const auto held = std::string_view{order.entered_anti_internalization_qualifiers_aiqid}; std::string_view text{held}; if (text.size() >= 1) text = text.substr(0, 2); else text = {}; if (text.empty() || text == "--") return 0; mix(text); } return key == 0 ? 1 : key; }()));
+    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Level"); if (text.empty()) return 0; mix(text); } { const auto held = std::string_view{order.entered_anti_internalization_qualifiers_aiqid}; std::string_view text{held}; if (text.size() >= 1) text = text.substr(0, 2); else text = {}; if (text.empty() || text == "--") return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -298,6 +367,7 @@ inline void to_fix_order_new(protocol::Writer& out, std::string_view m, const Or
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
 }
 
 // NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_invalid_clordid)
@@ -454,6 +524,7 @@ inline void to_fix_rejected_busy(protocol::Writer& out, std::string_view m, cons
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"0"});
@@ -742,6 +813,7 @@ inline void to_fix_rejected_p(protocol::Writer& out, std::string_view m, const O
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"2"});
@@ -774,6 +846,7 @@ inline void to_fix_rejected_h(protocol::Writer& out, std::string_view m, const O
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"2"});
@@ -806,6 +879,7 @@ inline void to_fix_rejected_t(protocol::Writer& out, std::string_view m, const O
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"0"});
@@ -838,6 +912,7 @@ inline void to_fix_rejected_l(protocol::Writer& out, std::string_view m, const O
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"0"});
@@ -870,6 +945,7 @@ inline void to_fix_rejected_c(protocol::Writer& out, std::string_view m, const O
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"0"});
@@ -902,6 +978,7 @@ inline void to_fix_rejected_q(protocol::Writer& out, std::string_view m, const O
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"0"});
@@ -934,6 +1011,7 @@ inline void to_fix_rejected_i(protocol::Writer& out, std::string_view m, const O
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"0"});
@@ -967,6 +1045,7 @@ inline void to_fix_filled_resting(protocol::Writer& out, const ipc_ns::trade_mes
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::TradeLiquidityIndicator, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('N' << 8 | 'Y'): return "ML"; case ('N' << 8 | 'N'): return "MI"; case ('O' << 8 | 'Y'): return "O"; case ('O' << 8 | 'N'): return "O"; case ('I' << 8 | 'Y'): return "H"; case ('I' << 8 | 'N'): return "H"; case ('C' << 8 | 'Y'): return "C"; case ('C' << 8 | 'N'): return "C"; default: return "ML"; } }(static_cast<unsigned char>(m.auction.get().value()), static_cast<unsigned char>(m.resting_display.get().value())));
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
@@ -1002,6 +1081,7 @@ inline void to_fix_partially_filled_resting(protocol::Writer& out, const ipc_ns:
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::TradeLiquidityIndicator, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('N' << 8 | 'Y'): return "ML"; case ('N' << 8 | 'N'): return "MI"; case ('O' << 8 | 'Y'): return "O"; case ('O' << 8 | 'N'): return "O"; case ('I' << 8 | 'Y'): return "H"; case ('I' << 8 | 'N'): return "H"; case ('C' << 8 | 'Y'): return "C"; case ('C' << 8 | 'N'): return "C"; default: return "ML"; } }(static_cast<unsigned char>(m.auction.get().value()), static_cast<unsigned char>(m.resting_display.get().value())));
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
@@ -1037,6 +1117,7 @@ inline void to_fix_filled_aggressor(protocol::Writer& out, const ipc_ns::trade_m
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::TradeLiquidityIndicator, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('N' << 8 | 'Y'): return "TL"; case ('N' << 8 | 'N'): return "TI"; case ('O' << 8 | 'Y'): return "O"; case ('O' << 8 | 'N'): return "O"; case ('I' << 8 | 'Y'): return "H"; case ('I' << 8 | 'N'): return "H"; case ('C' << 8 | 'Y'): return "C"; case ('C' << 8 | 'N'): return "C"; default: return "TL"; } }(static_cast<unsigned char>(m.auction.get().value()), static_cast<unsigned char>(m.resting_display.get().value())));
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
@@ -1072,6 +1153,7 @@ inline void to_fix_partially_filled_aggressor(protocol::Writer& out, const ipc_n
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::TradeLiquidityIndicator, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('N' << 8 | 'Y'): return "TL"; case ('N' << 8 | 'N'): return "TI"; case ('O' << 8 | 'Y'): return "O"; case ('O' << 8 | 'N'): return "O"; case ('I' << 8 | 'Y'): return "H"; case ('I' << 8 | 'N'): return "H"; case ('C' << 8 | 'Y'): return "C"; case ('C' << 8 | 'N'): return "C"; default: return "TL"; } }(static_cast<unsigned char>(m.auction.get().value()), static_cast<unsigned char>(m.resting_display.get().value())));
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
@@ -1150,6 +1232,7 @@ inline void to_fix_aiq_canceled(protocol::Writer& out, const ipc_ns::order_cance
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
     out.put(Tag::SecondaryOrderID, static_cast<std::int64_t>(m.prevented_against.get().value()));
     if (!order.entered_anti_internalization_qualifiers_aiqid.empty()) { out.put(Tag::AntiInternalizationQualifiersAIQID, std::string_view{order.entered_anti_internalization_qualifiers_aiqid}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::TradeLiquidityIndicator, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('A' << 8 | 'Y'): return "ML"; case ('A' << 8 | 'N'): return "MI"; case ('R' << 8 | 'Y'): return "TL"; case ('R' << 8 | 'N'): return "TI"; default: return "ML"; } }(static_cast<unsigned char>(m.prevented_liquidity.get().value()), static_cast<unsigned char>(m.prevented_display.get().value())));
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.prevented_quantity.get().value()));
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.prevented_price.get().value()), 4);
@@ -1183,6 +1266,7 @@ inline void to_fix_canceled(protocol::Writer& out, const ipc_ns::order_canceled_
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
@@ -1214,6 +1298,7 @@ inline void to_fix_eliminated(protocol::Writer& out, const ipc_ns::order_elimina
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
@@ -1246,6 +1331,7 @@ inline void to_fix_replaced(protocol::Writer& out, const ipc_ns::order_replaced_
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrigClOrdID, std::string_view{order.replaced_reference});
@@ -1508,6 +1594,7 @@ inline void to_fix_risk_share_size(protocol::Writer& out, std::string_view m, co
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"3"});
@@ -1540,6 +1627,7 @@ inline void to_fix_risk_notional(protocol::Writer& out, std::string_view m, cons
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"3"});
@@ -1602,6 +1690,7 @@ inline void to_fix_arc_stopped(protocol::Writer& out, std::string_view m, const 
     if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
     if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
     out.put(Tag::LastShares, std::string_view{"0"});
     out.put(Tag::LastPx, std::string_view{"0"});
     out.put(Tag::OrdRejReason, std::string_view{"0"});
@@ -1958,6 +2047,42 @@ private:
             controls.max_order_notional_value = true;
             controls.max_order_notional_value_dollars = 30000000;
         }
+        if (username == "AIQMA1") {
+            controls.max_order_share_size = true;
+            controls.max_order_share_size_shares = 1000000;
+            controls.max_order_notional_value = true;
+            controls.max_order_notional_value_dollars = 30000000;
+        }
+        if (username == "AIQMA2") {
+            controls.max_order_share_size = true;
+            controls.max_order_share_size_shares = 1000000;
+            controls.max_order_notional_value = true;
+            controls.max_order_notional_value_dollars = 30000000;
+        }
+        if (username == "AIQOR1") {
+            controls.max_order_share_size = true;
+            controls.max_order_share_size_shares = 1000000;
+            controls.max_order_notional_value = true;
+            controls.max_order_notional_value_dollars = 30000000;
+        }
+        if (username == "AIQOR2") {
+            controls.max_order_share_size = true;
+            controls.max_order_share_size_shares = 1000000;
+            controls.max_order_notional_value = true;
+            controls.max_order_notional_value_dollars = 30000000;
+        }
+        if (username == "AIQMP1") {
+            controls.max_order_share_size = true;
+            controls.max_order_share_size_shares = 1000000;
+            controls.max_order_notional_value = true;
+            controls.max_order_notional_value_dollars = 30000000;
+        }
+        if (username == "AIQMP2") {
+            controls.max_order_share_size = true;
+            controls.max_order_share_size_shares = 1000000;
+            controls.max_order_notional_value = true;
+            controls.max_order_notional_value_dollars = 30000000;
+        }
         return controls;
     }
 
@@ -2030,6 +2155,7 @@ private:
                 order.account = account_;
                 order.requested = order.reference;
                 order.entered_exec_inst = std::string(protocol::field(m, Tag::ExecInst));
+                order.entered_extended_exec_inst = std::string(protocol::field(m, Tag::ExtendedExecInst));
                 order.entered_min_qty = std::string(protocol::field(m, Tag::MinQty));
                 order.entered_max_floor = std::string(protocol::field(m, Tag::MaxFloor));
                 order.entered_ord_type = std::string(protocol::field(m, Tag::OrdType));
@@ -2041,6 +2167,8 @@ private:
                 order.entered_anti_internalization_qualifiers_aiqid = std::string(protocol::field(m, Tag::AntiInternalizationQualifiersAIQID));
                 order.entered_order_qty = std::string(protocol::field(m, Tag::OrderQty));
                 order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
+                order.entered_display_inst = std::string(protocol::field(m, Tag::DisplayInst));
+                order.entered_routing_inst = std::string(protocol::field(m, Tag::RoutingInst));
                 const auto ipc = to_fix_new_order(m, order);
                 order.remaining = ipc.quantity.get().value();
                 order.time_in_force = static_cast<char>(ipc.time_in_force.get().value());
@@ -2067,7 +2195,8 @@ private:
             if (controls.max_order_notional_value && static_cast<long double>(protocol::field_scaled(m, Tag::OrderQty, 0)) * static_cast<long double>(protocol::field_scaled(m, Tag::Price, 4)) > controls.max_order_notional_value_dollars * 10000) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_risk_notional(out, m, order, now, reported()); }, "8"); return; }
             if (broken(risk, 0, 0)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_arc_stopped(out, m, order, now, reported()); }, "8"); return; }   // admitted, it would breach a limit of its client's
             used_.insert({ client, std::string(protocol::field(m, Tag::ClOrdID)) });
-            Order order{ numbered(), std::string(protocol::field(m, Tag::ClOrdID)), 0, client, account_, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0, {}, 0, {}, {}, {}, 0, 0 };
+            Order order{ numbered(), std::string(protocol::field(m, Tag::ClOrdID)), 0, client, account_, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0, {}, 0, {}, {}, {}, 0, 0 };
+            order.port = port_of(client);
             auto ipc = to_fix_new_order(m, order);
             order.remaining = ipc.quantity.get().value();
             order.time_in_force = static_cast<char>(ipc.time_in_force.get().value());
@@ -2077,6 +2206,7 @@ private:
             order.quantity = order.remaining;
             order.requested = order.reference;
             order.entered_exec_inst = std::string(protocol::field(m, Tag::ExecInst));
+            order.entered_extended_exec_inst = std::string(protocol::field(m, Tag::ExtendedExecInst));
             order.entered_min_qty = std::string(protocol::field(m, Tag::MinQty));
             order.entered_max_floor = std::string(protocol::field(m, Tag::MaxFloor));
             order.entered_ord_type = std::string(protocol::field(m, Tag::OrdType));
@@ -2088,6 +2218,8 @@ private:
             order.entered_anti_internalization_qualifiers_aiqid = std::string(protocol::field(m, Tag::AntiInternalizationQualifiersAIQID));
             order.entered_order_qty = std::string(protocol::field(m, Tag::OrderQty));
             order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
+            order.entered_display_inst = std::string(protocol::field(m, Tag::DisplayInst));
+            order.entered_routing_inst = std::string(protocol::field(m, Tag::RoutingInst));
             order.request = std::string(m);   // answered once the engine has it
             orders_[order.id] = order;
             references_[{ client, order.reference }] = order.id;
@@ -2379,6 +2511,12 @@ private:
     std::map<std::size_t, Connection> connections_;
     std::size_t next_connection_ = 0;   // connection numbers, never reused
     std::map<std::string, std::size_t, std::less<>> comp_ids_;   // each comp id's session, by its number
+
+    // The comp id a session logged on as: the client whose port's self-match settings its orders read.
+    std::string port_of(std::size_t client) const {
+        for (const auto& [comp_id, at] : comp_ids_) { if (at == client) { return comp_id; } }
+        return {};
+    }
     std::map<std::string, std::string, std::less<>> credentials_;
     std::map<std::string, Risk, std::less<>> risks_;   // what the gateway holds of each client for its risk controls, by the name it logs on with: kept the day
     std::size_t account_;   // the Account its port is bound to: the gateway's place among the venue's gateways

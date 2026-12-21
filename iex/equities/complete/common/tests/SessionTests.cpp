@@ -25,7 +25,7 @@
 
 // The session tests of Iex.IexEquities.Equities.Complete.Fix.Gateway, as Iex.IexEquities.Equities.Complete.Fix.Gateway.Session.Verification publishes them: each a test of a rule
 // Iex.IexEquities.Fix states, run against the venue's Fix gateway with the test as its client.
-// Compiled against Iex.IexEquities.OrderEntry.Fix.v3.12 (sha256:b663a7e5), Iex.IexEquities.Fix (sha256:f21aa889).
+// Compiled against Iex.IexEquities.OrderEntry.Fix.v3.12 (sha256:dc02189e), Iex.IexEquities.Fix (sha256:f21aa889).
 namespace fix_session {
 
 namespace protocol = ::iexequities::order_entry;
@@ -106,6 +106,12 @@ struct Venue {
         gateway.allow("TAKER1", "taker10000");
         gateway.allow("ARCLIM", "arclim0000");
         gateway.allow("ARCNET", "arcnet0000");
+        gateway.allow("AIQMA1", "aiqma10000");
+        gateway.allow("AIQMA2", "aiqma20000");
+        gateway.allow("AIQOR1", "aiqor10000");
+        gateway.allow("AIQOR2", "aiqor20000");
+        gateway.allow("AIQMP1", "aiqmp10000");
+        gateway.allow("AIQMP2", "aiqmp20000");
         for (const auto& each : sim::components::listed("../../instruments/Iex.IexEquities.ini", { "ZEXIT ZIEXT ZXIET", "ZJZZT" })) gateway.on_event(each.message);
         connect();
     }

@@ -30,11 +30,10 @@
 #include "external/totalview-itch/v5.0.2026/messages/session/LoginRejectedPacket.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/session/LoginRequestPacket.hpp"
 #include "protocols/orderentry/fix/Gateway.hpp"
-#include "store/Store.hpp"
 
 // The session tests of Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery, as Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery.Session.Verification publishes them: each a test of a rule
 // Nasdaq.SoupBinTcp states, run against the venue's Glimpse with the test as its client.
-// Compiled against Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026 (sha256:e29c6cc7), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
+// Compiled against Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026 (sha256:defeceaf), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
 namespace glimpse_session {
 
 namespace protocol = ::nasdaq::nsmequities::totalview::glimpse::v5_0_2026;
@@ -86,6 +85,8 @@ struct Venue {
         server.allow("TAKER2", "taker20000");
         server.allow("FIXMKR", "fixmkr0000");
         server.allow("FIXTKR", "fixtkr0000");
+        server.allow("DEFLT1", "deflt10000");
+        server.allow("DEFLT2", "deflt20000");
         server.allow("RISKST", "riskst0000");
         server.allow("RSTRCT", "rstrct0000");
         server.allow("RATEDP", "ratedp0000");
@@ -298,7 +299,7 @@ BOOST_AUTO_TEST_CASE(glimpse_session_Debug_DebugBeforeALoginIsUnanswered) {
 
 // The session tests of Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery, as Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery.Session.Verification publishes them: each a test of a rule
 // Nasdaq.SoupBinTcp states, run against the venue's TotalViewTcp with the test as its client.
-// Compiled against Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:19ce1124), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
+// Compiled against Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:e00af4a6), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
 namespace totalviewtcp_session {
 
 namespace protocol = ::nasdaq::nsmequities::totalview::itch::v5_0_2026;
@@ -350,6 +351,8 @@ struct Venue {
         server.allow("TAKER2", "taker20000");
         server.allow("FIXMKR", "fixmkr0000");
         server.allow("FIXTKR", "fixtkr0000");
+        server.allow("DEFLT1", "deflt10000");
+        server.allow("DEFLT2", "deflt20000");
         server.allow("RISKST", "riskst0000");
         server.allow("RSTRCT", "rstrct0000");
         server.allow("RATEDP", "ratedp0000");
@@ -707,7 +710,7 @@ BOOST_AUTO_TEST_CASE(Debug_DebugPacketIsHeard) {
 
 // The session tests of Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Session.Verification publishes them: each a test of a rule
 // Nasdaq.NsmEquities.Fix states, run against the venue's Fix gateway with the test as its client.
-// Compiled against Nasdaq.NsmEquities.OrderEntry.Fix.v4.2 (sha256:eff48ddd), Nasdaq.NsmEquities.Fix (sha256:7ac606b9).
+// Compiled against Nasdaq.NsmEquities.OrderEntry.Fix.v4.2 (sha256:a1b76ee9), Nasdaq.NsmEquities.Fix (sha256:7ac606b9).
 namespace fix_session {
 
 namespace protocol = ::nsmequities::order_entry;
@@ -764,10 +767,10 @@ struct TestClock {
     std::int64_t operator()() const { return *now; }
 };
 
-// What the gateway writes to the engine: nothing a session test reads.
-struct Engine {
-    void operator()(const char*, std::size_t) const {}
-};
+// The gateway the router enters its orders at: one that takes every connection and answers nothing, as no session
+// test reads what becomes of an order.
+std::function<void(const char*, std::size_t)> dialled(std::size_t) { return [](const char*, std::size_t) {}; }
+void hung_up(std::size_t) {}
 
 // A field a test sends: its tag, and its value as FIX text carries it.
 struct Given {
@@ -783,7 +786,7 @@ struct Venue {
     std::int64_t now = 0;
     std::vector<std::unique_ptr<Connection>> connections;
     std::map<std::string, std::int64_t, std::less<>> numbers;   // each account's next MsgSeqNum, across its connections
-    sim::orderentry::fix::Gateway<Engine, TestClock> gateway{ Engine{}, 1, 1, TestClock{ &now } };
+    sim::orderentry::fix::Gateway<TestClock> gateway{ dialled, hung_up, 1, 1, TestClock{ &now } };
 
     Venue() {
         gateway.allow("MAKER1", "maker10000");
@@ -795,6 +798,8 @@ struct Venue {
         gateway.allow("TAKER2", "taker20000");
         gateway.allow("FIXMKR", "fixmkr0000");
         gateway.allow("FIXTKR", "fixtkr0000");
+        gateway.allow("DEFLT1", "deflt10000");
+        gateway.allow("DEFLT2", "deflt20000");
         gateway.allow("RISKST", "riskst0000");
         gateway.allow("RSTRCT", "rstrct0000");
         gateway.allow("RATEDP", "ratedp0000");
@@ -810,7 +815,6 @@ struct Venue {
         gateway.allow("FIXETC", "fixetc0000");
         gateway.allow("FIXOPT", "fixopt0000");
         gateway.allow("FIXRSK", "fixrsk0000");
-        for (const auto& each : sim::components::listed("../../instruments/Nasdaq.NsmEquities.ini", { "ZVZZT ZWZZT ZXZZT" })) gateway.on_event(each.message);
         connect();
     }
 

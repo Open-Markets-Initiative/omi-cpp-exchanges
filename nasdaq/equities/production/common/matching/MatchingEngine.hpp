@@ -95,6 +95,9 @@ struct Order {
     std::array<char, 4> attribution{};   // whose it is shown as, padded as its owner sent it
     std::uint64_t group = 0;   // whose it is: two orders of one group, not 0, do not trade with each other
     std::uint8_t  level = 0;   // the level it is kept at, 0 for every level: two are kept apart at one level
+    std::uint64_t mpid_owner = 0;   // whose it is at the level 'F', 0 for no one's
+    std::uint64_t organization_owner = 0;   // whose it is at the level 'O', 0 for no one's
+    std::uint64_t affiliate_owner = 0;   // whose it is at the level 'A', 0 for no one's
     Prevention    prevention = Prevention::None;   // what is done of two such orders that would trade, as the arriving one says
     char          strategy = 0;   // the venue's own code of that
     Prevented     prevented{};   // what a prevented match took of it, on the cancel or the reduce that says so
@@ -417,7 +420,14 @@ public:
         if (in.group == 0 || in.group != resting.group) return false;
         if (resting.prevention == Prevention::None || in.prevention == Prevention::None || in.prevention == Prevention::Remover) return false;
         if (in.level != resting.level && in.level != 0 && resting.level != 0) return false;
-        return true;
+        const std::uint8_t at = in.level != 0 ? in.level : resting.level;   // the level they are kept apart at
+        if (at == 0) return (in.mpid_owner != 0 && in.mpid_owner == resting.mpid_owner) || (in.organization_owner != 0 && in.organization_owner == resting.organization_owner) || (in.affiliate_owner != 0 && in.affiliate_owner == resting.affiliate_owner);
+        switch (at) {
+        case 'F': return in.mpid_owner != 0 && in.mpid_owner == resting.mpid_owner;
+        case 'O': return in.organization_owner != 0 && in.organization_owner == resting.organization_owner;
+        case 'A': return in.affiliate_owner != 0 && in.affiliate_owner == resting.affiliate_owner;
+        default: return false;
+        }
     }
 
     // What a prevented match takes of an order, told its owner: all that is left of it, as a cancel,

@@ -111,10 +111,11 @@ public:
         unflushed_ = true;
     }
 
-    // What was written handed to the system, once a pass is done: a process killed then loses none of it.
+    // What was written handed to the system, before anything of it is said: a process killed then loses none of it. One
+    // the system does not take is said by stopping: what its reader would be told is not kept.
     void flush() {
         if (!unflushed_) return;
-        std::fflush(out_);
+        if (std::fflush(out_) != 0) throw std::runtime_error("cannot write the journal " + path_);
         unflushed_ = false;
     }
 
@@ -149,6 +150,38 @@ private:
     std::vector<char>        day_;                 // the day it was opened on, until it is handed on
     std::vector<std::size_t> starts_;              // where each of its messages starts
     bool                     unflushed_ = false;   // written since the system was last handed it
+};
+
+// What a component that decides an order - a sequencer, the outbound sequencer - has to say of it this pass, held until its
+// journal is with the system: kept first, then said, each to where it was bound, in the order held. Said before it was
+// kept, what a component killed in between had said would be missing from its journal, and the day carried on from that
+// journal would give the same place to something else.
+class Unsaid {
+public:
+    void hold(std::size_t to, const char* bytes, std::size_t length) {
+        bytes_.append(bytes, length);
+        ends_.push_back({ to, bytes_.size() });
+    }
+
+    // Everything held said, then let go: say(to, bytes, length).
+    template <typename Say>
+    void say(Say say) {
+        std::size_t at = 0;
+        for (const auto& each : ends_) {
+            say(each.to, bytes_.data() + at, each.end - at);
+            at = each.end;
+        }
+        bytes_.clear();
+        ends_.clear();
+    }
+
+private:
+    struct End {
+        std::size_t to;    // where it is bound
+        std::size_t end;   // where it ends in bytes_
+    };
+    std::string      bytes_;   // what is held, one message after another, kept so it costs no allocation once grown
+    std::vector<End> ends_;
 };
 
 // The day a journal another component keeps holds, each whole message in the order it was put, read and never
@@ -226,6 +259,8 @@ private:
 
 // What a gateway keeping a journal took in, one input after another, each [kind u8][time i64][connection u64][length u32]
 // [bytes]: 'C' a connection opened, 'B' bytes from it, 'D' it gone, 'E' an engine event, framed as its Ipc frames it;
+// and an order router's, of a client: 'L' its login taken at the router's target, at a message's number, 'A' an answer of
+// the target's, 'T' the time its session told it something by;
 // the time the venue's clock read as the gateway took it. Opened on one already there it holds the day so far - every
 // whole input in it, one cut short at its end let go - and what is written after carries that day on.
 class Inputs {

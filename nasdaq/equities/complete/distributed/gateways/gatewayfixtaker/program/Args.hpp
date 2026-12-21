@@ -1,6 +1,6 @@
 #pragma once
 
-// Generated Nasdaq Stock Market Complete order-entry gateway — one component, one process.
+// Generated Nasdaq Stock Market Complete order router — one component, one process.
 // 
 // Its command line, read into program::Options (Settings.hpp).
 

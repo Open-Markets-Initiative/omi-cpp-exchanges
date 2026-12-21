@@ -20,7 +20,7 @@ and a `verify.sh` that runs the venue and checks what its components carried.
 
 ## Map
 
-As `system/`, a process per component on this host. Orders enter at the top and market data leaves at the bottom. The gateways of a protocol are drawn 1 to n: as declared, the exchange runs 6 Ouch and 2 Fix.
+As `system/`, a process per component on this host. Orders enter at the top and market data leaves at the bottom. The gateways of a protocol are drawn 1 to n: as declared, the exchange runs 8 Ouch and 2 Fix.
 
 ```mermaid
 flowchart TD
@@ -60,7 +60,6 @@ flowchart TD
     totalviewtcp -->|TotalView Itch v5.0.2026 Tcp| marketdata
     supervisor <-->|Supervisor Ipc v2026 Tcp| operations
     gateways1 -->|CompleteOuchGatewayInboundSequencer Ipc v2026 ring| sequencers
-    gateways2 -->|CompleteFixGatewayInboundSequencer Ipc v2026 ring| sequencers
     operations -->|CompleteMarketOperationsOutboundSequencer Ipc v2026 ring| outbound
     store -->|CompleteInstrumentsStoreInboundSequencer Ipc v2026 ring| sequencers
     sequencera -->|CompleteInboundSequencerMatchingEngine Ipc v2026 ring| boarda
@@ -69,8 +68,8 @@ flowchart TD
     boardb -->|CompleteMatchingEngineOutboundSequencer Ipc v2026 ring| outbound
     outbound -->|CompleteOutboundSequencerInboundSequencer Ipc v2026 ring| sequencers
     outbound -->|CompleteOutboundSequencerOuchGateway Ipc v2026 ring| gateways1
-    outbound -->|CompleteOutboundSequencerFixGateway Ipc v2026 ring| gateways2
     outbound -->|CompleteOutboundSequencerTotalViewFeed Ipc v2026 ring| totalview
     totalview -->|TotalView Itch v5.0.2026 ring| glimpse
     totalview -->|TotalView Itch v5.0.2026 ring| totalviewtcp
+    gateways2 <-->|Orders Ouch v5.0 Tcp| gateways1
 ```

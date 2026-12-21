@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated check of the Nasdaq Stock Market Complete venue as 26 separate processes, joined by sockets.
+# Generated check of the Nasdaq Stock Market Complete venue as 28 separate processes, joined by sockets.
 #
 # Usage: bash verify.sh [build-directory] [seconds]
 #
@@ -42,7 +42,7 @@ running() {
     echo "$left"
 }
 
-echo "verify: Nasdaq Stock Market Complete — distributed, 26 components, ${seconds}s"
+echo "verify: Nasdaq Stock Market Complete — distributed, 28 components, ${seconds}s"
 
 # The venue runs on a copy of its simulator.ini made for the check.
 # Its trading day is the startup run's, a second a turn, so a check of seconds sees it open: the
@@ -85,7 +85,7 @@ if ! grep -q 'components up' "$out" 2>/dev/null || ! kill -0 $launcher 2>/dev/nu
     echo "verify: the venue did not come up within 120 s" >&2
     cat "$out" >&2
     kill -TERM $launcher 2>/dev/null
-    for _ in $(seq 1 3240); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 3480); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
     exit 1
 fi
 
@@ -103,7 +103,7 @@ kill -TERM $launcher 2>/dev/null
 # And asked again once it has begun, as a second Ctrl-C asks it: it still stops every component (checked below).
 for _ in $(seq 1 200); do grep -q 'launch: stopping' "$out" 2>/dev/null && break; kill -0 $launcher 2>/dev/null || break; sleep 0.05; done
 kill -TERM $launcher 2>/dev/null
-for _ in $(seq 1 3240); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+for _ in $(seq 1 3480); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
 boarda_trades=$(number "nasdaq-boarda: stopped" 1)
@@ -138,6 +138,8 @@ said "nasdaq-gatewaymakersecond: stopped" "gatewaymakersecond ran and stopped cl
 said "nasdaq-gatewaytakersecond: stopped" "gatewaytakersecond ran and stopped cleanly"
 said "nasdaq-gatewayfixmaker: stopped" "gatewayfixmaker ran and stopped cleanly"
 said "nasdaq-gatewayfixtaker: stopped" "gatewayfixtaker ran and stopped cleanly"
+said "nasdaq-gatewayfixmakerorders: stopped" "gatewayfixmakerorders ran and stopped cleanly"
+said "nasdaq-gatewayfixtakerorders: stopped" "gatewayfixtakerorders ran and stopped cleanly"
 said "nasdaq-boarda: stopped" "boarda ran and stopped cleanly"
 said "nasdaq-boardb: stopped" "boardb ran and stopped cleanly"
 said "nasdaq-outbound: stopped" "outbound ran and stopped cleanly"

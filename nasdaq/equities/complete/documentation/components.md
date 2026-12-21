@@ -116,39 +116,75 @@ In [`system/gateways/gatewaytakersecond/`](../system/gateways/gatewaytakersecond
 
 ### [`gatewayfixmaker`](../system/gateways/gatewayfixmaker)
 
-The gateway members enter orders through in INET FIX 4.2, beside OUCH into the one engine: it admits a client's FIX requests, writes each to the engine, and answers the client from the engine's events in FIX's own messages.
+The gateway members enter orders through in INET FIX 4.2: it converts each FIX request into OUCH and enters it at the OUCH gateway as a client of it, and answers the client in FIX's own messages from what OUCH answers.
 
 Part: `Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway`
 
 Reads:
 
 - `Nasdaq.NsmEquities.OrderEntry.Fix.v4.2`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest, OrderPurgeRequest
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, order_canceled_message, order_eliminated_message, cancel_pending_message, order_replaced_message, phase_announced_message, trade_broken_message, instrument_message, order_rested_message, order_reduced_message, reduce_refused_message
+- `Nasdaq.NsmEquities.Orders.Ouch.v5.0`: aiq_canceled_message, broken_trade_message, cancel_pending_message, cancel_reject_message, canceled_message, order_accepted_message, order_executed_message, rejected_order_message, replaced_message
 
 Writes:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, reduce_order_message, replace_order_message
+- `Nasdaq.NsmEquities.Orders.Ouch.v5.0`: cancel_order_message, disable_order_entry_request_message, enable_order_entry_request_message, enter_order_message, mass_cancel_request_message, replace_order_message
 - `Nasdaq.NsmEquities.OrderEntry.Fix.v4.2`: ExecutionReport, OrderCancelReject, OrderPurgeResponse
 
 In [`system/gateways/gatewayfixmaker/`](../system/gateways/gatewayfixmaker) and [`distributed/gateways/gatewayfixmaker/`](../distributed/gateways/gatewayfixmaker), on machine `entry`.
 
 ### [`gatewayfixtaker`](../system/gateways/gatewayfixtaker)
 
-The gateway members enter orders through in INET FIX 4.2, beside OUCH into the one engine: it admits a client's FIX requests, writes each to the engine, and answers the client from the engine's events in FIX's own messages.
+The gateway members enter orders through in INET FIX 4.2: it converts each FIX request into OUCH and enters it at the OUCH gateway as a client of it, and answers the client in FIX's own messages from what OUCH answers.
 
 Part: `Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway`
 
 Reads:
 
 - `Nasdaq.NsmEquities.OrderEntry.Fix.v4.2`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest, OrderPurgeRequest
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, order_canceled_message, order_eliminated_message, cancel_pending_message, order_replaced_message, phase_announced_message, trade_broken_message, instrument_message, order_rested_message, order_reduced_message, reduce_refused_message
+- `Nasdaq.NsmEquities.Orders.Ouch.v5.0`: aiq_canceled_message, broken_trade_message, cancel_pending_message, cancel_reject_message, canceled_message, order_accepted_message, order_executed_message, rejected_order_message, replaced_message
+
+Writes:
+
+- `Nasdaq.NsmEquities.Orders.Ouch.v5.0`: cancel_order_message, disable_order_entry_request_message, enable_order_entry_request_message, enter_order_message, mass_cancel_request_message, replace_order_message
+- `Nasdaq.NsmEquities.OrderEntry.Fix.v4.2`: ExecutionReport, OrderCancelReject, OrderPurgeResponse
+
+In [`system/gateways/gatewayfixtaker/`](../system/gateways/gatewayfixtaker) and [`distributed/gateways/gatewayfixtaker/`](../distributed/gateways/gatewayfixtaker), on machine `entry`.
+
+### [`gatewayfixmakerorders`](../system/gateways/gatewayfixmakerorders)
+
+The gateway members enter orders through in OUCH 5.0 over SoupBinTCP: it admits a client's requests, writes each to the engine, and answers the client from the engine's events in OUCH's own messages.
+
+Part: `Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway`
+
+Reads:
+
+- `Nasdaq.NsmEquities.Orders.Ouch.v5.0`: enter_order_message, cancel_order_message, modify_order_message, replace_order_message, mass_cancel_request_message, disable_order_entry_request_message, enable_order_entry_request_message, account_query_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: phase_announced_message, order_accepted_message, order_replaced_message, order_refused_message, trade_message, trade_broken_message, order_rested_message, cancel_pending_message, reduce_refused_message, order_canceled_message, order_reduced_message, order_eliminated_message, instrument_message
 
 Writes:
 
 - `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, reduce_order_message, replace_order_message
-- `Nasdaq.NsmEquities.OrderEntry.Fix.v4.2`: ExecutionReport, OrderCancelReject, OrderPurgeResponse
+- `Nasdaq.NsmEquities.Orders.Ouch.v5.0`: mass_cancel_response_message, disable_order_entry_response_message, enable_order_entry_response_message, rejected_order_message, account_query_response_message, system_event_message, order_accepted_message, replaced_message, order_modified_message, order_executed_message, broken_trade_message, order_restated_message, order_priority_update_message, cancel_pending_message, cancel_reject_message, aiq_canceled_message, canceled_message
 
-In [`system/gateways/gatewayfixtaker/`](../system/gateways/gatewayfixtaker) and [`distributed/gateways/gatewayfixtaker/`](../distributed/gateways/gatewayfixtaker), on machine `entry`.
+In [`system/gateways/gatewayfixmakerorders/`](../system/gateways/gatewayfixmakerorders) and [`distributed/gateways/gatewayfixmakerorders/`](../distributed/gateways/gatewayfixmakerorders), on machine `entry`.
+
+### [`gatewayfixtakerorders`](../system/gateways/gatewayfixtakerorders)
+
+The gateway members enter orders through in OUCH 5.0 over SoupBinTCP: it admits a client's requests, writes each to the engine, and answers the client from the engine's events in OUCH's own messages.
+
+Part: `Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway`
+
+Reads:
+
+- `Nasdaq.NsmEquities.Orders.Ouch.v5.0`: enter_order_message, cancel_order_message, modify_order_message, replace_order_message, mass_cancel_request_message, disable_order_entry_request_message, enable_order_entry_request_message, account_query_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: phase_announced_message, order_accepted_message, order_replaced_message, order_refused_message, trade_message, trade_broken_message, order_rested_message, cancel_pending_message, reduce_refused_message, order_canceled_message, order_reduced_message, order_eliminated_message, instrument_message
+
+Writes:
+
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, reduce_order_message, replace_order_message
+- `Nasdaq.NsmEquities.Orders.Ouch.v5.0`: mass_cancel_response_message, disable_order_entry_response_message, enable_order_entry_response_message, rejected_order_message, account_query_response_message, system_event_message, order_accepted_message, replaced_message, order_modified_message, order_executed_message, broken_trade_message, order_restated_message, order_priority_update_message, cancel_pending_message, cancel_reject_message, aiq_canceled_message, canceled_message
+
+In [`system/gateways/gatewayfixtakerorders/`](../system/gateways/gatewayfixtakerorders) and [`distributed/gateways/gatewayfixtakerorders/`](../distributed/gateways/gatewayfixtakerorders), on machine `entry`.
 
 ### [`totalviewtcp`](../system/gateways/totalviewtcp)
 

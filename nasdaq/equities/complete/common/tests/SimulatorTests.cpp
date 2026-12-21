@@ -447,6 +447,8 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
     gatewaymakerbasic.allow("TAKER2", "taker20000");
     gatewaymakerbasic.allow("FIXMKR", "fixmkr0000");
     gatewaymakerbasic.allow("FIXTKR", "fixtkr0000");
+    gatewaymakerbasic.allow("DEFLT1", "deflt10000");
+    gatewaymakerbasic.allow("DEFLT2", "deflt20000");
     gatewaymakerbasic.allow("RISKST", "riskst0000");
     gatewaymakerbasic.allow("RSTRCT", "rstrct0000");
     gatewaymakerbasic.allow("RATEDP", "ratedp0000");
@@ -493,6 +495,8 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
     gatewaytakerbasic.allow("TAKER2", "taker20000");
     gatewaytakerbasic.allow("FIXMKR", "fixmkr0000");
     gatewaytakerbasic.allow("FIXTKR", "fixtkr0000");
+    gatewaytakerbasic.allow("DEFLT1", "deflt10000");
+    gatewaytakerbasic.allow("DEFLT2", "deflt20000");
     gatewaytakerbasic.allow("RISKST", "riskst0000");
     gatewaytakerbasic.allow("RSTRCT", "rstrct0000");
     gatewaytakerbasic.allow("RATEDP", "ratedp0000");

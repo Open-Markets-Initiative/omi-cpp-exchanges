@@ -14,35 +14,6 @@ process per component on one host joined by rings in shared memory, and a proces
 across machines joined by Tcp - with the same framed internal messages on every link, whatever
 carries it.
 
-## Exchanges
-
-| Simulator | Directory | Matching | Deployments |
-| --- | --- | --- | --- |
-| Investors Exchange Equities Basic | [iex/equities/basic](iex/equities/basic) | Always open | process |
-| Investors Exchange Equities Complete | [iex/equities/complete](iex/equities/complete) | Trading day | process, system, distributed |
-| Investors Exchange Equities Open | [iex/equities/open](iex/equities/open) | Always open | process, system, distributed |
-| Investors Exchange Equities Production | [iex/equities/production](iex/equities/production) | Trading day | process, system, distributed |
-| Nasdaq Stock Market Basic | [nasdaq/equities/basic](nasdaq/equities/basic) | Always open | process |
-| Nasdaq Stock Market Complete | [nasdaq/equities/complete](nasdaq/equities/complete) | Trading day | process, system, distributed |
-| Nasdaq Stock Market Open | [nasdaq/equities/open](nasdaq/equities/open) | Always open | process, system, distributed |
-| Nasdaq Stock Market Production | [nasdaq/equities/production](nasdaq/equities/production) | Trading day | process, system, distributed |
-| Nse Futures and Options Basic | [nse/fo/v20260907/basic](nse/fo/v20260907/basic) | Always open | process |
-| Nse Futures and Options Complete | [nse/fo/v20260907/complete](nse/fo/v20260907/complete) | Trading day | process, system, distributed |
-| Nse Futures and Options | [nse/fo/v20260907/open](nse/fo/v20260907/open) | Always open | process, system, distributed |
-| Odx Equities Complete | [odx/equities/complete](odx/equities/complete) | Trading day | process, system, distributed |
-| Odx Equities Open | [odx/equities/open](odx/equities/open) | Trading day | process, system, distributed |
-| Odx Security Token Complete | [odx/securitytoken/complete](odx/securitytoken/complete) | Trading day | process, system, distributed |
-| Odx Security Token Open | [odx/securitytoken/open](odx/securitytoken/open) | Trading day | process, system, distributed |
-
-Each simulator's own ReadMe says how to build and run it, lists every protocol it speaks with its participants and
-the role it speaks it in, and links its documentation.
-
-## Protocols
-
-Each protocol the simulators of a directory speak is written once, every version in a directory of its own,
-in the protocols directory beside them, which each of them builds against: [iex/equities/protocols](iex/equities/protocols), [nasdaq/equities/protocols](nasdaq/equities/protocols), [nse/fo/v20260907/protocols](nse/fo/v20260907/protocols), [odx/equities/protocols](odx/equities/protocols), [odx/securitytoken/protocols](odx/securitytoken/protocols).
-Each one's ReadMe lists every protocol and version, what each holds and which simulators build against it.
-
 ## Build
 
 Requirements: C++20, CMake 3.28+, Boost 1.82+
@@ -65,7 +36,7 @@ Or one simulator on its own, from its directory, as its ReadMe says.
 | One host | `<simulator>/system` | a process per component, every link a ring in shared memory. `launch.sh` makes the rings and brings the components up; `verify.sh` runs it and checks what they carried. |
 | Across machines | `<simulator>/distributed` | a process per component, every link Tcp, the matching engine and recovery each a tier of their own. `compose.yaml` runs it as one container per component. |
 
-Every simulator has the single process; the Deployments column above says which have the others.
+Every simulator has the single process; its own ReadMe says which of the others it has.
 
 ## Latency
 

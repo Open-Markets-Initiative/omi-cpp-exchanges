@@ -11,3 +11,9 @@ admitting the clients naming it alone:
 | TAKER1 | Fix 9112 | TakerBasic |
 | ARCLIM | Fix 9111 | - |
 | ARCNET | Fix 9111 | - |
+| AIQMA1 | Fix 9111 | - |
+| AIQMA2 | Fix 9111 | - |
+| AIQOR1 | Fix 9111 | - |
+| AIQOR2 | Fix 9111 | - |
+| AIQMP1 | Fix 9111 | - |
+| AIQMP2 | Fix 9111 | - |

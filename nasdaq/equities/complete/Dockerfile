@@ -35,6 +35,8 @@ COPY --from=build /build/nasdaq_distributed_gatewaymakersecond ./
 COPY --from=build /build/nasdaq_distributed_gatewaytakersecond ./
 COPY --from=build /build/nasdaq_distributed_gatewayfixmaker ./
 COPY --from=build /build/nasdaq_distributed_gatewayfixtaker ./
+COPY --from=build /build/nasdaq_distributed_gatewayfixmakerorders ./
+COPY --from=build /build/nasdaq_distributed_gatewayfixtakerorders ./
 COPY --from=build /build/nasdaq_distributed_boarda ./
 COPY --from=build /build/nasdaq_distributed_boardb ./
 COPY --from=build /build/nasdaq_distributed_outbound ./
@@ -67,6 +69,8 @@ EXPOSE 15113
 EXPOSE 15114
 EXPOSE 15115
 EXPOSE 15116
+EXPOSE 15119
+EXPOSE 15120
 # The Fix order entry
 EXPOSE 15117
 EXPOSE 15118

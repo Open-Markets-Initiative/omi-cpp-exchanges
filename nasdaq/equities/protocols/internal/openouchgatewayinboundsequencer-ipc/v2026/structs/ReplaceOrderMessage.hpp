@@ -26,6 +26,9 @@
 #include "../types/DiscretionType.hpp"
 #include "../types/SelfMatchGroup.hpp"
 #include "../types/SelfMatchLevel.hpp"
+#include "../types/SelfMatchMpid.hpp"
+#include "../types/SelfMatchOrganization.hpp"
+#include "../types/SelfMatchAffiliate.hpp"
 #include "../types/SelfMatchStrategy.hpp"
 #include "../types/AiqStrategy.hpp"
 #include "../types/ExpireTime.hpp"
@@ -68,6 +71,9 @@ struct replace_order_message {
     ipc_openouchgatewayinboundsequencer::discretion_type discretion_type;
     ipc_openouchgatewayinboundsequencer::self_match_group self_match_group;
     ipc_openouchgatewayinboundsequencer::self_match_level self_match_level;
+    ipc_openouchgatewayinboundsequencer::self_match_mpid self_match_mpid;
+    ipc_openouchgatewayinboundsequencer::self_match_organization self_match_organization;
+    ipc_openouchgatewayinboundsequencer::self_match_affiliate self_match_affiliate;
     ipc_openouchgatewayinboundsequencer::self_match_strategy self_match_strategy;
     ipc_openouchgatewayinboundsequencer::aiq_strategy aiq_strategy;
     ipc_openouchgatewayinboundsequencer::expire_time expire_time;
@@ -114,15 +120,18 @@ static_assert(offsetof(replace_order_message, discretion_price) == 81, "unexpect
 static_assert(offsetof(replace_order_message, discretion_type) == 89, "unexpected offset of replace_order_message::discretion_type");
 static_assert(offsetof(replace_order_message, self_match_group) == 90, "unexpected offset of replace_order_message::self_match_group");
 static_assert(offsetof(replace_order_message, self_match_level) == 98, "unexpected offset of replace_order_message::self_match_level");
-static_assert(offsetof(replace_order_message, self_match_strategy) == 99, "unexpected offset of replace_order_message::self_match_strategy");
-static_assert(offsetof(replace_order_message, aiq_strategy) == 100, "unexpected offset of replace_order_message::aiq_strategy");
-static_assert(offsetof(replace_order_message, expire_time) == 101, "unexpected offset of replace_order_message::expire_time");
-static_assert(offsetof(replace_order_message, imbalance_only) == 105, "unexpected offset of replace_order_message::imbalance_only");
-static_assert(offsetof(replace_order_message, protection_percent) == 106, "unexpected offset of replace_order_message::protection_percent");
-static_assert(offsetof(replace_order_message, protection_amount) == 110, "unexpected offset of replace_order_message::protection_amount");
-static_assert(offsetof(replace_order_message, extended_close) == 118, "unexpected offset of replace_order_message::extended_close");
-static_assert(offsetof(replace_order_message, extended_life_book) == 119, "unexpected offset of replace_order_message::extended_life_book");
-static_assert(sizeof(replace_order_message) == 120, "unexpected sizeof replace_order_message");
+static_assert(offsetof(replace_order_message, self_match_mpid) == 99, "unexpected offset of replace_order_message::self_match_mpid");
+static_assert(offsetof(replace_order_message, self_match_organization) == 107, "unexpected offset of replace_order_message::self_match_organization");
+static_assert(offsetof(replace_order_message, self_match_affiliate) == 115, "unexpected offset of replace_order_message::self_match_affiliate");
+static_assert(offsetof(replace_order_message, self_match_strategy) == 123, "unexpected offset of replace_order_message::self_match_strategy");
+static_assert(offsetof(replace_order_message, aiq_strategy) == 124, "unexpected offset of replace_order_message::aiq_strategy");
+static_assert(offsetof(replace_order_message, expire_time) == 125, "unexpected offset of replace_order_message::expire_time");
+static_assert(offsetof(replace_order_message, imbalance_only) == 129, "unexpected offset of replace_order_message::imbalance_only");
+static_assert(offsetof(replace_order_message, protection_percent) == 130, "unexpected offset of replace_order_message::protection_percent");
+static_assert(offsetof(replace_order_message, protection_amount) == 134, "unexpected offset of replace_order_message::protection_amount");
+static_assert(offsetof(replace_order_message, extended_close) == 142, "unexpected offset of replace_order_message::extended_close");
+static_assert(offsetof(replace_order_message, extended_life_book) == 143, "unexpected offset of replace_order_message::extended_life_book");
+static_assert(sizeof(replace_order_message) == 144, "unexpected sizeof replace_order_message");
 
 #pragma pack(pop)
 }

@@ -94,6 +94,12 @@ target_include_directories(cycle_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/commo
 target_link_libraries(cycle_tests PRIVATE Boost::headers Threads::Threads)
 add_test(NAME cycle_tests COMMAND cycle_tests)
 
+# What decides an order keeps it before it says it: each sequencer killed at each message it says, and started again.
+add_executable(kept_tests common/tests/KeptTests.cpp)
+target_include_directories(kept_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(kept_tests PRIVATE Boost::headers Threads::Threads)
+add_test(NAME kept_tests COMMAND kept_tests)
+
 # The startup run of the single process, as it is shipped: it has to end within its time with its report, settle, and -
 # where the venue's traders pair a maker with a taker - trade. A component left unstarted hangs it, which only this would see.
 add_test(NAME startup_run COMMAND nse_simulator --config ${CMAKE_CURRENT_SOURCE_DIR}/simulator.ini)
@@ -208,3 +214,8 @@ target_link_libraries(nse_distributed_takerbasic PRIVATE Boost::program_options 
 add_executable(nse_distributed_directmaker distributed/participants/directmaker/Main.cpp)
 target_include_directories(nse_distributed_directmaker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(nse_distributed_directmaker PRIVATE Boost::program_options Threads::Threads)
+
+# What the way from a sequencer to its engine costs, over the journal a run kept.
+add_executable(nse_timing system/operations/timing/Main.cpp)
+target_include_directories(nse_timing PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(nse_timing PRIVATE Boost::program_options Threads::Threads)

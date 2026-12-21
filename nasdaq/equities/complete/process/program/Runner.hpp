@@ -24,6 +24,7 @@
 #include "protocols/replay/totalviewtcp/SoupBinClient.hpp"
 #include "protocols/ipc/IpcTransforms.hpp"
 #include "run/Components.hpp"
+#include "run/Wire.hpp"
 #include "protocols/ipc/Routes.hpp"
 #include "engine/Engine.hpp"
 #include "sequencer/Sequencer.hpp"
@@ -72,6 +73,8 @@ struct Runner {
         std::printf("  order-entry  %s:%u  TakerSecond's gateway\n", cfg.order_entry.host.c_str(), (unsigned)cfg.gatewaytakersecond_port);
         std::printf("  order-entry  %s:%u  FixMaker's gateway\n", cfg.order_entry.host.c_str(), (unsigned)cfg.gatewayfixmaker_port);
         std::printf("  order-entry  %s:%u  FixTaker's gateway\n", cfg.order_entry.host.c_str(), (unsigned)cfg.gatewayfixtaker_port);
+        std::printf("  order-entry  %s:%u  FixMakerOrders's gateway\n", cfg.order_entry.host.c_str(), (unsigned)cfg.gatewayfixmakerorders_port);
+        std::printf("  order-entry  %s:%u  FixTakerOrders's gateway\n", cfg.order_entry.host.c_str(), (unsigned)cfg.gatewayfixtakerorders_port);
         std::printf("  feed TotalView %s:%u\n", cfg.totalview_feed.host.c_str(), (unsigned)cfg.totalview_feed.port);
         std::printf("  recording    dir=%s order-entry-log=%s market-data=%s\n", cfg.recording_directory.c_str(), "on", "on");
 
@@ -94,6 +97,8 @@ struct Runner {
         glimpse.allow("TAKER2", "taker20000");
         glimpse.allow("FIXMKR", "fixmkr0000");
         glimpse.allow("FIXTKR", "fixtkr0000");
+        glimpse.allow("DEFLT1", "deflt10000");
+        glimpse.allow("DEFLT2", "deflt20000");
         glimpse.allow("RISKST", "riskst0000");
         glimpse.allow("RSTRCT", "rstrct0000");
         glimpse.allow("RATEDP", "ratedp0000");
@@ -120,6 +125,8 @@ struct Runner {
         totalviewtcp.allow("TAKER2", "taker20000");
         totalviewtcp.allow("FIXMKR", "fixmkr0000");
         totalviewtcp.allow("FIXTKR", "fixtkr0000");
+        totalviewtcp.allow("DEFLT1", "deflt10000");
+        totalviewtcp.allow("DEFLT2", "deflt20000");
         totalviewtcp.allow("RISKST", "riskst0000");
         totalviewtcp.allow("RSTRCT", "rstrct0000");
         totalviewtcp.allow("RATEDP", "ratedp0000");
@@ -144,8 +151,8 @@ struct Runner {
         sim::IpcQueue to_sequencer_gatewayrequests("gatewayrequests -> sequencer");
         sim::IpcQueue to_sequencer_gatewaymakersecond("gatewaymakersecond -> sequencer");
         sim::IpcQueue to_sequencer_gatewaytakersecond("gatewaytakersecond -> sequencer");
-        sim::IpcQueue to_sequencer_gatewayfixmaker("gatewayfixmaker -> sequencer");
-        sim::IpcQueue to_sequencer_gatewayfixtaker("gatewayfixtaker -> sequencer");
+        sim::IpcQueue to_sequencer_gatewayfixmakerorders("gatewayfixmakerorders -> sequencer");
+        sim::IpcQueue to_sequencer_gatewayfixtakerorders("gatewayfixtakerorders -> sequencer");
         sim::IpcQueue from_operations("operations -> sequencer");
         sim::IpcQueue from_store("store -> sequencer");
         sim::IpcQueue sequenced("sequencer -> engine");
@@ -155,8 +162,8 @@ struct Runner {
         sim::IpcQueue to_clients_gatewayrequests("engine -> gatewayrequests");
         sim::IpcQueue to_clients_gatewaymakersecond("engine -> gatewaymakersecond");
         sim::IpcQueue to_clients_gatewaytakersecond("engine -> gatewaytakersecond");
-        sim::IpcQueue to_clients_gatewayfixmaker("engine -> gatewayfixmaker");
-        sim::IpcQueue to_clients_gatewayfixtaker("engine -> gatewayfixtaker");
+        sim::IpcQueue to_clients_gatewayfixmakerorders("engine -> gatewayfixmakerorders");
+        sim::IpcQueue to_clients_gatewayfixtakerorders("engine -> gatewayfixtakerorders");
         sim::IpcQueue to_totalview("engine -> totalview");
 
         // Counted from several threads: what crossed the links, and what the engine matched.
@@ -501,6 +508,8 @@ struct Runner {
         gatewaymakerbasic.backlog(static_cast<std::size_t>(gatewaymakerbasic_backlog), [] { return sim::backlog(); });
         std::printf("nasdaq-gatewaymakerbasic: backlog limit %d messages (%s), busy past it, admitting again under %d\n", gatewaymakerbasic_backlog, cfg.backlog_limit > 0 ? "[backlog] limit" : "declared", gatewaymakerbasic_backlog / 2);
         gatewaymakerbasic.allow("MAKER1", "maker10000");
+        gatewaymakerbasic.allow("DEFLT1", "deflt10000");
+        gatewaymakerbasic.allow("DEFLT2", "deflt20000");
         gatewaymakerbasic.allow("RISKST", "riskst0000");
         gatewaymakerbasic.allow("RSTRCT", "rstrct0000");
         gatewaymakerbasic.allow("RATEDP", "ratedp0000");
@@ -718,82 +727,109 @@ struct Runner {
         // it holds the day's orders and answers its clients as it did. Nothing it sends the sequencer is sent again.
         if (serve) gatewaytakersecond.journal(cfg.restart_inputs + ".gatewaytakersecond", gatewaytakersecond_quiet, gatewaytakersecond_take);
 
-        // FixMaker's gateway: each client's session reaches the engine as framed Ipc messages.
-        bool gatewayfixmaker_quiet = false;   // set while it takes its journal in again: what it sends the sequencer then was sent before
-        auto gatewayfixmaker_emit = [&](const char* b, std::size_t n) {
-            if (gatewayfixmaker_quiet) return;   // the sequencer's journal holds it
+        // FixMakerOrders's gateway: each client's session reaches the engine as framed Ipc messages.
+        bool gatewayfixmakerorders_quiet = false;   // set while it takes its journal in again: what it sends the sequencer then was sent before
+        auto gatewayfixmakerorders_emit = [&](const char* b, std::size_t n) {
+            if (gatewayfixmakerorders_quiet) return;   // the sequencer's journal holds it
             ipc_msgs.fetch_add(1, std::memory_order_relaxed);
-            sim::routes::carry<sim::routes::complete_fix_gateway_inbound_sequencer>(to_sequencer_gatewayfixmaker, b, n);
+            sim::routes::carry<sim::routes::complete_ouch_gateway_inbound_sequencer>(to_sequencer_gatewayfixmakerorders, b, n);
         };
-        sim::orderentry::fix::Gateway<decltype(gatewayfixmaker_emit)> gatewayfixmaker(gatewayfixmaker_emit, 7, 8);
-        const int gatewayfixmaker_backlog = cfg.backlog_limit > 0 ? cfg.backlog_limit : 10000;   // its backlog rule: the declared limit, or the [backlog] limit over it
-        gatewayfixmaker.backlog(static_cast<std::size_t>(gatewayfixmaker_backlog), [] { return sim::backlog(); });
-        std::printf("nasdaq-gatewayfixmaker: backlog limit %d messages (%s), busy past it, admitting again under %d\n", gatewayfixmaker_backlog, cfg.backlog_limit > 0 ? "[backlog] limit" : "declared", gatewayfixmaker_backlog / 2);
+        sim::orderentry::Gateway<decltype(gatewayfixmakerorders_emit)> gatewayfixmakerorders(gatewayfixmakerorders_emit, 7, 8);
+        const int gatewayfixmakerorders_backlog = cfg.backlog_limit > 0 ? cfg.backlog_limit : 10000;   // its backlog rule: the declared limit, or the [backlog] limit over it
+        gatewayfixmakerorders.backlog(static_cast<std::size_t>(gatewayfixmakerorders_backlog), [] { return sim::backlog(); });
+        std::printf("nasdaq-gatewayfixmakerorders: backlog limit %d messages (%s), busy past it, admitting again under %d\n", gatewayfixmakerorders_backlog, cfg.backlog_limit > 0 ? "[backlog] limit" : "declared", gatewayfixmakerorders_backlog / 2);
+        gatewayfixmakerorders.allow("TAKER1", "taker10000");
+        gatewayfixmakerorders.allow("ASKER1", "asker10000");
+        gatewayfixmakerorders.allow("FIXMKR", "fixmkr0000");
+        gatewayfixmakerorders.allow("DEFLT1", "deflt10000");
+        gatewayfixmakerorders.allow("DEFLT2", "deflt20000");
+        gatewayfixmakerorders.allow("FIXETC", "fixetc0000");
+        gatewayfixmakerorders.allow("FIXOPT", "fixopt0000");
+        gatewayfixmakerorders.allow("FIXRSK", "fixrsk0000");
+        gatewayfixmakerorders.routed();   // its clients' orders come over an order router
+
+        // The engine events the gateway answers, on the gateway's own thread.
+        sim::IpcRouteEventServer gatewayfixmakerorders_events(
+            [&](const sim::ipc_ns::trade_message& t) { gatewayfixmakerorders.on_event(t); },
+            [&](const sim::ipc_ns::order_rested_message& o) { gatewayfixmakerorders.on_event(o); },
+            [&](const sim::ipc_ns::order_canceled_message& c) { gatewayfixmakerorders.on_event(c); },
+            [&](const sim::ipc_ns::order_accepted_message& a) { gatewayfixmakerorders.on_event(a); },
+            [&](const sim::ipc_ns::order_eliminated_message& e) { gatewayfixmakerorders.on_event(e); },
+            [&](const sim::ipc_ns::order_refused_message& j) { gatewayfixmakerorders.on_event(j); },
+            [&](const sim::ipc_ns::phase_announced_message& s) { gatewayfixmakerorders.on_event(s); },
+            [&](const sim::ipc_ns::order_replaced_message& w) { gatewayfixmakerorders.on_event(w); },
+            [&](const sim::ipc_ns::order_reduced_message& y) { gatewayfixmakerorders.on_event(y); },
+            [&](const sim::ipc_ns::cancel_pending_message& g) { gatewayfixmakerorders.on_event(g); },
+            [&](const sim::ipc_ns::reduce_refused_message& z) { gatewayfixmakerorders.on_event(z); },
+            [&](const sim::ipc_ns::trade_broken_message& x) { gatewayfixmakerorders.on_event(x); },
+            [&](const sim::ipc_ns::instrument_message& l) { gatewayfixmakerorders.on_event(l); });
+
+        // What it does with an engine event, as it takes it and as it takes its journal in again.
+        auto gatewayfixmakerorders_take = [&](std::string_view message) { gatewayfixmakerorders_events.on_message(message); };
+        // Served, it keeps a journal of what it takes in, and first takes in again what one already there holds -
+        // its connections, its clients' bytes, their ends and the engine's events, each at the time it took it - so
+        // it holds the day's orders and answers its clients as it did. Nothing it sends the sequencer is sent again.
+        if (serve) gatewayfixmakerorders.journal(cfg.restart_inputs + ".gatewayfixmakerorders", gatewayfixmakerorders_quiet, gatewayfixmakerorders_take);
+
+        // FixTakerOrders's gateway: each client's session reaches the engine as framed Ipc messages.
+        bool gatewayfixtakerorders_quiet = false;   // set while it takes its journal in again: what it sends the sequencer then was sent before
+        auto gatewayfixtakerorders_emit = [&](const char* b, std::size_t n) {
+            if (gatewayfixtakerorders_quiet) return;   // the sequencer's journal holds it
+            ipc_msgs.fetch_add(1, std::memory_order_relaxed);
+            sim::routes::carry<sim::routes::complete_ouch_gateway_inbound_sequencer>(to_sequencer_gatewayfixtakerorders, b, n);
+        };
+        sim::orderentry::Gateway<decltype(gatewayfixtakerorders_emit)> gatewayfixtakerorders(gatewayfixtakerorders_emit, 8, 8);
+        const int gatewayfixtakerorders_backlog = cfg.backlog_limit > 0 ? cfg.backlog_limit : 10000;   // its backlog rule: the declared limit, or the [backlog] limit over it
+        gatewayfixtakerorders.backlog(static_cast<std::size_t>(gatewayfixtakerorders_backlog), [] { return sim::backlog(); });
+        std::printf("nasdaq-gatewayfixtakerorders: backlog limit %d messages (%s), busy past it, admitting again under %d\n", gatewayfixtakerorders_backlog, cfg.backlog_limit > 0 ? "[backlog] limit" : "declared", gatewayfixtakerorders_backlog / 2);
+        gatewayfixtakerorders.allow("FIXTKR", "fixtkr0000");
+        gatewayfixtakerorders.routed();   // its clients' orders come over an order router
+
+        // The engine events the gateway answers, on the gateway's own thread.
+        sim::IpcRouteEventServer gatewayfixtakerorders_events(
+            [&](const sim::ipc_ns::trade_message& t) { gatewayfixtakerorders.on_event(t); },
+            [&](const sim::ipc_ns::order_rested_message& o) { gatewayfixtakerorders.on_event(o); },
+            [&](const sim::ipc_ns::order_canceled_message& c) { gatewayfixtakerorders.on_event(c); },
+            [&](const sim::ipc_ns::order_accepted_message& a) { gatewayfixtakerorders.on_event(a); },
+            [&](const sim::ipc_ns::order_eliminated_message& e) { gatewayfixtakerorders.on_event(e); },
+            [&](const sim::ipc_ns::order_refused_message& j) { gatewayfixtakerorders.on_event(j); },
+            [&](const sim::ipc_ns::phase_announced_message& s) { gatewayfixtakerorders.on_event(s); },
+            [&](const sim::ipc_ns::order_replaced_message& w) { gatewayfixtakerorders.on_event(w); },
+            [&](const sim::ipc_ns::order_reduced_message& y) { gatewayfixtakerorders.on_event(y); },
+            [&](const sim::ipc_ns::cancel_pending_message& g) { gatewayfixtakerorders.on_event(g); },
+            [&](const sim::ipc_ns::reduce_refused_message& z) { gatewayfixtakerorders.on_event(z); },
+            [&](const sim::ipc_ns::trade_broken_message& x) { gatewayfixtakerorders.on_event(x); },
+            [&](const sim::ipc_ns::instrument_message& l) { gatewayfixtakerorders.on_event(l); });
+
+        // What it does with an engine event, as it takes it and as it takes its journal in again.
+        auto gatewayfixtakerorders_take = [&](std::string_view message) { gatewayfixtakerorders_events.on_message(message); };
+        // Served, it keeps a journal of what it takes in, and first takes in again what one already there holds -
+        // its connections, its clients' bytes, their ends and the engine's events, each at the time it took it - so
+        // it holds the day's orders and answers its clients as it did. Nothing it sends the sequencer is sent again.
+        if (serve) gatewayfixtakerorders.journal(cfg.restart_inputs + ".gatewayfixtakerorders", gatewayfixtakerorders_quiet, gatewayfixtakerorders_take);
+
+        sim::Wire gatewayfixmaker_line("gatewayfixmaker", "gatewayfixmakerorders");
+        // FixMaker's order router: each client's orders entered at gatewayfixmakerorders, as that gateway's own client.
+        sim::orderentry::fix::Gateway<> gatewayfixmaker([&](std::size_t client) { return gatewayfixmaker_line.dial(client); }, [&](std::size_t client) { gatewayfixmaker_line.hang(client); }, 1, 2);
         gatewayfixmaker.allow("TAKER1", "taker10000");
         gatewayfixmaker.allow("ASKER1", "asker10000");
         gatewayfixmaker.allow("FIXMKR", "fixmkr0000");
+        gatewayfixmaker.allow("DEFLT1", "deflt10000");
+        gatewayfixmaker.allow("DEFLT2", "deflt20000");
         gatewayfixmaker.allow("FIXETC", "fixetc0000");
         gatewayfixmaker.allow("FIXOPT", "fixopt0000");
         gatewayfixmaker.allow("FIXRSK", "fixrsk0000");
+        // Served, it keeps a journal of what it takes in, and first takes in again what one already there holds: its
+        // clients' orders and sessions are as they were, and it asks its target for what it was told since.
+        if (serve) gatewayfixmaker.journal(cfg.restart_inputs + ".gatewayfixmaker");
 
-        // The engine events the gateway answers, on the gateway's own thread.
-        sim::IpcRouteEventServer gatewayfixmaker_events(
-            [&](const sim::ipc_ns::trade_message& t) { gatewayfixmaker.on_event(t); },
-            [&](const sim::ipc_ns::order_rested_message& o) { gatewayfixmaker.on_event(o); },
-            [&](const sim::ipc_ns::order_canceled_message& c) { gatewayfixmaker.on_event(c); },
-            [&](const sim::ipc_ns::order_accepted_message& a) { gatewayfixmaker.on_event(a); },
-            [&](const sim::ipc_ns::order_eliminated_message& e) { gatewayfixmaker.on_event(e); },
-            [&](const sim::ipc_ns::order_refused_message& j) { gatewayfixmaker.on_event(j); },
-            [&](const sim::ipc_ns::phase_announced_message& s) { gatewayfixmaker.on_event(s); },
-            [&](const sim::ipc_ns::order_replaced_message& w) { gatewayfixmaker.on_event(w); },
-            [&](const sim::ipc_ns::order_reduced_message& y) { gatewayfixmaker.on_event(y); },
-            [&](const sim::ipc_ns::cancel_pending_message& g) { gatewayfixmaker.on_event(g); },
-            [&](const sim::ipc_ns::reduce_refused_message& z) { gatewayfixmaker.on_event(z); },
-            [&](const sim::ipc_ns::trade_broken_message& x) { gatewayfixmaker.on_event(x); },
-            [&](const sim::ipc_ns::instrument_message& l) { gatewayfixmaker.on_event(l); });
-
-        // What it does with an engine event, as it takes it and as it takes its journal in again.
-        auto gatewayfixmaker_take = [&](std::string_view message) { gatewayfixmaker_events.on_message(message); };
-        // Served, it keeps a journal of what it takes in, and first takes in again what one already there holds -
-        // its connections, its clients' bytes, their ends and the engine's events, each at the time it took it - so
-        // it holds the day's orders and answers its clients as it did. Nothing it sends the sequencer is sent again.
-        if (serve) gatewayfixmaker.journal(cfg.restart_inputs + ".gatewayfixmaker", gatewayfixmaker_quiet, gatewayfixmaker_take);
-
-        // FixTaker's gateway: each client's session reaches the engine as framed Ipc messages.
-        bool gatewayfixtaker_quiet = false;   // set while it takes its journal in again: what it sends the sequencer then was sent before
-        auto gatewayfixtaker_emit = [&](const char* b, std::size_t n) {
-            if (gatewayfixtaker_quiet) return;   // the sequencer's journal holds it
-            ipc_msgs.fetch_add(1, std::memory_order_relaxed);
-            sim::routes::carry<sim::routes::complete_fix_gateway_inbound_sequencer>(to_sequencer_gatewayfixtaker, b, n);
-        };
-        sim::orderentry::fix::Gateway<decltype(gatewayfixtaker_emit)> gatewayfixtaker(gatewayfixtaker_emit, 8, 8);
-        const int gatewayfixtaker_backlog = cfg.backlog_limit > 0 ? cfg.backlog_limit : 10000;   // its backlog rule: the declared limit, or the [backlog] limit over it
-        gatewayfixtaker.backlog(static_cast<std::size_t>(gatewayfixtaker_backlog), [] { return sim::backlog(); });
-        std::printf("nasdaq-gatewayfixtaker: backlog limit %d messages (%s), busy past it, admitting again under %d\n", gatewayfixtaker_backlog, cfg.backlog_limit > 0 ? "[backlog] limit" : "declared", gatewayfixtaker_backlog / 2);
+        sim::Wire gatewayfixtaker_line("gatewayfixtaker", "gatewayfixtakerorders");
+        // FixTaker's order router: each client's orders entered at gatewayfixtakerorders, as that gateway's own client.
+        sim::orderentry::fix::Gateway<> gatewayfixtaker([&](std::size_t client) { return gatewayfixtaker_line.dial(client); }, [&](std::size_t client) { gatewayfixtaker_line.hang(client); }, 2, 2);
         gatewayfixtaker.allow("FIXTKR", "fixtkr0000");
-
-        // The engine events the gateway answers, on the gateway's own thread.
-        sim::IpcRouteEventServer gatewayfixtaker_events(
-            [&](const sim::ipc_ns::trade_message& t) { gatewayfixtaker.on_event(t); },
-            [&](const sim::ipc_ns::order_rested_message& o) { gatewayfixtaker.on_event(o); },
-            [&](const sim::ipc_ns::order_canceled_message& c) { gatewayfixtaker.on_event(c); },
-            [&](const sim::ipc_ns::order_accepted_message& a) { gatewayfixtaker.on_event(a); },
-            [&](const sim::ipc_ns::order_eliminated_message& e) { gatewayfixtaker.on_event(e); },
-            [&](const sim::ipc_ns::order_refused_message& j) { gatewayfixtaker.on_event(j); },
-            [&](const sim::ipc_ns::phase_announced_message& s) { gatewayfixtaker.on_event(s); },
-            [&](const sim::ipc_ns::order_replaced_message& w) { gatewayfixtaker.on_event(w); },
-            [&](const sim::ipc_ns::order_reduced_message& y) { gatewayfixtaker.on_event(y); },
-            [&](const sim::ipc_ns::cancel_pending_message& g) { gatewayfixtaker.on_event(g); },
-            [&](const sim::ipc_ns::reduce_refused_message& z) { gatewayfixtaker.on_event(z); },
-            [&](const sim::ipc_ns::trade_broken_message& x) { gatewayfixtaker.on_event(x); },
-            [&](const sim::ipc_ns::instrument_message& l) { gatewayfixtaker.on_event(l); });
-
-        // What it does with an engine event, as it takes it and as it takes its journal in again.
-        auto gatewayfixtaker_take = [&](std::string_view message) { gatewayfixtaker_events.on_message(message); };
-        // Served, it keeps a journal of what it takes in, and first takes in again what one already there holds -
-        // its connections, its clients' bytes, their ends and the engine's events, each at the time it took it - so
-        // it holds the day's orders and answers its clients as it did. Nothing it sends the sequencer is sent again.
-        if (serve) gatewayfixtaker.journal(cfg.restart_inputs + ".gatewayfixtaker", gatewayfixtaker_quiet, gatewayfixtaker_take);
+        // Served, it keeps a journal of what it takes in, and first takes in again what one already there holds: its
+        // clients' orders and sessions are as they were, and it asks its target for what it was told since.
+        if (serve) gatewayfixtaker.journal(cfg.restart_inputs + ".gatewayfixtaker");
 
         // The engine's events, framed onto every consumer's queue.
         auto event_emit = [&](const char* b, std::size_t n) {
@@ -804,8 +840,8 @@ struct Runner {
             sim::routes::carry<sim::routes::complete_matching_engine_ouch_gateway>(to_clients_gatewayrequests, b, n);
             sim::routes::carry<sim::routes::complete_matching_engine_ouch_gateway>(to_clients_gatewaymakersecond, b, n);
             sim::routes::carry<sim::routes::complete_matching_engine_ouch_gateway>(to_clients_gatewaytakersecond, b, n);
-            sim::routes::carry<sim::routes::complete_matching_engine_fix_gateway>(to_clients_gatewayfixmaker, b, n);
-            sim::routes::carry<sim::routes::complete_matching_engine_fix_gateway>(to_clients_gatewayfixtaker, b, n);
+            sim::routes::carry<sim::routes::complete_matching_engine_ouch_gateway>(to_clients_gatewayfixmakerorders, b, n);
+            sim::routes::carry<sim::routes::complete_matching_engine_ouch_gateway>(to_clients_gatewayfixtakerorders, b, n);
             sim::routes::carry<sim::routes::complete_matching_engine_total_view_feed>(to_totalview, b, n);
         };
         // The engine component, built the same way the per-component binaries build it:
@@ -970,6 +1006,10 @@ struct Runner {
         std::map<int, std::size_t> gatewaymakersecond_sessions;
         std::unique_ptr<net::TcpServer> gatewaytakersecond_order_entry;
         std::map<int, std::size_t> gatewaytakersecond_sessions;
+        std::unique_ptr<net::TcpServer> gatewayfixmakerorders_order_entry;
+        std::map<int, std::size_t> gatewayfixmakerorders_sessions;
+        std::unique_ptr<net::TcpServer> gatewayfixtakerorders_order_entry;
+        std::map<int, std::size_t> gatewayfixtakerorders_sessions;
         std::unique_ptr<net::TcpServer> gatewayfixmaker_order_entry;
         std::map<int, std::size_t> gatewayfixmaker_sessions;
         std::unique_ptr<net::TcpServer> gatewayfixtaker_order_entry;
@@ -987,6 +1027,8 @@ struct Runner {
             gatewayrequests_order_entry = std::make_unique<net::TcpServer>(cfg.order_entry.host, cfg.gatewayrequests_port);
             gatewaymakersecond_order_entry = std::make_unique<net::TcpServer>(cfg.order_entry.host, cfg.gatewaymakersecond_port);
             gatewaytakersecond_order_entry = std::make_unique<net::TcpServer>(cfg.order_entry.host, cfg.gatewaytakersecond_port);
+            gatewayfixmakerorders_order_entry = std::make_unique<net::TcpServer>(cfg.order_entry.host, cfg.gatewayfixmakerorders_port);
+            gatewayfixtakerorders_order_entry = std::make_unique<net::TcpServer>(cfg.order_entry.host, cfg.gatewayfixtakerorders_port);
             gatewayfixmaker_order_entry = std::make_unique<net::TcpServer>(cfg.order_entry.host, cfg.gatewayfixmaker_port);
             gatewayfixtaker_order_entry = std::make_unique<net::TcpServer>(cfg.order_entry.host, cfg.gatewayfixtaker_port);
             glimpse_server = std::make_unique<net::TcpServer>(cfg.glimpse_replay_host, cfg.glimpse_replay_port);
@@ -996,7 +1038,7 @@ struct Runner {
         // One thread per component. Each owns its own state: the gateway its client sockets,
         // the engine its book, each feed its publisher — nothing is shared but the queues.
         sim::Component engine_thread("engine", [&] { return engine_component.step(sequenced); });
-        sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, to_sequencer_gatewayreplay, to_sequencer_gatewayrequests, to_sequencer_gatewaymakersecond, to_sequencer_gatewaytakersecond, to_sequencer_gatewayfixmaker, to_sequencer_gatewayfixtaker, from_operations); });
+        sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, to_sequencer_gatewayreplay, to_sequencer_gatewayrequests, to_sequencer_gatewaymakersecond, to_sequencer_gatewaytakersecond, to_sequencer_gatewayfixmakerorders, to_sequencer_gatewayfixtakerorders, from_operations); });
         sim::Component store_thread("store", [&] { return store_component.step(); });
         sim::Component operations_thread("operations", [&] { return operations_component.step(); });
         sim::Component totalview_thread("totalview", [&] {
@@ -1201,8 +1243,50 @@ struct Runner {
             }
             return worked;
         });
+        sim::Component gatewayfixmakerorders_thread("gatewayfixmakerorders", [&] {
+            bool worked = to_clients_gatewayfixmakerorders.read([&](std::string_view message) { gatewayfixmakerorders.take_event(message, gatewayfixmakerorders_take); });
+            worked = gatewayfixmaker_line.serve(gatewayfixmakerorders) || worked;
+            if (gatewayfixmakerorders_order_entry) worked = gatewayfixmakerorders_order_entry->poll([&](int fd, std::string_view bytes) {
+                gatewayfixmakerorders.on_bytes(gatewayfixmakerorders_sessions.at(fd), bytes.data(), bytes.size());
+            }, [&](int fd) {
+                if (const auto gone = gatewayfixmakerorders_sessions.find(fd); gone != gatewayfixmakerorders_sessions.end()) {
+                    gatewayfixmakerorders.disconnect(gone->second);
+                    gatewayfixmakerorders_sessions.erase(gone);
+                }
+            }, [&](int fd) { gatewayfixmakerorders_sessions.emplace(fd, gatewayfixmakerorders.connect([server = gatewayfixmakerorders_order_entry.get(), fd](const char* b, std::size_t n) { server->send(fd, b, n); })); }) || worked;
+            gatewayfixmakerorders.tick();
+            for (auto session = gatewayfixmakerorders_sessions.begin(); session != gatewayfixmakerorders_sessions.end(); ) {
+                if (!gatewayfixmakerorders.ended(session->second)) { ++session; continue; }
+                if (gatewayfixmakerorders_order_entry) gatewayfixmakerorders_order_entry->close(session->first);
+                gatewayfixmakerorders.disconnect(session->second);
+                session = gatewayfixmakerorders_sessions.erase(session);
+                worked = true;
+            }
+            return worked;
+        });
+        sim::Component gatewayfixtakerorders_thread("gatewayfixtakerorders", [&] {
+            bool worked = to_clients_gatewayfixtakerorders.read([&](std::string_view message) { gatewayfixtakerorders.take_event(message, gatewayfixtakerorders_take); });
+            worked = gatewayfixtaker_line.serve(gatewayfixtakerorders) || worked;
+            if (gatewayfixtakerorders_order_entry) worked = gatewayfixtakerorders_order_entry->poll([&](int fd, std::string_view bytes) {
+                gatewayfixtakerorders.on_bytes(gatewayfixtakerorders_sessions.at(fd), bytes.data(), bytes.size());
+            }, [&](int fd) {
+                if (const auto gone = gatewayfixtakerorders_sessions.find(fd); gone != gatewayfixtakerorders_sessions.end()) {
+                    gatewayfixtakerorders.disconnect(gone->second);
+                    gatewayfixtakerorders_sessions.erase(gone);
+                }
+            }, [&](int fd) { gatewayfixtakerorders_sessions.emplace(fd, gatewayfixtakerorders.connect([server = gatewayfixtakerorders_order_entry.get(), fd](const char* b, std::size_t n) { server->send(fd, b, n); })); }) || worked;
+            gatewayfixtakerorders.tick();
+            for (auto session = gatewayfixtakerorders_sessions.begin(); session != gatewayfixtakerorders_sessions.end(); ) {
+                if (!gatewayfixtakerorders.ended(session->second)) { ++session; continue; }
+                if (gatewayfixtakerorders_order_entry) gatewayfixtakerorders_order_entry->close(session->first);
+                gatewayfixtakerorders.disconnect(session->second);
+                session = gatewayfixtakerorders_sessions.erase(session);
+                worked = true;
+            }
+            return worked;
+        });
         sim::Component gatewayfixmaker_thread("gatewayfixmaker", [&] {
-            bool worked = to_clients_gatewayfixmaker.read([&](std::string_view message) { gatewayfixmaker.take_event(message, gatewayfixmaker_take); });
+            bool worked = gatewayfixmaker_line.poll(gatewayfixmaker);
             worked = from_fixmaker.read([&](std::string_view bytes) { gatewayfixmaker.on_bytes(fixmaker_client, bytes.data(), bytes.size()); }) || worked;
             if (gatewayfixmaker_order_entry) worked = gatewayfixmaker_order_entry->poll([&](int fd, std::string_view bytes) {
                 gatewayfixmaker.on_bytes(gatewayfixmaker_sessions.at(fd), bytes.data(), bytes.size());
@@ -1228,7 +1312,7 @@ struct Runner {
             return worked;
         });
         sim::Component gatewayfixtaker_thread("gatewayfixtaker", [&] {
-            bool worked = to_clients_gatewayfixtaker.read([&](std::string_view message) { gatewayfixtaker.take_event(message, gatewayfixtaker_take); });
+            bool worked = gatewayfixtaker_line.poll(gatewayfixtaker);
             worked = from_fixtaker.read([&](std::string_view bytes) { gatewayfixtaker.on_bytes(fixtaker_client, bytes.data(), bytes.size()); }) || worked;
             if (gatewayfixtaker_order_entry) worked = gatewayfixtaker_order_entry->poll([&](int fd, std::string_view bytes) {
                 gatewayfixtaker.on_bytes(gatewayfixtaker_sessions.at(fd), bytes.data(), bytes.size());
@@ -1433,6 +1517,8 @@ struct Runner {
         gatewayrequests_thread.start();
         gatewaymakersecond_thread.start();
         gatewaytakersecond_thread.start();
+        gatewayfixmakerorders_thread.start();
+        gatewayfixtakerorders_thread.start();
         gatewayfixmaker_thread.start();
         gatewayfixtaker_thread.start();
         glimpse_thread.start();
@@ -1450,44 +1536,44 @@ struct Runner {
         // same orders meet in the same order every time, whatever the threads' timing.
         if (!serve) {
             // Everyone is logged in before the first turn.
-            bool settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000));
+            bool settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000));
             for (int tick = 0; tick < 20; ++tick) {
                 for (const auto& scheduled : decltype(sequencer_component)::Scheduling::schedule) {
                     if (!(tick == scheduled.tick)) continue;
                     sequencer_component.ask(scheduled);   // put in order on its next pass
-                    settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                    settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
                 }
                 sequencer_component.indicate();
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
                 makerbasic_turn.ask();
                 settled = makerbasic_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
                 takerbasic_turn.ask();
                 settled = takerbasic_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
                 replay_turn.ask();
                 settled = replay_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
                 requests_turn.ask();
                 settled = requests_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
                 makersecond_turn.ask();
                 settled = makersecond_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
                 takersecond_turn.ask();
                 settled = takersecond_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
                 fixmaker_turn.ask();
                 settled = fixmaker_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
                 fixtaker_turn.ask();
                 settled = fixtaker_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
             }
             for (const auto& scheduled : decltype(sequencer_component)::Scheduling::schedule) {
                 if (!(scheduled.tick >= 20)) continue;
                 sequencer_component.ask(scheduled);   // put in order on its next pass
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmaker, &to_sequencer_gatewayfixtaker, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmaker, &to_clients_gatewayfixtaker, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &to_sequencer_gatewayreplay, &to_sequencer_gatewayrequests, &to_sequencer_gatewaymakersecond, &to_sequencer_gatewaytakersecond, &to_sequencer_gatewayfixmakerorders, &to_sequencer_gatewayfixtakerorders, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &to_clients_gatewayreplay, &to_clients_gatewayrequests, &to_clients_gatewaymakersecond, &to_clients_gatewaytakersecond, &to_clients_gatewayfixmakerorders, &to_clients_gatewayfixtakerorders, &from_operations, &sequencer_component.asks(), &from_store, &to_totalview, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_replay, &from_replay, &to_requests, &from_requests, &to_makersecond, &from_makersecond, &to_takersecond, &from_takersecond, &to_fixmaker, &from_fixmaker, &to_fixtaker, &from_fixtaker, &gatewayfixmaker_line.asked, &gatewayfixmaker_line.answered, &gatewayfixtaker_line.asked, &gatewayfixtaker_line.answered, &to_glimpse, &to_totalviewtcp }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &gatewayreplay_thread, &gatewayrequests_thread, &gatewaymakersecond_thread, &gatewaytakersecond_thread, &gatewayfixmakerorders_thread, &gatewayfixtakerorders_thread, &gatewayfixmaker_thread, &gatewayfixtaker_thread, &operations_thread, &store_thread, &totalview_thread, &makerbasic_thread, &takerbasic_thread, &replay_thread, &requests_thread, &makersecond_thread, &takersecond_thread, &fixmaker_thread, &fixtaker_thread, &glimpse_thread, &totalviewtcp_thread }, std::chrono::milliseconds(5000)) && settled;
             }
             if (!settled)
                 std::puts("nasdaq-simulator: the run did not settle between turns — see the counts below");
@@ -1520,6 +1606,12 @@ struct Runner {
         to_fixmaker.close();
         fixtaker_thread.stop();
         to_fixtaker.close();
+        gatewayfixmaker_thread.stop();
+        gatewayfixmaker_line.answered.close();
+        from_fixmaker.close();
+        gatewayfixtaker_thread.stop();
+        gatewayfixtaker_line.answered.close();
+        from_fixtaker.close();
         gatewaymakerbasic_thread.stop();
         to_clients_gatewaymakerbasic.close();
         from_makerbasic.close();
@@ -1538,12 +1630,12 @@ struct Runner {
         gatewaytakersecond_thread.stop();
         to_clients_gatewaytakersecond.close();
         from_takersecond.close();
-        gatewayfixmaker_thread.stop();
-        to_clients_gatewayfixmaker.close();
-        from_fixmaker.close();
-        gatewayfixtaker_thread.stop();
-        to_clients_gatewayfixtaker.close();
-        from_fixtaker.close();
+        gatewayfixmakerorders_thread.stop();
+        to_clients_gatewayfixmakerorders.close();
+        gatewayfixmaker_line.asked.close();
+        gatewayfixtakerorders_thread.stop();
+        to_clients_gatewayfixtakerorders.close();
+        gatewayfixtaker_line.asked.close();
         operations_thread.stop();
         store_thread.stop();
         sequencer_thread.stop();
@@ -1554,8 +1646,8 @@ struct Runner {
         to_sequencer_gatewayrequests.close();
         to_sequencer_gatewaymakersecond.close();
         to_sequencer_gatewaytakersecond.close();
-        to_sequencer_gatewayfixmaker.close();
-        to_sequencer_gatewayfixtaker.close();
+        to_sequencer_gatewayfixmakerorders.close();
+        to_sequencer_gatewayfixtakerorders.close();
         from_operations.close();
         engine_thread.stop();
         sequenced.close();

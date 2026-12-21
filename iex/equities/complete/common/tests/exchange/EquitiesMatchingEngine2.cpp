@@ -1,8 +1,752 @@
-// The exchange tests of CrossOnly, MinimumQuantity, EffectiveMinimumQuantity, SelfMatchPrevention, LoweredKeepsPlace, PeggedAuctionOrdersRefused, as Iex.IexEquities.Equities.MatchingEngine.Exchange.Verification publishes them: each run
+// The exchange tests of Expiring, ExpireTimeNotTodayRefused, Instructed, CrossOnly, MinimumQuantity, EffectiveMinimumQuantity, SelfMatchPrevention, as Iex.IexEquities.Equities.MatchingEngine.Exchange.Verification publishes them: each run
 // on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"
+
+// rule Expiring: GttWhoseExpireTimeHasComeIsRefused
+// Says (rule Expiring): Must be today's date with a valid value within the remaining trading time.
+BOOST_AUTO_TEST_CASE(VerifyExpiringGttWhoseExpireTimeHasComeIsRefused) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        const std::size_t before_6_ipc = heard.ipc.size();
+        // Send New Order Message on Ipc: timestamp 2000000000, order_id 1, symbol 'ZIEXT', side 'B', price 10000, quantity 100, time_in_force '6', expire_time 1000000000
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.timestamp.set(static_cast<std::remove_cvref_t<decltype(m.timestamp.get().value())>>(2000000000));
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('6'));
+            m.expire_time.set(static_cast<std::remove_cvref_t<decltype(m.expire_time.get().value())>>(1000000000));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+
+        // Every Order Refused Message the engine said, in the order said.
+        auto ipc_order_refused_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRefused; });
+        BOOST_REQUIRE_EQUAL(ipc_order_refused_message.size(), 1u);
+        {
+            const auto* m = sim::ipc_ns::order_refused_message::parse(reinterpret_cast<std::byte*>(ipc_order_refused_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_CHECK_EQUAL(static_cast<char>(m->refusal_reason.get().value()), 'L');
+        }
+        // No Order Rested Message the engine said from the last message sent before this was written.
+        BOOST_CHECK_EQUAL(said(heard.ipc, before_6_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; }).size(), 0u);
+    });
+}
+
+// rule Expiring: GttWithNoExpireTimeIsRefused
+// Says (rule Expiring): Required for GTT orders.
+BOOST_AUTO_TEST_CASE(VerifyExpiringGttWithNoExpireTimeIsRefused) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        const std::size_t before_6_ipc = heard.ipc.size();
+        // Send New Order Message on Ipc: timestamp 2000000000, order_id 1, symbol 'ZIEXT', side 'B', price 10000, quantity 100, time_in_force '6'
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.timestamp.set(static_cast<std::remove_cvref_t<decltype(m.timestamp.get().value())>>(2000000000));
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('6'));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+
+        // Every Order Refused Message the engine said, in the order said.
+        auto ipc_order_refused_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRefused; });
+        BOOST_REQUIRE_EQUAL(ipc_order_refused_message.size(), 1u);
+        {
+            const auto* m = sim::ipc_ns::order_refused_message::parse(reinterpret_cast<std::byte*>(ipc_order_refused_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_CHECK_EQUAL(static_cast<char>(m->refusal_reason.get().value()), 'L');
+        }
+        // No Order Rested Message the engine said from the last message sent before this was written.
+        BOOST_CHECK_EQUAL(said(heard.ipc, before_6_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; }).size(), 0u);
+    });
+}
+
+// rule Expiring: GttExpiresAtItsOwnExpireTime
+// Says (rule Expiring): expire at the earlier of the User specified expire time or the end of the Post-Market Session.
+BOOST_AUTO_TEST_CASE(VerifyExpiringGttExpiresAtItsOwnExpireTime) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send New Order Message on Ipc: timestamp 1000000000, order_id 1, symbol 'ZIEXT', side 'B', price 10000, quantity 100, time_in_force '6', expire_time 5000000000
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.timestamp.set(static_cast<std::remove_cvref_t<decltype(m.timestamp.get().value())>>(1000000000));
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('6'));
+            m.expire_time.set(static_cast<std::remove_cvref_t<decltype(m.expire_time.get().value())>>(5000000000));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+        // Send New Order Message on Ipc: timestamp 1000000000, order_id 2, symbol 'ZIEXT', side 'B', price 9900, quantity 100, time_in_force '6', expire_time 9000000000
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.timestamp.set(static_cast<std::remove_cvref_t<decltype(m.timestamp.get().value())>>(1000000000));
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(9900));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('6'));
+            m.expire_time.set(static_cast<std::remove_cvref_t<decltype(m.expire_time.get().value())>>(9000000000));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+        // Send Clock Message on Ipc: timestamp 5000000000
+        {
+            sim::ipc_ns::clock_message m{};
+            m.timestamp.set(static_cast<std::remove_cvref_t<decltype(m.timestamp.get().value())>>(5000000000));
+            send(sim::IpcType::Clock, m);
+        }
+
+        // Every Order Rested Message the engine said, in the order said.
+        auto ipc_order_rested_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; });
+        BOOST_REQUIRE_EQUAL(ipc_order_rested_message.size(), 2u);
+        {
+            const auto* m = sim::ipc_ns::order_rested_message::parse(reinterpret_cast<std::byte*>(ipc_order_rested_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
+        }
+        {
+            const auto* m = sim::ipc_ns::order_rested_message::parse(reinterpret_cast<std::byte*>(ipc_order_rested_message[1].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(2LL));
+        }
+        // Every Order Eliminated Message the engine said, in the order said.
+        auto ipc_order_eliminated_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderEliminated; });
+        BOOST_REQUIRE_EQUAL(ipc_order_eliminated_message.size(), 1u);
+        {
+            const auto* m = sim::ipc_ns::order_eliminated_message::parse(reinterpret_cast<std::byte*>(ipc_order_eliminated_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
+            BOOST_CHECK_EQUAL(static_cast<char>(m->time_in_force.get().value()), '6');
+        }
+    });
+}
+
+// rule ExpireTimeNotTodayRefused: GttWhoseExpireTimeIsNotTodayIsRefused
+// Says (rule ExpireTimeNotTodayRefused): Must be today's date with a valid value within the remaining trading time.
+BOOST_AUTO_TEST_CASE(VerifyExpireTimeNotTodayRefusedGttWhoseExpireTimeIsNotTodayIsRefused) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        const std::size_t before_6_ipc = heard.ipc.size();
+        // Send New Order Message on Ipc: timestamp 2000000000, order_id 1, symbol 'ZIEXT', side 'B', price 10000, quantity 100, time_in_force '6', expire_time 86405000000000
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.timestamp.set(static_cast<std::remove_cvref_t<decltype(m.timestamp.get().value())>>(2000000000));
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('6'));
+            m.expire_time.set(static_cast<std::remove_cvref_t<decltype(m.expire_time.get().value())>>(86405000000000));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+
+        // Every Order Refused Message the engine said, in the order said.
+        auto ipc_order_refused_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRefused; });
+        BOOST_REQUIRE_EQUAL(ipc_order_refused_message.size(), 1u);
+        {
+            const auto* m = sim::ipc_ns::order_refused_message::parse(reinterpret_cast<std::byte*>(ipc_order_refused_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_CHECK_EQUAL(static_cast<char>(m->refusal_reason.get().value()), 'L');
+        }
+        // No Order Rested Message the engine said from the last message sent before this was written.
+        BOOST_CHECK_EQUAL(said(heard.ipc, before_6_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; }).size(), 0u);
+    });
+}
+
+// rule ExpireTimeNotTodayRefused: GttExpiringTodayPastMidnightUtcIsTaken
+// Says (rule ExpireTimeNotTodayRefused): Must be today's date with a valid value within the remaining trading time.
+BOOST_AUTO_TEST_CASE(VerifyExpireTimeNotTodayRefusedGttExpiringTodayPastMidnightUtcIsTaken) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        const std::size_t before_6_ipc = heard.ipc.size();
+        // Send New Order Message on Ipc: timestamp 84600000000000, order_id 1, symbol 'ZIEXT', side 'B', price 10000, quantity 100, time_in_force '6', expire_time 90000000000000
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.timestamp.set(static_cast<std::remove_cvref_t<decltype(m.timestamp.get().value())>>(84600000000000));
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('6'));
+            m.expire_time.set(static_cast<std::remove_cvref_t<decltype(m.expire_time.get().value())>>(90000000000000));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+
+        // Every Order Rested Message the engine said, in the order said.
+        auto ipc_order_rested_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; });
+        BOOST_REQUIRE_EQUAL(ipc_order_rested_message.size(), 1u);
+        {
+            const auto* m = sim::ipc_ns::order_rested_message::parse(reinterpret_cast<std::byte*>(ipc_order_rested_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
+        }
+        // No Order Refused Message the engine said from the last message sent before this was written.
+        BOOST_CHECK_EQUAL(said(heard.ipc, before_6_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRefused; }).size(), 0u);
+    });
+}
+
+// rule ExpireTimeNotTodayRefused: GttExpiringTomorrowOnOneUtcDateIsRefused
+// Says (rule ExpireTimeNotTodayRefused): Must be today's date with a valid value within the remaining trading time.
+BOOST_AUTO_TEST_CASE(VerifyExpireTimeNotTodayRefusedGttExpiringTomorrowOnOneUtcDateIsRefused) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        const std::size_t before_6_ipc = heard.ipc.size();
+        // Send New Order Message on Ipc: timestamp 102600000000000, order_id 1, symbol 'ZIEXT', side 'B', price 10000, quantity 100, time_in_force '6', expire_time 106200000000000
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.timestamp.set(static_cast<std::remove_cvref_t<decltype(m.timestamp.get().value())>>(102600000000000));
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('6'));
+            m.expire_time.set(static_cast<std::remove_cvref_t<decltype(m.expire_time.get().value())>>(106200000000000));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+
+        // Every Order Refused Message the engine said, in the order said.
+        auto ipc_order_refused_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRefused; });
+        BOOST_REQUIRE_EQUAL(ipc_order_refused_message.size(), 1u);
+        {
+            const auto* m = sim::ipc_ns::order_refused_message::parse(reinterpret_cast<std::byte*>(ipc_order_refused_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_CHECK_EQUAL(static_cast<char>(m->refusal_reason.get().value()), 'L');
+        }
+        // No Order Rested Message the engine said from the last message sent before this was written.
+        BOOST_CHECK_EQUAL(said(heard.ipc, before_6_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; }).size(), 0u);
+    });
+}
+
+// rule Instructed: RouterOrderTradesOnTheBookAsIexOnlyDoes
+// Judgement (rule Instructed): a Router order is never routed
+BOOST_AUTO_TEST_CASE(VerifyInstructedRouterOrderTradesOnTheBookAsIexOnlyDoes) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send New Order Message on Ipc: order_id 1, symbol 'ZIEXT', side 'S', price 10000, quantity 100
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+        const std::size_t before_7_ipc = heard.ipc.size();
+        // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'B', price 10000, quantity 100, instruction 'u'
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('u'));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+
+        // Every Trade Message the engine said, in the order said.
+        auto ipc_trade_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::Trade; });
+        BOOST_REQUIRE_EQUAL(ipc_trade_message.size(), 1u);
+        {
+            const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
+        }
+        // No Order Refused Message the engine said from the last message sent before this was written.
+        BOOST_CHECK_EQUAL(said(heard.ipc, before_7_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRefused; }).size(), 0u);
+    });
+}
+
+// rule Instructed: IsoTradesOnTheBookAsIexOnlyDoes
+// Judgement (rule Instructed): an ISO and a Trade-At ISO trade as IEX Only orders do
+BOOST_AUTO_TEST_CASE(VerifyInstructedIsoTradesOnTheBookAsIexOnlyDoes) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send New Order Message on Ipc: order_id 1, symbol 'ZIEXT', side 'S', price 10000, quantity 100
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+        const std::size_t before_7_ipc = heard.ipc.size();
+        // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'B', price 10000, quantity 100, time_in_force '3', instruction 'f'
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('3'));
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('f'));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+
+        // Every Trade Message the engine said, in the order said.
+        auto ipc_trade_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::Trade; });
+        BOOST_REQUIRE_EQUAL(ipc_trade_message.size(), 1u);
+        {
+            const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->aggressor_order_id.get().value()), static_cast<std::int64_t>(2LL));
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->resting_order_id.get().value()), static_cast<std::int64_t>(1LL));
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
+        }
+        // No Order Refused Message the engine said from the last message sent before this was written.
+        BOOST_CHECK_EQUAL(said(heard.ipc, before_7_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRefused; }).size(), 0u);
+    });
+}
 
 // rule CrossOnly: OnOpenOrderLeftAfterTheOpeningAuctionIsCanceled
 // Says (rule CrossOnly): "LOO, MOO, and market orders that are not fully executed at the conclusion of the Opening Auction will be canceled immediately after the Opening Auction match."
@@ -45,6 +789,9 @@ BOOST_AUTO_TEST_CASE(VerifyCrossOnlyOnOpenOrderLeftAfterTheOpeningAuctionIsCance
             m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'S', price 10000, quantity 100
@@ -61,6 +808,9 @@ BOOST_AUTO_TEST_CASE(VerifyCrossOnlyOnOpenOrderLeftAfterTheOpeningAuctionIsCance
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
@@ -167,6 +917,9 @@ BOOST_AUTO_TEST_CASE(VerifyCrossOnlyOnCloseOrdersTradeOnlyInTheClosingAuction) {
             m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'S', price 10000, quantity 100, time_in_force '7', cross_type 'C'
@@ -183,6 +936,9 @@ BOOST_AUTO_TEST_CASE(VerifyCrossOnlyOnCloseOrdersTradeOnlyInTheClosingAuction) {
             m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send Phase Request Message on Ipc: board 'L', phase_change 'L'
@@ -282,6 +1038,9 @@ BOOST_AUTO_TEST_CASE(VerifyMinimumQuantityMinimumIsMetAcrossSeveralOrders) {
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'S', price 10000, quantity 100
@@ -298,6 +1057,9 @@ BOOST_AUTO_TEST_CASE(VerifyMinimumQuantityMinimumIsMetAcrossSeveralOrders) {
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: order_id 3, symbol 'ZIEXT', side 'B', price 10000, quantity 200, display 'N', min_qty 200
@@ -315,6 +1077,9 @@ BOOST_AUTO_TEST_CASE(VerifyMinimumQuantityMinimumIsMetAcrossSeveralOrders) {
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
 
@@ -398,6 +1163,9 @@ BOOST_AUTO_TEST_CASE(VerifyMinimumQuantityMinimumNotMetDoesNotExecute) {
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         const std::size_t before_7_ipc = heard.ipc.size();
@@ -416,6 +1184,9 @@ BOOST_AUTO_TEST_CASE(VerifyMinimumQuantityMinimumNotMetDoesNotExecute) {
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
 
@@ -466,6 +1237,9 @@ BOOST_AUTO_TEST_CASE(VerifyMinimumQuantityMinimumQuantityOrderTakesNoPartInTheOp
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'S', price 10000, quantity 100
@@ -482,6 +1256,9 @@ BOOST_AUTO_TEST_CASE(VerifyMinimumQuantityMinimumQuantityOrderTakesNoPartInTheOp
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: order_id 3, symbol 'ZIEXT', side 'B', price 10000, quantity 100
@@ -498,6 +1275,9 @@ BOOST_AUTO_TEST_CASE(VerifyMinimumQuantityMinimumQuantityOrderTakesNoPartInTheOp
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
@@ -610,6 +1390,9 @@ BOOST_AUTO_TEST_CASE(VerifyEffectiveMinimumQuantityEffectiveMinimumIsTheLesserOf
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'B', price 10000, quantity 100, display 'N', min_qty 200
@@ -627,6 +1410,9 @@ BOOST_AUTO_TEST_CASE(VerifyEffectiveMinimumQuantityEffectiveMinimumIsTheLesserOf
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
 
@@ -707,6 +1493,9 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionCancelNewestCancelsTheArrivingOrde
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         const std::size_t before_7_ipc = heard.ipc.size();
@@ -726,6 +1515,9 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionCancelNewestCancelsTheArrivingOrde
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
 
@@ -739,6 +1531,111 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionCancelNewestCancelsTheArrivingOrde
         }
         // No Trade Message the engine said from the last message sent before this was written.
         BOOST_CHECK_EQUAL(said(heard.ipc, before_7_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::Trade; }).size(), 0u);
+    });
+}
+
+// rule SelfMatchPrevention: OrdersOfTwoGroupsTrade
+// Says (rule SelfMatchPrevention): "Any active order that is part of the same AIQ group will be prevented from executing against a resting opposite side order that is part of the same AIQ group.
+BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionOrdersOfTwoGroupsTrade) {
+    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
+        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
+        {
+            sim::ipc_ns::instrument_message m{};
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
+            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
+            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
+            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
+            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
+            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
+            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
+            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+            send(sim::IpcType::Instrument, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
+        {
+            sim::ipc_ns::phase_request_message m{};
+            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
+            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+            send(sim::IpcType::PhaseRequest, m);
+        }
+        // Send New Order Message on Ipc: order_id 1, symbol 'ZIEXT', side 'S', price 10000, quantity 100, self_match_group 7, self_match_modifier 'N'
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.self_match_group.set(static_cast<std::remove_cvref_t<decltype(m.self_match_group.get().value())>>(7));
+            m.self_match_modifier.set(static_cast<std::remove_cvref_t<decltype(m.self_match_modifier.get().value())>>('N'));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+        const std::size_t before_7_ipc = heard.ipc.size();
+        // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'B', price 10000, quantity 100, self_match_group 8, self_match_modifier 'N'
+        {
+            sim::ipc_ns::new_order_message m{};
+            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
+            m.symbol.set(std::string_view{"ZIEXT"});
+            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+            m.self_match_group.set(static_cast<std::remove_cvref_t<decltype(m.self_match_group.get().value())>>(8));
+            m.self_match_modifier.set(static_cast<std::remove_cvref_t<decltype(m.self_match_modifier.get().value())>>('N'));
+            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
+            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
+            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            send(sim::IpcType::NewOrder, m);
+        }
+
+        // Every Trade Message the engine said, in the order said.
+        auto ipc_trade_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::Trade; });
+        BOOST_REQUIRE_EQUAL(ipc_trade_message.size(), 1u);
+        {
+            const auto* m = sim::ipc_ns::trade_message::parse(reinterpret_cast<std::byte*>(ipc_trade_message[0].data()) + 3);
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
+            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
+        }
+        // No Order Canceled Message the engine said from the last message sent before this was written.
+        BOOST_CHECK_EQUAL(said(heard.ipc, before_7_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderCanceled; }).size(), 0u);
     });
 }
 
@@ -806,6 +1703,9 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionCancelOldestCancelsTheRestingOrder
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         const std::size_t before_7_ipc = heard.ipc.size();
@@ -825,6 +1725,9 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionCancelOldestCancelsTheRestingOrder
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
 
@@ -917,6 +1820,9 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionCancelSmallestCancelsTheSmallerOrd
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         const std::size_t before_7_ipc = heard.ipc.size();
@@ -936,6 +1842,9 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionCancelSmallestCancelsTheSmallerOrd
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
 
@@ -1028,6 +1937,9 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionModifierOfTheNewerOrderControls) {
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         const std::size_t before_7_ipc = heard.ipc.size();
@@ -1047,6 +1959,9 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionModifierOfTheNewerOrderControls) {
             m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
+            m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
 
@@ -1060,530 +1975,6 @@ BOOST_AUTO_TEST_CASE(VerifySelfMatchPreventionModifierOfTheNewerOrderControls) {
         }
         // No Trade Message the engine said from the last message sent before this was written.
         BOOST_CHECK_EQUAL(said(heard.ipc, before_7_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::Trade; }).size(), 0u);
-    });
-}
-
-// rule LoweredKeepsPlace: LoweringTheQuantityKeepsTheOrdersPlace
-// Says (rule LoweredKeepsPlace): the order will not receive a new timestamp
-BOOST_AUTO_TEST_CASE(VerifyLoweredKeepsPlaceLoweringTheQuantityKeepsTheOrdersPlace) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
-        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
-        {
-            sim::ipc_ns::instrument_message m{};
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
-            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
-            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
-            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
-            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
-            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
-            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
-            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
-            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
-            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
-            send(sim::IpcType::Instrument, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send New Order Message on Ipc: order_id 1, symbol 'ZIEXT', side 'S', price 10000, quantity 100
-        {
-            sim::ipc_ns::new_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::NewOrder, m);
-        }
-        // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'S', price 10000, quantity 100
-        {
-            sim::ipc_ns::new_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::NewOrder, m);
-        }
-        // Send Replace Order Message on Ipc: order_id 1, replacement_id 3, symbol 'ZIEXT', side 'S', price 10000, quantity 60
-        {
-            sim::ipc_ns::replace_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
-            m.replacement_id.set(static_cast<std::remove_cvref_t<decltype(m.replacement_id.get().value())>>(3));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(60));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::ReplaceOrder, m);
-        }
-        // Send Book Request Message on Ipc:
-        {
-            sim::ipc_ns::book_request_message m{};
-            send(sim::IpcType::BookRequest, m);
-        }
-
-        // Every Book Order Message the engine said, in the order said.
-        auto ipc_book_order_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::BookOrder; });
-        BOOST_REQUIRE_EQUAL(ipc_book_order_message.size(), 2u);
-        {
-            const auto* m = sim::ipc_ns::book_order_message::parse(reinterpret_cast<std::byte*>(ipc_book_order_message[0].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'S');
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(60LL));
-        }
-        {
-            const auto* m = sim::ipc_ns::book_order_message::parse(reinterpret_cast<std::byte*>(ipc_book_order_message[1].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'S');
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
-        }
-        // Every Book End Message the engine said, in the order said.
-        auto ipc_book_end_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::BookEnd; });
-        BOOST_REQUIRE_EQUAL(ipc_book_end_message.size(), 1u);
-        {
-            const auto* m = sim::ipc_ns::book_end_message::parse(reinterpret_cast<std::byte*>(ipc_book_end_message[0].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->book_orders.get().value()), static_cast<std::int64_t>(2LL));
-        }
-    });
-}
-
-// rule LoweredKeepsPlace: RaisingTheQuantityLosesTheOrdersPlace
-// Says (rule LoweredKeepsPlace): Order is incremented by the User by means of a Cancel/Replace
-BOOST_AUTO_TEST_CASE(VerifyLoweredKeepsPlaceRaisingTheQuantityLosesTheOrdersPlace) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
-        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
-        {
-            sim::ipc_ns::instrument_message m{};
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
-            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
-            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
-            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
-            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
-            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
-            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
-            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
-            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
-            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
-            send(sim::IpcType::Instrument, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send New Order Message on Ipc: order_id 1, symbol 'ZIEXT', side 'S', price 10000, quantity 100
-        {
-            sim::ipc_ns::new_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::NewOrder, m);
-        }
-        // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'S', price 10000, quantity 100
-        {
-            sim::ipc_ns::new_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::NewOrder, m);
-        }
-        // Send Replace Order Message on Ipc: order_id 1, replacement_id 3, symbol 'ZIEXT', side 'S', price 10000, quantity 150
-        {
-            sim::ipc_ns::replace_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
-            m.replacement_id.set(static_cast<std::remove_cvref_t<decltype(m.replacement_id.get().value())>>(3));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(150));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::ReplaceOrder, m);
-        }
-        // Send Book Request Message on Ipc:
-        {
-            sim::ipc_ns::book_request_message m{};
-            send(sim::IpcType::BookRequest, m);
-        }
-
-        // Every Book Order Message the engine said, in the order said.
-        auto ipc_book_order_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::BookOrder; });
-        BOOST_REQUIRE_EQUAL(ipc_book_order_message.size(), 2u);
-        {
-            const auto* m = sim::ipc_ns::book_order_message::parse(reinterpret_cast<std::byte*>(ipc_book_order_message[0].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'S');
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
-        }
-        {
-            const auto* m = sim::ipc_ns::book_order_message::parse(reinterpret_cast<std::byte*>(ipc_book_order_message[1].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'S');
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(150LL));
-        }
-        // Every Book End Message the engine said, in the order said.
-        auto ipc_book_end_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::BookEnd; });
-        BOOST_REQUIRE_EQUAL(ipc_book_end_message.size(), 1u);
-        {
-            const auto* m = sim::ipc_ns::book_end_message::parse(reinterpret_cast<std::byte*>(ipc_book_end_message[0].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->book_orders.get().value()), static_cast<std::int64_t>(2LL));
-        }
-    });
-}
-
-// rule LoweredKeepsPlace: AmendingTheMinimumLosesTheOrdersPlace
-// Says (rule LoweredKeepsPlace): Minimum Quantity is amended by the User by means of a Cancel/Replace
-BOOST_AUTO_TEST_CASE(VerifyLoweredKeepsPlaceAmendingTheMinimumLosesTheOrdersPlace) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
-        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
-        {
-            sim::ipc_ns::instrument_message m{};
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
-            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
-            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
-            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
-            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
-            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
-            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
-            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
-            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
-            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
-            send(sim::IpcType::Instrument, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send New Order Message on Ipc: order_id 1, symbol 'ZIEXT', side 'S', price 10000, quantity 100, display 'N', min_qty 10
-        {
-            sim::ipc_ns::new_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('N'));
-            m.min_qty.set(static_cast<std::remove_cvref_t<decltype(m.min_qty.get().value())>>(10));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::NewOrder, m);
-        }
-        // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'S', price 10000, quantity 100, display 'N', min_qty 10
-        {
-            sim::ipc_ns::new_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('N'));
-            m.min_qty.set(static_cast<std::remove_cvref_t<decltype(m.min_qty.get().value())>>(10));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::NewOrder, m);
-        }
-        // Send Replace Order Message on Ipc: order_id 1, replacement_id 3, symbol 'ZIEXT', side 'S', price 10000, quantity 60, display 'N', min_qty 20
-        {
-            sim::ipc_ns::replace_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
-            m.replacement_id.set(static_cast<std::remove_cvref_t<decltype(m.replacement_id.get().value())>>(3));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(60));
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('N'));
-            m.min_qty.set(static_cast<std::remove_cvref_t<decltype(m.min_qty.get().value())>>(20));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('2'));   // unstated: an order asking for nothing more
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('N'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::ReplaceOrder, m);
-        }
-        // Send Book Request Message on Ipc:
-        {
-            sim::ipc_ns::book_request_message m{};
-            send(sim::IpcType::BookRequest, m);
-        }
-
-        // Every Book Order Message the engine said, in the order said.
-        auto ipc_book_order_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::BookOrder; });
-        BOOST_REQUIRE_EQUAL(ipc_book_order_message.size(), 2u);
-        {
-            const auto* m = sim::ipc_ns::book_order_message::parse(reinterpret_cast<std::byte*>(ipc_book_order_message[0].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'S');
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(100LL));
-        }
-        {
-            const auto* m = sim::ipc_ns::book_order_message::parse(reinterpret_cast<std::byte*>(ipc_book_order_message[1].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<char>(m->side.get().value()), 'S');
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->price.get().value()), static_cast<std::int64_t>(10000LL));
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->quantity.get().value()), static_cast<std::int64_t>(60LL));
-        }
-        // Every Book End Message the engine said, in the order said.
-        auto ipc_book_end_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::BookEnd; });
-        BOOST_REQUIRE_EQUAL(ipc_book_end_message.size(), 1u);
-        {
-            const auto* m = sim::ipc_ns::book_end_message::parse(reinterpret_cast<std::byte*>(ipc_book_end_message[0].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->book_orders.get().value()), static_cast<std::int64_t>(2LL));
-        }
-    });
-}
-
-// rule PeggedAuctionOrdersRefused: PeggedOnOpenOrderIsRefused
-// Says (rule PeggedAuctionOrdersRefused): At the open and At the close orders (59=2,7) with 40=P will be rejected upon receipt.
-BOOST_AUTO_TEST_CASE(VerifyPeggedAuctionOrdersRefusedPeggedOnOpenOrderIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
-        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
-        {
-            sim::ipc_ns::instrument_message m{};
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
-            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
-            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
-            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
-            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
-            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
-            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
-            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
-            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
-            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
-            send(sim::IpcType::Instrument, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        const std::size_t before_3_ipc = heard.ipc.size();
-        // Send New Order Message on Ipc: order_id 1, symbol 'ZIEXT', side 'B', price 10000, quantity 100, order_type 'P', peg 'M', display 'N', cross_type 'O'
-        {
-            sim::ipc_ns::new_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('P'));
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('M'));
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('N'));
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('O'));
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::NewOrder, m);
-        }
-
-        // Every Order Refused Message the engine said, in the order said.
-        auto ipc_order_refused_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRefused; });
-        BOOST_REQUIRE_EQUAL(ipc_order_refused_message.size(), 1u);
-        {
-            const auto* m = sim::ipc_ns::order_refused_message::parse(reinterpret_cast<std::byte*>(ipc_order_refused_message[0].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
-            BOOST_CHECK_EQUAL(static_cast<char>(m->refusal_reason.get().value()), 'T');
-        }
-        // No Order Rested Message the engine said from the last message sent before this was written.
-        BOOST_CHECK_EQUAL(said(heard.ipc, before_3_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; }).size(), 0u);
-    });
-}
-
-// rule PeggedAuctionOrdersRefused: PeggedOnCloseOrderIsRefused
-// Says (rule PeggedAuctionOrdersRefused): On-Open or On-Close orders with OrdType(40) = P will be rejected.
-BOOST_AUTO_TEST_CASE(VerifyPeggedAuctionOrdersRefusedPeggedOnCloseOrderIsRefused) {
-    on_venue([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send, [[maybe_unused]] auto& gatewaymakerbasic, [[maybe_unused]] auto& gatewaytakerbasic) {
-        // Send Instrument Message on Ipc: symbol 'ZIEXT', reference 10000, flags 128, round_lot 100, luld_tier 2, short_sale_test 0, halted 'T', operational_halt 'N', retail_liquidity ' ', number_prefix 671, listed 1
-        {
-            sim::ipc_ns::instrument_message m{};
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
-            m.flags.set(static_cast<std::remove_cvref_t<decltype(m.flags.get().value())>>(128));
-            m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
-            m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>(2));
-            m.short_sale_test.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_test.get().value())>>(0));
-            m.halted.set(static_cast<std::remove_cvref_t<decltype(m.halted.get().value())>>('T'));
-            m.operational_halt.set(static_cast<std::remove_cvref_t<decltype(m.operational_halt.get().value())>>('N'));
-            m.retail_liquidity.set(static_cast<std::remove_cvref_t<decltype(m.retail_liquidity.get().value())>>(' '));
-            m.number_prefix.set(static_cast<std::remove_cvref_t<decltype(m.number_prefix.get().value())>>(671));
-            m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
-            send(sim::IpcType::Instrument, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'P'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'I'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'K'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('K'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        // Send Phase Request Message on Ipc: board 'L', phase_change 'O'
-        {
-            sim::ipc_ns::phase_request_message m{};
-            m.board.set(static_cast<std::remove_cvref_t<decltype(m.board.get().value())>>('L'));
-            m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
-            send(sim::IpcType::PhaseRequest, m);
-        }
-        const std::size_t before_6_ipc = heard.ipc.size();
-        // Send New Order Message on Ipc: order_id 1, symbol 'ZIEXT', side 'B', price 10000, quantity 100, order_type 'P', peg 'M', display 'N', cross_type 'C'
-        {
-            sim::ipc_ns::new_order_message m{};
-            m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
-            m.symbol.set(std::string_view{"ZIEXT"});
-            m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
-            m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
-            m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-            m.order_type.set(static_cast<std::remove_cvref_t<decltype(m.order_type.get().value())>>('P'));
-            m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('M'));
-            m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('N'));
-            m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('C'));
-            m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-            m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('i'));   // unstated: an order asking for nothing more
-            send(sim::IpcType::NewOrder, m);
-        }
-
-        // Every Order Refused Message the engine said, in the order said.
-        auto ipc_order_refused_message = said(heard.ipc, 0, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRefused; });
-        BOOST_REQUIRE_EQUAL(ipc_order_refused_message.size(), 1u);
-        {
-            const auto* m = sim::ipc_ns::order_refused_message::parse(reinterpret_cast<std::byte*>(ipc_order_refused_message[0].data()) + 3);
-            BOOST_CHECK_EQUAL(static_cast<std::int64_t>(m->order_id.get().value()), static_cast<std::int64_t>(1LL));
-            BOOST_CHECK_EQUAL(static_cast<char>(m->refusal_reason.get().value()), 'T');
-        }
-        // No Order Rested Message the engine said from the last message sent before this was written.
-        BOOST_CHECK_EQUAL(said(heard.ipc, before_6_ipc, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; }).size(), 0u);
     });
 }
 

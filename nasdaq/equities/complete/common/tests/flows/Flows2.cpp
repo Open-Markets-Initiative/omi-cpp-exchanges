@@ -2079,10 +2079,10 @@ BOOST_AUTO_TEST_CASE(VerifyFixNewOrderMatchAcceptedSweptShortSale) {
     BOOST_CHECK_MESSAGE(taken, "the part, in the state each witness sets, does not take this outcome");
 }
 
-// Nasdaq.NsmEquities.Equities.Complete.FixNewOrder.Flow: hop Match (Matches, Nasdaq.NsmEquities.Equities.Complete.Matching.Engine), outcome Accepted/ShortSalesRepriced.
-BOOST_AUTO_TEST_CASE(VerifyFixNewOrderMatchAcceptedShortSalesRepriced) {
+// Nasdaq.NsmEquities.Equities.Complete.FixNewOrder.Flow: hop Match (Matches, Nasdaq.NsmEquities.Equities.Complete.Matching.Engine), outcome Accepted/RepricedToBand.
+BOOST_AUTO_TEST_CASE(VerifyFixNewOrderMatchAcceptedRepricedToBand) {
     bool taken = false;
-    // In the state ShortSaleTest.UndisplayedShortSaleRisesWithTheBid sets, which witnesses it.
+    // In the state PriceBand.ShownBuyAboveTheUpperBandIsPostedAtTheBand sets, which witnesses it.
     if (!taken) {
         on_engine([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
             // Where what was said stood before each message the hop receives was handed to the part.
@@ -2142,10 +2142,33 @@ BOOST_AUTO_TEST_CASE(VerifyFixNewOrderMatchAcceptedShortSalesRepriced) {
                 send(sim::IpcType::PhaseRequest, m);
             }
             marks.push_back(heard.ipc.size());
-            // Send New Order Message on Ipc: order_id 1, symbol 'ZVZZT', side 'B', price 10000, quantity 100
+            // Send New Order Message on Ipc: order_id 1, symbol 'ZVZZT', side 'S', price 10000, quantity 100
             {
                 sim::ipc_ns::new_order_message m{};
                 m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+                m.symbol.set(std::string_view{"ZVZZT"});
+                m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
+                m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+                m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+                m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
+                m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+                m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('L'));   // unstated: an order asking for nothing more
+                m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.discretion_type.set(static_cast<std::remove_cvref_t<decltype(m.discretion_type.get().value())>>('L'));   // unstated: an order asking for nothing more
+                m.imbalance_only.set(static_cast<std::remove_cvref_t<decltype(m.imbalance_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.late_limit.set(static_cast<std::remove_cvref_t<decltype(m.late_limit.get().value())>>('R'));   // unstated: an order asking for nothing more
+                m.extended_close.set(static_cast<std::remove_cvref_t<decltype(m.extended_close.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.extended_life_book.set(static_cast<std::remove_cvref_t<decltype(m.extended_life_book.get().value())>>('N'));   // unstated: an order asking for nothing more
+                send(sim::IpcType::NewOrder, m);
+            }
+            marks.push_back(heard.ipc.size());
+            // Send New Order Message on Ipc: order_id 2, symbol 'ZVZZT', side 'B', price 10000, quantity 100
+            {
+                sim::ipc_ns::new_order_message m{};
+                m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
                 m.symbol.set(std::string_view{"ZVZZT"});
                 m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
                 m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
@@ -2165,60 +2188,13 @@ BOOST_AUTO_TEST_CASE(VerifyFixNewOrderMatchAcceptedShortSalesRepriced) {
                 send(sim::IpcType::NewOrder, m);
             }
             marks.push_back(heard.ipc.size());
-            // Send New Order Message on Ipc: order_id 2, symbol 'ZVZZT', side 'S', price 10400, quantity 100, short_sale 'T', display 'N'
-            {
-                sim::ipc_ns::new_order_message m{};
-                m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
-                m.symbol.set(std::string_view{"ZVZZT"});
-                m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
-                m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10400));
-                m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-                m.short_sale.set(static_cast<std::remove_cvref_t<decltype(m.short_sale.get().value())>>('T'));
-                m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('N'));
-                m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-                m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('L'));   // unstated: an order asking for nothing more
-                m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.discretion_type.set(static_cast<std::remove_cvref_t<decltype(m.discretion_type.get().value())>>('L'));   // unstated: an order asking for nothing more
-                m.imbalance_only.set(static_cast<std::remove_cvref_t<decltype(m.imbalance_only.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.late_limit.set(static_cast<std::remove_cvref_t<decltype(m.late_limit.get().value())>>('R'));   // unstated: an order asking for nothing more
-                m.extended_close.set(static_cast<std::remove_cvref_t<decltype(m.extended_close.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.extended_life_book.set(static_cast<std::remove_cvref_t<decltype(m.extended_life_book.get().value())>>('N'));   // unstated: an order asking for nothing more
-                send(sim::IpcType::NewOrder, m);
-            }
-            marks.push_back(heard.ipc.size());
-            // Send New Order Message on Ipc: order_id 3, symbol 'ZVZZT', side 'B', price 10400, quantity 100, post_only 'P'
+            // Send New Order Message on Ipc: order_id 3, symbol 'ZVZZT', side 'B', price 15000, quantity 100
             {
                 sim::ipc_ns::new_order_message m{};
                 m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(3));
                 m.symbol.set(std::string_view{"ZVZZT"});
                 m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
-                m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10400));
-                m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
-                m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('P'));
-                m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
-                m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
-                m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('L'));   // unstated: an order asking for nothing more
-                m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.discretion_type.set(static_cast<std::remove_cvref_t<decltype(m.discretion_type.get().value())>>('L'));   // unstated: an order asking for nothing more
-                m.imbalance_only.set(static_cast<std::remove_cvref_t<decltype(m.imbalance_only.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.late_limit.set(static_cast<std::remove_cvref_t<decltype(m.late_limit.get().value())>>('R'));   // unstated: an order asking for nothing more
-                m.extended_close.set(static_cast<std::remove_cvref_t<decltype(m.extended_close.get().value())>>('N'));   // unstated: an order asking for nothing more
-                m.extended_life_book.set(static_cast<std::remove_cvref_t<decltype(m.extended_life_book.get().value())>>('N'));   // unstated: an order asking for nothing more
-                send(sim::IpcType::NewOrder, m);
-            }
-            marks.push_back(heard.ipc.size());
-            // Send New Order Message on Ipc: order_id 4, symbol 'ZVZZT', side 'B', price 5000, quantity 100
-            {
-                sim::ipc_ns::new_order_message m{};
-                m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(4));
-                m.symbol.set(std::string_view{"ZVZZT"});
-                m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
-                m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(5000));
+                m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(15000));
                 m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
                 m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
                 m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
@@ -2246,6 +2222,134 @@ BOOST_AUTO_TEST_CASE(VerifyFixNewOrderMatchAcceptedShortSalesRepriced) {
             // Order Rested Message, 1 or more, said after it: the outcome sends it on to PassRested.
             const auto said_order_rested_message = said(heard.ipc, before, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; });
             BOOST_REQUIRE_GE(said_order_rested_message.size(), 1u);
+        });
+    }
+    BOOST_CHECK_MESSAGE(taken, "the part, in the state each witness sets, does not take this outcome");
+}
+
+// Nasdaq.NsmEquities.Equities.Complete.FixNewOrder.Flow: hop Match (Matches, Nasdaq.NsmEquities.Equities.Complete.Matching.Engine), outcome Accepted/PeggedBeyondBand.
+BOOST_AUTO_TEST_CASE(VerifyFixNewOrderMatchAcceptedPeggedBeyondBand) {
+    bool taken = false;
+    // In the state Discretion.DiscretionaryIocTradesInItsRangeAndIsNotPosted sets, which witnesses it.
+    if (!taken) {
+        on_engine([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+            // Where what was said stood before each message the hop receives was handed to the part.
+            std::vector<std::size_t> marks;
+            // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
+            {
+                sim::ipc_ns::instrument_message m{};
+                m.symbol.set(std::string_view{"ZVZZT"});
+                m.locate.set(static_cast<std::remove_cvref_t<decltype(m.locate.get().value())>>(13167));
+                m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+                m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+                m.round_lots_only.set(static_cast<std::remove_cvref_t<decltype(m.round_lots_only.get().value())>>('N'));
+                m.market_category.set(static_cast<std::remove_cvref_t<decltype(m.market_category.get().value())>>('G'));
+                m.financial_status.set(static_cast<std::remove_cvref_t<decltype(m.financial_status.get().value())>>('N'));
+                m.issue_classification.set(static_cast<std::remove_cvref_t<decltype(m.issue_classification.get().value())>>('W'));
+                m.issue_sub_type.set(static_cast<std::remove_cvref_t<decltype(m.issue_sub_type.get().value())>>("Z"));
+                m.authenticity.set(static_cast<std::remove_cvref_t<decltype(m.authenticity.get().value())>>('T'));
+                m.short_sale_threshold.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_threshold.get().value())>>('N'));
+                m.short_sale_restricted.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_restricted.get().value())>>('Y'));
+                m.reg_sho.set(static_cast<std::remove_cvref_t<decltype(m.reg_sho.get().value())>>('2'));
+                m.ipo_flag.set(static_cast<std::remove_cvref_t<decltype(m.ipo_flag.get().value())>>('N'));
+                m.ipo_price.set(static_cast<std::remove_cvref_t<decltype(m.ipo_price.get().value())>>(0));
+                m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>('2'));
+                m.luld_reference.set(static_cast<std::remove_cvref_t<decltype(m.luld_reference.get().value())>>(10000));
+                m.luld_upper.set(static_cast<std::remove_cvref_t<decltype(m.luld_upper.get().value())>>(10500));
+                m.luld_lower.set(static_cast<std::remove_cvref_t<decltype(m.luld_lower.get().value())>>(9500));
+                m.etp_flag.set(static_cast<std::remove_cvref_t<decltype(m.etp_flag.get().value())>>('N'));
+                m.etp_leverage.set(static_cast<std::remove_cvref_t<decltype(m.etp_leverage.get().value())>>(0));
+                m.inverse.set(static_cast<std::remove_cvref_t<decltype(m.inverse.get().value())>>('N'));
+                m.market_maker.set(std::string_view{"SIMM"});
+                m.primary_market_maker.set(static_cast<std::remove_cvref_t<decltype(m.primary_market_maker.get().value())>>('Y'));
+                m.market_maker_mode.set(static_cast<std::remove_cvref_t<decltype(m.market_maker_mode.get().value())>>('N'));
+                m.market_participant_state.set(static_cast<std::remove_cvref_t<decltype(m.market_participant_state.get().value())>>('A'));
+                m.mwcb_level_1.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_1.get().value())>>(716842000000));
+                m.mwcb_level_2.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_2.get().value())>>(670594000000));
+                m.mwcb_level_3.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_3.get().value())>>(616638000000));
+                m.average_daily_volume.set(static_cast<std::remove_cvref_t<decltype(m.average_daily_volume.get().value())>>(200000));
+                m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+                send(sim::IpcType::Instrument, m);
+            }
+            // Send Phase Request Message on Ipc: phase_change 'P'
+            {
+                sim::ipc_ns::phase_request_message m{};
+                m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('P'));
+                send(sim::IpcType::PhaseRequest, m);
+            }
+            // Send Phase Request Message on Ipc: phase_change 'I'
+            {
+                sim::ipc_ns::phase_request_message m{};
+                m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('I'));
+                send(sim::IpcType::PhaseRequest, m);
+            }
+            // Send Phase Request Message on Ipc: phase_change 'O'
+            {
+                sim::ipc_ns::phase_request_message m{};
+                m.phase_change.set(static_cast<std::remove_cvref_t<decltype(m.phase_change.get().value())>>('O'));
+                send(sim::IpcType::PhaseRequest, m);
+            }
+            marks.push_back(heard.ipc.size());
+            // Send New Order Message on Ipc: order_id 1, symbol 'ZVZZT', side 'S', price 10200, quantity 100
+            {
+                sim::ipc_ns::new_order_message m{};
+                m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(1));
+                m.symbol.set(std::string_view{"ZVZZT"});
+                m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('S'));
+                m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10200));
+                m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(100));
+                m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('0'));   // unstated: an order asking for nothing more
+                m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+                m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('L'));   // unstated: an order asking for nothing more
+                m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.discretion_type.set(static_cast<std::remove_cvref_t<decltype(m.discretion_type.get().value())>>('L'));   // unstated: an order asking for nothing more
+                m.imbalance_only.set(static_cast<std::remove_cvref_t<decltype(m.imbalance_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.late_limit.set(static_cast<std::remove_cvref_t<decltype(m.late_limit.get().value())>>('R'));   // unstated: an order asking for nothing more
+                m.extended_close.set(static_cast<std::remove_cvref_t<decltype(m.extended_close.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.extended_life_book.set(static_cast<std::remove_cvref_t<decltype(m.extended_life_book.get().value())>>('N'));   // unstated: an order asking for nothing more
+                send(sim::IpcType::NewOrder, m);
+            }
+            marks.push_back(heard.ipc.size());
+            // Send New Order Message on Ipc: order_id 2, symbol 'ZVZZT', side 'B', price 10000, quantity 400, discretion_price 10500, time_in_force '3'
+            {
+                sim::ipc_ns::new_order_message m{};
+                m.order_id.set(static_cast<std::remove_cvref_t<decltype(m.order_id.get().value())>>(2));
+                m.symbol.set(std::string_view{"ZVZZT"});
+                m.side.set(static_cast<std::remove_cvref_t<decltype(m.side.get().value())>>('B'));
+                m.price.set(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>(10000));
+                m.quantity.set(static_cast<std::remove_cvref_t<decltype(m.quantity.get().value())>>(400));
+                m.discretion_price.set(static_cast<std::remove_cvref_t<decltype(m.discretion_price.get().value())>>(10500));
+                m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>('3'));
+                m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>('Y'));   // unstated: an order asking for nothing more
+                m.cross_type.set(static_cast<std::remove_cvref_t<decltype(m.cross_type.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.peg.set(static_cast<std::remove_cvref_t<decltype(m.peg.get().value())>>('L'));   // unstated: an order asking for nothing more
+                m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.instruction.set(static_cast<std::remove_cvref_t<decltype(m.instruction.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.discretion_type.set(static_cast<std::remove_cvref_t<decltype(m.discretion_type.get().value())>>('L'));   // unstated: an order asking for nothing more
+                m.imbalance_only.set(static_cast<std::remove_cvref_t<decltype(m.imbalance_only.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.late_limit.set(static_cast<std::remove_cvref_t<decltype(m.late_limit.get().value())>>('R'));   // unstated: an order asking for nothing more
+                m.extended_close.set(static_cast<std::remove_cvref_t<decltype(m.extended_close.get().value())>>('N'));   // unstated: an order asking for nothing more
+                m.extended_life_book.set(static_cast<std::remove_cvref_t<decltype(m.extended_life_book.get().value())>>('N'));   // unstated: an order asking for nothing more
+                send(sim::IpcType::NewOrder, m);
+            }
+
+            auto holds = [&](std::size_t from) { return said(heard.ipc, from, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderAccepted; }).size() >= 1u && said(heard.ipc, from, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderEliminated; }).size() >= 1u && said(heard.ipc, from, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; }).empty(); };
+            for (auto at = marks.rbegin(); at != marks.rend() && !taken; ++at) { taken = holds(*at); }
+            if (taken || marks.empty()) { return; }
+            const std::size_t before = marks.back();
+
+            // Order Accepted Message, 1 or more, said after it: the outcome sends it on to PassAccepted.
+            const auto said_order_accepted_message = said(heard.ipc, before, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderAccepted; });
+            BOOST_REQUIRE_GE(said_order_accepted_message.size(), 1u);
+            // Order Eliminated Message, 1 or more, said after it: the outcome sends it on to PassEliminated.
+            const auto said_order_eliminated_message = said(heard.ipc, before, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderEliminated; });
+            BOOST_REQUIRE_GE(said_order_eliminated_message.size(), 1u);
+            // No Order Rested Message said after it: the outcome never sends it.
+            BOOST_CHECK_EQUAL(said(heard.ipc, before, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; }).size(), 0u);
         });
     }
     BOOST_CHECK_MESSAGE(taken, "the part, in the state each witness sets, does not take this outcome");
@@ -2695,6 +2799,198 @@ BOOST_AUTO_TEST_CASE(VerifyFixNewOrderPassEliminatedPassed) {
             // Order Eliminated Message, 1 or more, said after it: the outcome sends it on to AnswerEliminated.
             const auto said_order_eliminated_message = said(heard.ipc, before, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderEliminated; });
             BOOST_REQUIRE_GE(said_order_eliminated_message.size(), 1u);
+        });
+    }
+    BOOST_CHECK_MESSAGE(taken, "the part, in the state each witness sets, does not take this outcome");
+}
+
+// Nasdaq.NsmEquities.Equities.Complete.FixNewOrder.Flow: hop PassCanceled (Sequences, Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer), outcome Passed.
+BOOST_AUTO_TEST_CASE(VerifyFixNewOrderPassCanceledPassed) {
+    bool taken = false;
+    if (!taken) {
+        on_outbound([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+            // Where what was said stood before each message the hop receives was handed to the part.
+            std::vector<std::size_t> marks;
+            // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
+            {
+                sim::ipc_ns::instrument_message m{};
+                m.symbol.set(std::string_view{"ZVZZT"});
+                m.locate.set(static_cast<std::remove_cvref_t<decltype(m.locate.get().value())>>(13167));
+                m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+                m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+                m.round_lots_only.set(static_cast<std::remove_cvref_t<decltype(m.round_lots_only.get().value())>>('N'));
+                m.market_category.set(static_cast<std::remove_cvref_t<decltype(m.market_category.get().value())>>('G'));
+                m.financial_status.set(static_cast<std::remove_cvref_t<decltype(m.financial_status.get().value())>>('N'));
+                m.issue_classification.set(static_cast<std::remove_cvref_t<decltype(m.issue_classification.get().value())>>('W'));
+                m.issue_sub_type.set(static_cast<std::remove_cvref_t<decltype(m.issue_sub_type.get().value())>>("Z"));
+                m.authenticity.set(static_cast<std::remove_cvref_t<decltype(m.authenticity.get().value())>>('T'));
+                m.short_sale_threshold.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_threshold.get().value())>>('N'));
+                m.short_sale_restricted.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_restricted.get().value())>>('Y'));
+                m.reg_sho.set(static_cast<std::remove_cvref_t<decltype(m.reg_sho.get().value())>>('2'));
+                m.ipo_flag.set(static_cast<std::remove_cvref_t<decltype(m.ipo_flag.get().value())>>('N'));
+                m.ipo_price.set(static_cast<std::remove_cvref_t<decltype(m.ipo_price.get().value())>>(0));
+                m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>('2'));
+                m.luld_reference.set(static_cast<std::remove_cvref_t<decltype(m.luld_reference.get().value())>>(10000));
+                m.luld_upper.set(static_cast<std::remove_cvref_t<decltype(m.luld_upper.get().value())>>(10500));
+                m.luld_lower.set(static_cast<std::remove_cvref_t<decltype(m.luld_lower.get().value())>>(9500));
+                m.etp_flag.set(static_cast<std::remove_cvref_t<decltype(m.etp_flag.get().value())>>('N'));
+                m.etp_leverage.set(static_cast<std::remove_cvref_t<decltype(m.etp_leverage.get().value())>>(0));
+                m.inverse.set(static_cast<std::remove_cvref_t<decltype(m.inverse.get().value())>>('N'));
+                m.market_maker.set(std::string_view{"SIMM"});
+                m.primary_market_maker.set(static_cast<std::remove_cvref_t<decltype(m.primary_market_maker.get().value())>>('Y'));
+                m.market_maker_mode.set(static_cast<std::remove_cvref_t<decltype(m.market_maker_mode.get().value())>>('N'));
+                m.market_participant_state.set(static_cast<std::remove_cvref_t<decltype(m.market_participant_state.get().value())>>('A'));
+                m.mwcb_level_1.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_1.get().value())>>(716842000000));
+                m.mwcb_level_2.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_2.get().value())>>(670594000000));
+                m.mwcb_level_3.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_3.get().value())>>(616638000000));
+                m.average_daily_volume.set(static_cast<std::remove_cvref_t<decltype(m.average_daily_volume.get().value())>>(200000));
+                m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+                send(sim::IpcType::Instrument, m);
+            }
+            marks.push_back(heard.ipc.size());
+            // Send Order Canceled Message on Ipc: symbol 'ZVZZT'
+            {
+                sim::ipc_ns::order_canceled_message m{};
+                m.symbol.set(std::string_view{"ZVZZT"});
+                send(sim::IpcType::OrderCanceled, m);
+            }
+
+            auto holds = [&](std::size_t from) { return said(heard.ipc, from, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderCanceled; }).size() >= 1u; };
+            for (auto at = marks.rbegin(); at != marks.rend() && !taken; ++at) { taken = holds(*at); }
+            if (taken || marks.empty()) { return; }
+            const std::size_t before = marks.back();
+
+            // Order Canceled Message, 1 or more, said after it: the outcome sends it on to AnswerPrevented.
+            const auto said_order_canceled_message = said(heard.ipc, before, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderCanceled; });
+            BOOST_REQUIRE_GE(said_order_canceled_message.size(), 1u);
+        });
+    }
+    BOOST_CHECK_MESSAGE(taken, "the part, in the state each witness sets, does not take this outcome");
+}
+
+// Nasdaq.NsmEquities.Equities.Complete.FixNewOrder.Flow: hop PassReduced (Sequences, Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer), outcome Passed.
+BOOST_AUTO_TEST_CASE(VerifyFixNewOrderPassReducedPassed) {
+    bool taken = false;
+    if (!taken) {
+        on_outbound([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+            // Where what was said stood before each message the hop receives was handed to the part.
+            std::vector<std::size_t> marks;
+            // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
+            {
+                sim::ipc_ns::instrument_message m{};
+                m.symbol.set(std::string_view{"ZVZZT"});
+                m.locate.set(static_cast<std::remove_cvref_t<decltype(m.locate.get().value())>>(13167));
+                m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+                m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+                m.round_lots_only.set(static_cast<std::remove_cvref_t<decltype(m.round_lots_only.get().value())>>('N'));
+                m.market_category.set(static_cast<std::remove_cvref_t<decltype(m.market_category.get().value())>>('G'));
+                m.financial_status.set(static_cast<std::remove_cvref_t<decltype(m.financial_status.get().value())>>('N'));
+                m.issue_classification.set(static_cast<std::remove_cvref_t<decltype(m.issue_classification.get().value())>>('W'));
+                m.issue_sub_type.set(static_cast<std::remove_cvref_t<decltype(m.issue_sub_type.get().value())>>("Z"));
+                m.authenticity.set(static_cast<std::remove_cvref_t<decltype(m.authenticity.get().value())>>('T'));
+                m.short_sale_threshold.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_threshold.get().value())>>('N'));
+                m.short_sale_restricted.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_restricted.get().value())>>('Y'));
+                m.reg_sho.set(static_cast<std::remove_cvref_t<decltype(m.reg_sho.get().value())>>('2'));
+                m.ipo_flag.set(static_cast<std::remove_cvref_t<decltype(m.ipo_flag.get().value())>>('N'));
+                m.ipo_price.set(static_cast<std::remove_cvref_t<decltype(m.ipo_price.get().value())>>(0));
+                m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>('2'));
+                m.luld_reference.set(static_cast<std::remove_cvref_t<decltype(m.luld_reference.get().value())>>(10000));
+                m.luld_upper.set(static_cast<std::remove_cvref_t<decltype(m.luld_upper.get().value())>>(10500));
+                m.luld_lower.set(static_cast<std::remove_cvref_t<decltype(m.luld_lower.get().value())>>(9500));
+                m.etp_flag.set(static_cast<std::remove_cvref_t<decltype(m.etp_flag.get().value())>>('N'));
+                m.etp_leverage.set(static_cast<std::remove_cvref_t<decltype(m.etp_leverage.get().value())>>(0));
+                m.inverse.set(static_cast<std::remove_cvref_t<decltype(m.inverse.get().value())>>('N'));
+                m.market_maker.set(std::string_view{"SIMM"});
+                m.primary_market_maker.set(static_cast<std::remove_cvref_t<decltype(m.primary_market_maker.get().value())>>('Y'));
+                m.market_maker_mode.set(static_cast<std::remove_cvref_t<decltype(m.market_maker_mode.get().value())>>('N'));
+                m.market_participant_state.set(static_cast<std::remove_cvref_t<decltype(m.market_participant_state.get().value())>>('A'));
+                m.mwcb_level_1.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_1.get().value())>>(716842000000));
+                m.mwcb_level_2.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_2.get().value())>>(670594000000));
+                m.mwcb_level_3.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_3.get().value())>>(616638000000));
+                m.average_daily_volume.set(static_cast<std::remove_cvref_t<decltype(m.average_daily_volume.get().value())>>(200000));
+                m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+                send(sim::IpcType::Instrument, m);
+            }
+            marks.push_back(heard.ipc.size());
+            // Send Order Reduced Message on Ipc: symbol 'ZVZZT'
+            {
+                sim::ipc_ns::order_reduced_message m{};
+                m.symbol.set(std::string_view{"ZVZZT"});
+                send(sim::IpcType::OrderReduced, m);
+            }
+
+            auto holds = [&](std::size_t from) { return said(heard.ipc, from, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderReduced; }).size() >= 1u; };
+            for (auto at = marks.rbegin(); at != marks.rend() && !taken; ++at) { taken = holds(*at); }
+            if (taken || marks.empty()) { return; }
+            const std::size_t before = marks.back();
+
+            // Order Reduced Message, 1 or more, said after it: the outcome sends it on to AnswerPreventedReduced.
+            const auto said_order_reduced_message = said(heard.ipc, before, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderReduced; });
+            BOOST_REQUIRE_GE(said_order_reduced_message.size(), 1u);
+        });
+    }
+    BOOST_CHECK_MESSAGE(taken, "the part, in the state each witness sets, does not take this outcome");
+}
+
+// Nasdaq.NsmEquities.Equities.Complete.FixNewOrder.Flow: hop PassRestedAgain (Sequences, Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer), outcome Passed.
+BOOST_AUTO_TEST_CASE(VerifyFixNewOrderPassRestedAgainPassed) {
+    bool taken = false;
+    if (!taken) {
+        on_outbound([&]([[maybe_unused]] Heard& heard, [[maybe_unused]] auto& send) {
+            // Where what was said stood before each message the hop receives was handed to the part.
+            std::vector<std::size_t> marks;
+            // Send Instrument Message on Ipc: symbol 'ZVZZT', locate 13167, reference 10000, round_lot 100, round_lots_only 'N', market_category 'G', financial_status 'N', issue_classification 'W', issue_sub_type 'Z', authenticity 'T', short_sale_threshold 'N', short_sale_restricted 'Y', reg_sho '2', ipo_flag 'N', ipo_price 0, luld_tier '2', luld_reference 10000, luld_upper 10500, luld_lower 9500, etp_flag 'N', etp_leverage 0, inverse 'N', market_maker 'SIMM', primary_market_maker 'Y', market_maker_mode 'N', market_participant_state 'A', mwcb_level_1 716842000000, mwcb_level_2 670594000000, mwcb_level_3 616638000000, average_daily_volume 200000, listed 1
+            {
+                sim::ipc_ns::instrument_message m{};
+                m.symbol.set(std::string_view{"ZVZZT"});
+                m.locate.set(static_cast<std::remove_cvref_t<decltype(m.locate.get().value())>>(13167));
+                m.reference.set(static_cast<std::remove_cvref_t<decltype(m.reference.get().value())>>(10000));
+                m.round_lot.set(static_cast<std::remove_cvref_t<decltype(m.round_lot.get().value())>>(100));
+                m.round_lots_only.set(static_cast<std::remove_cvref_t<decltype(m.round_lots_only.get().value())>>('N'));
+                m.market_category.set(static_cast<std::remove_cvref_t<decltype(m.market_category.get().value())>>('G'));
+                m.financial_status.set(static_cast<std::remove_cvref_t<decltype(m.financial_status.get().value())>>('N'));
+                m.issue_classification.set(static_cast<std::remove_cvref_t<decltype(m.issue_classification.get().value())>>('W'));
+                m.issue_sub_type.set(static_cast<std::remove_cvref_t<decltype(m.issue_sub_type.get().value())>>("Z"));
+                m.authenticity.set(static_cast<std::remove_cvref_t<decltype(m.authenticity.get().value())>>('T'));
+                m.short_sale_threshold.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_threshold.get().value())>>('N'));
+                m.short_sale_restricted.set(static_cast<std::remove_cvref_t<decltype(m.short_sale_restricted.get().value())>>('Y'));
+                m.reg_sho.set(static_cast<std::remove_cvref_t<decltype(m.reg_sho.get().value())>>('2'));
+                m.ipo_flag.set(static_cast<std::remove_cvref_t<decltype(m.ipo_flag.get().value())>>('N'));
+                m.ipo_price.set(static_cast<std::remove_cvref_t<decltype(m.ipo_price.get().value())>>(0));
+                m.luld_tier.set(static_cast<std::remove_cvref_t<decltype(m.luld_tier.get().value())>>('2'));
+                m.luld_reference.set(static_cast<std::remove_cvref_t<decltype(m.luld_reference.get().value())>>(10000));
+                m.luld_upper.set(static_cast<std::remove_cvref_t<decltype(m.luld_upper.get().value())>>(10500));
+                m.luld_lower.set(static_cast<std::remove_cvref_t<decltype(m.luld_lower.get().value())>>(9500));
+                m.etp_flag.set(static_cast<std::remove_cvref_t<decltype(m.etp_flag.get().value())>>('N'));
+                m.etp_leverage.set(static_cast<std::remove_cvref_t<decltype(m.etp_leverage.get().value())>>(0));
+                m.inverse.set(static_cast<std::remove_cvref_t<decltype(m.inverse.get().value())>>('N'));
+                m.market_maker.set(std::string_view{"SIMM"});
+                m.primary_market_maker.set(static_cast<std::remove_cvref_t<decltype(m.primary_market_maker.get().value())>>('Y'));
+                m.market_maker_mode.set(static_cast<std::remove_cvref_t<decltype(m.market_maker_mode.get().value())>>('N'));
+                m.market_participant_state.set(static_cast<std::remove_cvref_t<decltype(m.market_participant_state.get().value())>>('A'));
+                m.mwcb_level_1.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_1.get().value())>>(716842000000));
+                m.mwcb_level_2.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_2.get().value())>>(670594000000));
+                m.mwcb_level_3.set(static_cast<std::remove_cvref_t<decltype(m.mwcb_level_3.get().value())>>(616638000000));
+                m.average_daily_volume.set(static_cast<std::remove_cvref_t<decltype(m.average_daily_volume.get().value())>>(200000));
+                m.listed.set(static_cast<std::remove_cvref_t<decltype(m.listed.get().value())>>(1));
+                send(sim::IpcType::Instrument, m);
+            }
+            marks.push_back(heard.ipc.size());
+            // Send Order Rested Message on Ipc: symbol 'ZVZZT'
+            {
+                sim::ipc_ns::order_rested_message m{};
+                m.symbol.set(std::string_view{"ZVZZT"});
+                send(sim::IpcType::OrderRested, m);
+            }
+
+            auto holds = [&](std::size_t from) { return said(heard.ipc, from, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; }).size() >= 1u; };
+            for (auto at = marks.rbegin(); at != marks.rend() && !taken; ++at) { taken = holds(*at); }
+            if (taken || marks.empty()) { return; }
+            const std::size_t before = marks.back();
+
+            // Order Rested Message, 1 or more, said after it: the outcome sends it on to AnswerRested.
+            const auto said_order_rested_message = said(heard.ipc, before, [](const std::string& m) { return m.size() > 2 && m[2] == sim::IpcType::OrderRested; });
+            BOOST_REQUIRE_GE(said_order_rested_message.size(), 1u);
         });
     }
     BOOST_CHECK_MESSAGE(taken, "the part, in the state each witness sets, does not take this outcome");

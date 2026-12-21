@@ -58,6 +58,8 @@ struct Runner {
         glimpse.allow("TAKER2", "taker20000");
         glimpse.allow("FIXMKR", "fixmkr0000");
         glimpse.allow("FIXTKR", "fixtkr0000");
+        glimpse.allow("DEFLT1", "deflt10000");
+        glimpse.allow("DEFLT2", "deflt20000");
         glimpse.allow("RISKST", "riskst0000");
         glimpse.allow("RSTRCT", "rstrct0000");
         glimpse.allow("RATEDP", "ratedp0000");

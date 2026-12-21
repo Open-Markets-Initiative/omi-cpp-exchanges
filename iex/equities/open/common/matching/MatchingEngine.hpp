@@ -70,12 +70,16 @@ struct Order {
     std::int64_t  expires = 0;   // when it expires by a time of its own, in nanoseconds since the epoch: a GTT order's
     Instruction   instruction = Instruction::Unrouted;   // how it is handled beside its type
     std::uint64_t min_qty = 0;   // the fewest shares it trades at a time, where it names any: a Minimum Quantity order
+    bool          post_only = false;   // does it only post: it trades as it arrives only where that betters its limit by an increment
+    bool          trade_now = false;   // resting unseen and locked by an order that posts, does it take it: Nasdaq's Trade Now
+    bool          fixed_peg = false;   // pegged to the midpoint, priced by it once and canceled once it moves: a Fixed Midpoint Peg
     bool          short_sale = false;   // is it a short sale, held to the short sale price test while its security is under one
     std::uint64_t group = 0;   // whose it is: two orders of one group, not 0, do not trade with each other
     Prevention    prevention = Prevention::None;   // what is done of two such orders that would trade, as the arriving one says
     Prevented     prevented{};   // what a prevented match took of it, on the cancel or the reduce that says so
     bool          traded_arriving = false;   // a replacement told replaced having traded as it arrived
     std::uint64_t min_named = 0;   // the minimum it named, its effective one being the lesser of that and its size: last, so no order built field by field names it
+    std::int64_t  fixed_twice = 0;   // a fixed peg ranked at the midpoint: that midpoint, twice over; 0 where ranked at its limit. Last, so no order built field by field names it
 };
 
 // The price a market order stands at: it trades at any price, so it is ahead of every limit on
@@ -224,19 +228,21 @@ public:
 
     void on_new_order(Order order) {
         if (order.lifetime != Lifetime::Immediate) permit(order);   // a short sale under the test is taken at its Permitted Price
-        if (replacing_ == 0) on_accepted_(order);   // taken, before anything it makes of it - a replacement is said as the replace
+        if (replacing_ == 0) on_accepted_(taken(order));   // taken, before anything it makes of it - a replacement is said as the replace
         if (order.lifetime == Lifetime::Immediate) permit(order);   // an IOC one trades at a Permitted Price and higher, and is not repriced
         repeg();   // the book's pegged orders follow the midpoint as it stands before this one
         if (order.peg != Peg::None) {
             order.shown = false;   // a pegged order is never shown
             const auto price = pegged(order, quote());
             if (!price) {   // no midpoint to follow: it waits out of the book, or goes, where it is never to rest
+                if (order.fixed_peg) { on_eliminated_(order); return; }   // a fixed peg with no midpoint to be priced by is canceled as it arrives
                 if (order.lifetime == Lifetime::Immediate || order.lifetime == Lifetime::Whole) { on_eliminated_(order); return; }
                 parked_.push_back(order);
                 pegged_.push_back(order.id);
                 return;
             }
             order.price = *price;
+            if (order.fixed_peg) fix(order, reference_twice());   // priced once: what it was ranked by is kept
         }
         settle_bands();   // the reference as it stands as this order arrives
         const bool banded_out = beyond_band(order);   // priced beyond a price band: it trades only within the bands
@@ -263,10 +269,12 @@ public:
                 return;
             }
         }
+        const std::int64_t reach = order.post_only ? improving(order) : order.price;   // a post-only order trades only where that betters its limit by an increment
         if (order.side == Side::Buy)
-            cross(order, asks_, [&](std::int64_t level) { return level <= order.price && in_price_band(level); });
+            cross(order, asks_, [&](std::int64_t level) { return level <= reach && in_price_band(level); });
         else
-            cross(order, bids_, [&](std::int64_t level) { return level >= order.price && in_price_band(level); });
+            cross(order, bids_, [&](std::int64_t level) { return level >= reach && in_price_band(level); });
+        if (order.post_only && order.qty > 0) order.price = posting(order);   // what is left posts, inside what the book shows
         if (banded_out && order.qty > 0 && !(order.lifetime == Lifetime::Immediate || order.lifetime == Lifetime::Whole || order.price == market(order.side))) {
             order.price = order.side == Side::Buy ? ticks_.below(band_upper_) : ticks_.above(band_lower_);   // a shown limit order posted at the band - at the nearest price its increments permit within it - keeping its own limit (Enter.BeyondPriceBand Reprice)
         }
@@ -277,7 +285,10 @@ public:
             if (replacing_ != 0) { replaced(order); }   // a replacement that traded nothing: its replace told first
             on_eliminated_(order);
         }
-        else rest(order);
+        else {
+            rest(order);
+            if (order.post_only) trade_now(order.side);   // what rests unseen across from it with Trade Now, locked by a post-only order, takes it
+        }
     }
 
     // Remove a resting order by id, telling the owner what left the book. Returns true if it was found.
@@ -388,6 +399,112 @@ public:
         return o.price != market(o.side) && (o.price < daily_lower_ || o.price > daily_upper_);
     }
 
+
+    // Does a level hold an order the book shows?
+    static bool level_shown(const std::deque<Order>& orders) {
+        for (const Order& resting : orders) {
+            if (resting.shown) return true;
+        }
+        return false;
+    }
+    // The worst price a post-only order trades at as it arrives (Enter.PostOnlyRemoval ImprovesQuote): priced below
+    // 10000, in the engine's prices, whatever its limit reaches; otherwise only what betters by an increment the less
+    // aggressive of its limit and the best price the book shows across from it, the book standing for the quotation.
+    std::int64_t improving(const Order& o) const {
+        if (o.price == market(o.side)) return o.price;   // unpriced: it has no limit to better
+        if (o.price < 10000) return o.price;   // priced below the amount: it takes what its limit reaches
+        std::int64_t against = o.price;
+        if (o.side == Side::Buy) {
+            for (const auto& [level, orders] : asks_) {
+                if (level >= against) break;
+                if (!level_shown(orders)) continue;
+                against = level;   // the best offer the book shows, better than its limit
+                break;
+            }
+            return against - ticks_.at(against).second;
+        }
+        for (const auto& [level, orders] : bids_) {
+            if (level <= against) break;
+            if (!level_shown(orders)) continue;
+            against = level;   // the best bid the book shows, better than its limit
+            break;
+        }
+        return against + ticks_.at(against).second;
+    }
+
+    // Would a post-only order trade as it arrives: does anything rest an increment better than its limit?
+    bool trading(const Order& o) const {
+        const std::int64_t reach = improving(o);
+        return o.side == Side::Buy ? !asks_.empty() && asks_.begin()->first <= reach
+                                   : !bids_.empty() && bids_.begin()->first >= reach;
+    }
+
+    // An order as its owner is told it was taken: a post-only one that trades nothing as it arrives
+    // is taken at the price it posts at, which may better the one it was entered with (OUCH 5.0:
+    // "the accepted price could potentially be different than the entered price if the order was
+    // re-priced by the exchange on entry"). One that trades first is taken as entered; what is left
+    // of it posts as any post-only order does, and its owner is not told the price it posts at.
+    Order taken(const Order& o) const {
+        Order as = o;
+        if (o.post_only && !trading(o)) as.price = posting(o);
+        return as;
+    }
+
+    // The price what is left of a post-only order posts at: its limit, or - where that would lock or
+    // cross an order the book shows - the tick next inside the best such order. Orders the book
+    // does not show are not in its way, and it may rest locking them.
+    std::int64_t posting(const Order& o) const {
+        if (o.price == market(o.side)) return o.price;
+        if (o.side == Side::Buy) {
+            for (const auto& [level, orders] : asks_) {
+                if (level > o.price) break;
+                if (std::none_of(orders.begin(), orders.end(), [](const Order& resting) { return resting.shown; })) continue;
+                return ticks_.below(level - 1);
+            }
+        } else {
+            for (const auto& [level, orders] : bids_) {
+                if (level < o.price) break;
+                if (std::none_of(orders.begin(), orders.end(), [](const Order& resting) { return resting.shown; })) continue;
+                return ticks_.above(level + 1);
+            }
+        }
+        return o.price;
+    }
+
+    // Trade Now (Nasdaq Equity 4, Rule 4703(m)): "a resting Order that is locked or crossed, as
+    // applicable, at its non-displayed price by the posted price of an incoming Displayed Order ...
+    // or another Order or Orders" executes "against a locking or crossing Order(s) as a liquidity
+    // taker automatically when such Orders become marketable", and "Any remaining shares of the
+    // resting Order will remain posted on the Nasdaq Book with the same priority". Looked for as an
+    // order posts: each order the book does not show on the other side that carries the attribute,
+    // best price first and in time order, crosses what now rests at its price or better - where it
+    // names a minimum, only once that much is there - at the prices of the orders it takes.
+    // JUDGEMENT: it is looked for only as an order entered posts, not as one is priced anew.
+    void trade_now(Side posted) {
+        if (posted == Side::Sell) take_now(bids_, asks_, [](std::int64_t limit, std::int64_t level) { return level <= limit; });
+        else                      take_now(asks_, bids_, [](std::int64_t limit, std::int64_t level) { return level >= limit; });
+    }
+
+    template <typename Takers, typename Book, typename Reaches>
+    void take_now(Takers& takers, Book& opposite, Reaches reaches) {
+        for (auto level = takers.begin(); level != takers.end() && !opposite.empty() && reaches(level->first, opposite.begin()->first); ) {
+            auto& queue = level->second;
+            for (auto at = queue.begin(); at != queue.end() && !opposite.empty(); ) {
+                if (!(at->trade_now || at->peg == Peg::None) || at->shown) { ++at; continue; }   // an unpegged order resting unseen carries it, whatever it states
+                Order in = *at;   // it takes as an arriving order would, and stays where it rests
+                const std::int64_t limit = in.price;
+                const auto crosses = [&](std::int64_t price) { return reaches(limit, price); };
+                if (in.min_qty > 0 && available(in, opposite, crosses) < in.min_qty) { ++at; continue; }   // not yet as much as its minimum
+                cross(in, opposite, crosses);
+                at->qty = in.qty;
+                at->min_qty = std::min(at->min_qty, at->qty);   // fewer left than its minimum: what is left is its minimum
+                if (at->qty == 0) at = queue.erase(at);
+                else ++at;
+            }
+            if (queue.empty()) level = takers.erase(level);
+            else ++level;
+        }
+    }
 
     // Is the security under the Short Sale Price Test: as the venue declares it as the day starts, or as a trade at or
     // below its trigger puts it under the test during the day.
@@ -802,7 +919,7 @@ public:
     // An order that may trade only at one price - trade at last, at the closing auction's: it
     // crosses what rests at exactly that price, and the rest of it rests there.
     void on_new_order_at(Order order, std::int64_t price) {
-        if (replacing_ == 0) on_accepted_(order);   // taken, before anything it makes of it - a replacement is said as the replace
+        if (replacing_ == 0) on_accepted_(taken(order));   // taken, before anything it makes of it - a replacement is said as the replace
         order.price = price;
         if (order.side == Side::Buy)
             cross(order, asks_, [&](std::int64_t level) { return level == price; });
@@ -815,7 +932,10 @@ public:
             if (replacing_ != 0) { replaced(order); }   // a replacement that traded nothing: its replace told first
             on_eliminated_(order);
         }
-        else rest(order);
+        else {
+            rest(order);
+            if (order.post_only) trade_now(order.side);   // what rests unseen across from it with Trade Now, locked by a post-only order, takes it
+        }
     }
 
 private:
@@ -934,18 +1054,28 @@ private:
     // now reaches, as an arriving order does. One with no midpoint to follow waits out of the book.
     void repeg() {
         const auto shown = quote();
+        const auto fixed_by = reference_twice();   // the midpoint a fixed peg was priced by, to be held to
         for (auto at = pegged_.begin(); at != pegged_.end(); ) {
             Order o{};
             if (!unparked(*at, o)) {
                 const Order* resting = found(bids_, *at);
                 if (resting == nullptr) resting = found(asks_, *at);
                 if (resting == nullptr) { at = pegged_.erase(at); continue; }   // traded away, canceled or expired
+                if (resting->fixed_peg) {   // never repriced: canceled once the midpoint it was ranked by moves
+                    if (!unfixed(*resting, fixed_by)) { ++at; continue; }
+                    if (!erase(bids_, *at, o)) erase(asks_, *at, o);
+                    at = pegged_.erase(at);
+                    on_eliminated_(o);
+                    continue;
+                }
                 if (const auto price = pegged(*resting, shown); price && *price == resting->price) { ++at; continue; }
                 if (!erase(bids_, *at, o)) erase(asks_, *at, o);
             }
             const auto price = pegged(o, shown);
+            if (!price && o.fixed_peg) { at = pegged_.erase(at); on_eliminated_(o); continue; }   // one queued for the open with no midpoint to be priced by as it posts
             if (!price) { parked_.push_back(o); ++at; continue; }
             o.price = *price;
+            if (o.fixed_peg) fix(o, fixed_by);   // priced once, as it posts
             if (o.side == Side::Buy) cross(o, asks_, [&](std::int64_t level) { return level <= o.price; });
             else                     cross(o, bids_, [&](std::int64_t level) { return level >= o.price; });
             if (o.qty == 0) { at = pegged_.erase(at); continue; }
@@ -972,6 +1102,30 @@ private:
             for (const Order& o : orders)
                 if (o.id == id) return &o;
         return nullptr;
+    }
+
+    // The midpoint a fixed peg is priced by, twice over so that half a price is kept; none where a side shows nothing.
+    std::optional<std::int64_t> reference_twice() const {
+        const Quote q = quote();
+        if (!q.bid || !q.ask) return std::nullopt;
+        return *q.bid + *q.ask;
+    }
+
+    // A fixed peg priced: ranked at the midpoint, it keeps the midpoint it was ranked at; ranked at its limit - a buy's
+    // below the midpoint, a sell's above - it keeps none (0). A limit at the midpoint is ranked at the midpoint
+    // (JUDGEMENT: Rule 11.190(b)(19) names a limit "equal to" the midpoint under both).
+    static void fix(Order& o, std::optional<std::int64_t> twice) {
+        if (!twice) return;
+        const bool at_limit = o.side == Side::Buy ? *twice / 2 > o.limit : (*twice + 1) / 2 < o.limit;
+        o.fixed_twice = at_limit ? 0 : *twice;
+    }
+
+    // Is a fixed peg to be canceled: ranked at the midpoint, once the midpoint moves, or none stands (JUDGEMENT: no
+    // midpoint is a move from it); ranked at its limit, once the midpoint is past it - lower for a buy, higher for a sell.
+    static bool unfixed(const Order& o, std::optional<std::int64_t> twice) {
+        if (o.fixed_twice != 0) return !twice || *twice != o.fixed_twice;
+        if (!twice) return false;
+        return o.side == Side::Buy ? *twice / 2 < o.limit : (*twice + 1) / 2 > o.limit;
     }
 
     // Where an order joins its price: by display, then time. "Equally priced Orders with a Display

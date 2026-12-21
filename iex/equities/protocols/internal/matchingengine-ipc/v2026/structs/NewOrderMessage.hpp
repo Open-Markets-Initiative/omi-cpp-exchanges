@@ -20,6 +20,9 @@
 #include "../types/MinQty.hpp"
 #include "../types/SelfMatchGroup.hpp"
 #include "../types/SelfMatchModifier.hpp"
+#include "../types/PostOnly.hpp"
+#include "../types/TradeNow.hpp"
+#include "../types/PegFixing.hpp"
 
 namespace iex::iexequities::matchingengine::ipc::v2026 {
 
@@ -48,6 +51,9 @@ struct new_order_message {
     ipc_matchingengine::min_qty min_qty;
     ipc_matchingengine::self_match_group self_match_group;
     ipc_matchingengine::self_match_modifier self_match_modifier;
+    ipc_matchingengine::post_only post_only;
+    ipc_matchingengine::trade_now trade_now;
+    ipc_matchingengine::peg_fixing peg_fixing;
 
     // parse method
     static new_order_message* parse(std::byte* buffer) {
@@ -80,7 +86,10 @@ static_assert(offsetof(new_order_message, peg_difference) == 60, "unexpected off
 static_assert(offsetof(new_order_message, min_qty) == 68, "unexpected offset of new_order_message::min_qty");
 static_assert(offsetof(new_order_message, self_match_group) == 72, "unexpected offset of new_order_message::self_match_group");
 static_assert(offsetof(new_order_message, self_match_modifier) == 80, "unexpected offset of new_order_message::self_match_modifier");
-static_assert(sizeof(new_order_message) == 81, "unexpected sizeof new_order_message");
+static_assert(offsetof(new_order_message, post_only) == 81, "unexpected offset of new_order_message::post_only");
+static_assert(offsetof(new_order_message, trade_now) == 82, "unexpected offset of new_order_message::trade_now");
+static_assert(offsetof(new_order_message, peg_fixing) == 83, "unexpected offset of new_order_message::peg_fixing");
+static_assert(sizeof(new_order_message) == 84, "unexpected sizeof new_order_message");
 
 #pragma pack(pop)
 }

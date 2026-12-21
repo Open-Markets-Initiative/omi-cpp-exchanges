@@ -28,8 +28,10 @@ Each component's link leads to its full description, and to what it reads and wr
 | [`gateways/gatewayrequests/`](../documentation/components.md#gatewayrequests) | Takes Requests' orders, and answers each from what the board does with it. |
 | [`gateways/gatewaymakersecond/`](../documentation/components.md#gatewaymakersecond) | Takes MakerSecond's orders, and answers each from what the board does with it. |
 | [`gateways/gatewaytakersecond/`](../documentation/components.md#gatewaytakersecond) | Takes TakerSecond's orders, and answers each from what the board does with it. |
-| [`gateways/gatewayfixmaker/`](../documentation/components.md#gatewayfixmaker) | Takes FixMaker's orders, and answers each from what the board does with it. |
-| [`gateways/gatewayfixtaker/`](../documentation/components.md#gatewayfixtaker) | Takes FixTaker's orders, and answers each from what the board does with it. |
+| [`gateways/gatewayfixmaker/`](../documentation/components.md#gatewayfixmaker) | Takes FixMaker's orders, and enters each at gatewayfixmakerorders as its client. |
+| [`gateways/gatewayfixtaker/`](../documentation/components.md#gatewayfixtaker) | Takes FixTaker's orders, and enters each at gatewayfixtakerorders as its client. |
+| [`gateways/gatewayfixmakerorders/`](../documentation/components.md#gatewayfixmakerorders) | Takes FixMakerOrders' orders, and answers each from what the board does with it. |
+| [`gateways/gatewayfixtakerorders/`](../documentation/components.md#gatewayfixtakerorders) | Takes FixTakerOrders' orders, and answers each from what the board does with it. |
 | [`gateways/totalviewtcp/`](../documentation/components.md#totalviewtcp) | Serves the TotalView feed to each client in its own session, from the sequence it logs in with, then live. |
 
 ## Boards

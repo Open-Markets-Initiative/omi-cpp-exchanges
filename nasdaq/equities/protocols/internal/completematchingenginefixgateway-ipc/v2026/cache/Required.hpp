@@ -1,9 +1,0 @@
-#pragma once
-
-#include "internal/matchingengine-ipc/v2026/cache/Required.hpp"
-
-namespace nasdaq::nsmequities::completematchingenginefixgateway::ipc::v2026 {
-
-using ::nasdaq::nsmequities::matchingengine::ipc::v2026::required;
-
-}

@@ -36,7 +36,6 @@ add_subdirectory(${NASDAQ_PROTOCOLS}/external/totalview-itch/v5.0.2026 protocols
 add_subdirectory(${NASDAQ_PROTOCOLS}/external/totalview-glimpse/v5.0.2026 protocols/external/totalview-glimpse/v5.0.2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/matchingengine-ipc/v2026 protocols/internal/matchingengine-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeouchgatewayinboundsequencer-ipc/v2026 protocols/internal/completeouchgatewayinboundsequencer-ipc/v2026)
-add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completefixgatewayinboundsequencer-ipc/v2026 protocols/internal/completefixgatewayinboundsequencer-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completemarketoperationsoutboundsequencer-ipc/v2026 protocols/internal/completemarketoperationsoutboundsequencer-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completemarketoperationsinboundsequencer-ipc/v2026 protocols/internal/completemarketoperationsinboundsequencer-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeinstrumentsstoreinboundsequencer-ipc/v2026 protocols/internal/completeinstrumentsstoreinboundsequencer-ipc/v2026)
@@ -45,11 +44,9 @@ add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completematchingengineoutboundsequ
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeoutboundsequencerinboundsequencer-ipc/v2026 protocols/internal/completeoutboundsequencerinboundsequencer-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeoutboundsequencerouchgateway-ipc/v2026 protocols/internal/completeoutboundsequencerouchgateway-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completematchingengineouchgateway-ipc/v2026 protocols/internal/completematchingengineouchgateway-ipc/v2026)
-add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeoutboundsequencerfixgateway-ipc/v2026 protocols/internal/completeoutboundsequencerfixgateway-ipc/v2026)
-add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completematchingenginefixgateway-ipc/v2026 protocols/internal/completematchingenginefixgateway-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeoutboundsequencertotalviewfeed-ipc/v2026 protocols/internal/completeoutboundsequencertotalviewfeed-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completematchingenginetotalviewfeed-ipc/v2026 protocols/internal/completematchingenginetotalviewfeed-ipc/v2026)
-link_libraries(nasdaq_equities_orders_ouch_v5_0 nasdaq_equities_orderentry_fix_v4_2 nasdaq_equities_totalview_itch_v5_0_2026 nasdaq_equities_totalview_glimpse_v5_0_2026 nasdaq_equities_matchingengine_ipc_v2026 nasdaq_equities_completeouchgatewayinboundsequencer_ipc_v2026 nasdaq_equities_completefixgatewayinboundsequencer_ipc_v2026 nasdaq_equities_completemarketoperationsoutboundsequencer_ipc_v2026 nasdaq_equities_completemarketoperationsinboundsequencer_ipc_v2026 nasdaq_equities_completeinstrumentsstoreinboundsequencer_ipc_v2026 nasdaq_equities_completeinboundsequencermatchingengine_ipc_v2026 nasdaq_equities_completematchingengineoutboundsequencer_ipc_v2026 nasdaq_equities_completeoutboundsequencerinboundsequencer_ipc_v2026 nasdaq_equities_completeoutboundsequencerouchgateway_ipc_v2026 nasdaq_equities_completematchingengineouchgateway_ipc_v2026 nasdaq_equities_completeoutboundsequencerfixgateway_ipc_v2026 nasdaq_equities_completematchingenginefixgateway_ipc_v2026 nasdaq_equities_completeoutboundsequencertotalviewfeed_ipc_v2026 nasdaq_equities_completematchingenginetotalviewfeed_ipc_v2026)
+link_libraries(nasdaq_equities_orders_ouch_v5_0 nasdaq_equities_orderentry_fix_v4_2 nasdaq_equities_totalview_itch_v5_0_2026 nasdaq_equities_totalview_glimpse_v5_0_2026 nasdaq_equities_matchingengine_ipc_v2026 nasdaq_equities_completeouchgatewayinboundsequencer_ipc_v2026 nasdaq_equities_completemarketoperationsoutboundsequencer_ipc_v2026 nasdaq_equities_completemarketoperationsinboundsequencer_ipc_v2026 nasdaq_equities_completeinstrumentsstoreinboundsequencer_ipc_v2026 nasdaq_equities_completeinboundsequencermatchingengine_ipc_v2026 nasdaq_equities_completematchingengineoutboundsequencer_ipc_v2026 nasdaq_equities_completeoutboundsequencerinboundsequencer_ipc_v2026 nasdaq_equities_completeoutboundsequencerouchgateway_ipc_v2026 nasdaq_equities_completematchingengineouchgateway_ipc_v2026 nasdaq_equities_completeoutboundsequencertotalviewfeed_ipc_v2026 nasdaq_equities_completematchingenginetotalviewfeed_ipc_v2026)
 
 # Its book is held in boost::unordered_node_map, which Boost has from 1.82: the headers alone, for every target
 # below, as any of them may hold the book.
@@ -116,6 +113,7 @@ add_executable(flow_tests
     common/tests/flows/Flows6.cpp
     common/tests/flows/Flows7.cpp
     common/tests/flows/Flows8.cpp
+    common/tests/flows/Flows9.cpp
 )
 target_include_directories(flow_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
 target_link_libraries(flow_tests PRIVATE Boost::headers Threads::Threads)
@@ -137,6 +135,12 @@ add_executable(cycle_tests common/tests/CycleTests.cpp)
 target_include_directories(cycle_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/process ${SIM_INCLUDE_DIRS})
 target_link_libraries(cycle_tests PRIVATE Boost::headers Threads::Threads)
 add_test(NAME cycle_tests COMMAND cycle_tests)
+
+# What decides an order keeps it before it says it: each sequencer killed at each message it says, and started again.
+add_executable(kept_tests common/tests/KeptTests.cpp)
+target_include_directories(kept_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
+target_link_libraries(kept_tests PRIVATE Boost::headers Threads::Threads)
+add_test(NAME kept_tests COMMAND kept_tests)
 
 # The startup run of the single process, as it is shipped: it has to end within its time with its report, settle, and -
 # where the venue's traders pair a maker with a taker - trade. A component left unstarted hangs it, which only this would see.
@@ -188,6 +192,14 @@ target_link_libraries(nasdaq_system_gatewayfixmaker PRIVATE Boost::program_optio
 add_executable(nasdaq_system_gatewayfixtaker system/gateways/gatewayfixtaker/Main.cpp)
 target_include_directories(nasdaq_system_gatewayfixtaker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_system_gatewayfixtaker PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_system_gatewayfixmakerorders system/gateways/gatewayfixmakerorders/Main.cpp)
+target_include_directories(nasdaq_system_gatewayfixmakerorders PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_gatewayfixmakerorders PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_system_gatewayfixtakerorders system/gateways/gatewayfixtakerorders/Main.cpp)
+target_include_directories(nasdaq_system_gatewayfixtakerorders PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_gatewayfixtakerorders PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(nasdaq_system_boarda system/boards/a/Main.cpp)
 target_include_directories(nasdaq_system_boarda PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
@@ -293,6 +305,14 @@ add_executable(nasdaq_distributed_gatewayfixtaker distributed/gateways/gatewayfi
 target_include_directories(nasdaq_distributed_gatewayfixtaker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_distributed_gatewayfixtaker PRIVATE Boost::program_options Threads::Threads)
 
+add_executable(nasdaq_distributed_gatewayfixmakerorders distributed/gateways/gatewayfixmakerorders/Main.cpp)
+target_include_directories(nasdaq_distributed_gatewayfixmakerorders PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_gatewayfixmakerorders PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_distributed_gatewayfixtakerorders distributed/gateways/gatewayfixtakerorders/Main.cpp)
+target_include_directories(nasdaq_distributed_gatewayfixtakerorders PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_gatewayfixtakerorders PRIVATE Boost::program_options Threads::Threads)
+
 add_executable(nasdaq_distributed_boarda distributed/boards/a/Main.cpp)
 target_include_directories(nasdaq_distributed_boarda PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_distributed_boarda PRIVATE Boost::program_options Threads::Threads)
@@ -372,3 +392,8 @@ target_include_directories(nasdaq_state_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR
 # The book check: the book the venue's book model states, built from a recording of its feed, held against the engine's own.
 add_executable(nasdaq_book common/book/Check.cpp)
 target_include_directories(nasdaq_book PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/process ${SIM_INCLUDE_DIRS})
+
+# What the way from a sequencer to its engine costs, over the journal a run kept.
+add_executable(nasdaq_timing system/operations/timing/Main.cpp)
+target_include_directories(nasdaq_timing PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_timing PRIVATE Boost::program_options Threads::Threads)

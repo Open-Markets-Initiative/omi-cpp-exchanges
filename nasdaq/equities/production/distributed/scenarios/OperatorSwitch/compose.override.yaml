@@ -44,6 +44,16 @@ services:
         build: !reset null
         ports: !reset []
 
+    gatewayfixmakerorders:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    gatewayfixtakerorders:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
     boarda:
         image: nasdaq-scenario:latest
         build: !reset null

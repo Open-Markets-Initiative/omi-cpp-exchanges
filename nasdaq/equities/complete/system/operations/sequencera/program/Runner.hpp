@@ -46,8 +46,8 @@ struct Runner {
         sim::IpcRing to_sequencera_gatewayrequests("gatewayrequests -> sequencera", sim::IpcRing::End::Reads);
         sim::IpcRing to_sequencera_gatewaymakersecond("gatewaymakersecond -> sequencera", sim::IpcRing::End::Reads);
         sim::IpcRing to_sequencera_gatewaytakersecond("gatewaytakersecond -> sequencera", sim::IpcRing::End::Reads);
-        sim::IpcRing to_sequencera_gatewayfixmaker("gatewayfixmaker -> sequencera", sim::IpcRing::End::Reads);
-        sim::IpcRing to_sequencera_gatewayfixtaker("gatewayfixtaker -> sequencera", sim::IpcRing::End::Reads);
+        sim::IpcRing to_sequencera_gatewayfixmakerorders("gatewayfixmakerorders -> sequencera", sim::IpcRing::End::Reads);
+        sim::IpcRing to_sequencera_gatewayfixtakerorders("gatewayfixtakerorders -> sequencera", sim::IpcRing::End::Reads);
         sim::IpcRing from_outbounda("outbound -> sequencera", sim::IpcRing::End::Reads);
         sim::IpcRing sequenceda("sequencera -> boarda", sim::IpcRing::End::Writes);
 
@@ -83,14 +83,14 @@ struct Runner {
                 && to_sequencera_gatewayrequests.finished(false)
                 && to_sequencera_gatewaymakersecond.finished(false)
                 && to_sequencera_gatewaytakersecond.finished(false)
-                && to_sequencera_gatewayfixmaker.finished(false)
-                && to_sequencera_gatewayfixtaker.finished(false)
+                && to_sequencera_gatewayfixmakerorders.finished(false)
+                && to_sequencera_gatewayfixtakerorders.finished(false)
                 && from_outbounda.finished(false)
                 && sequenceda.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
-            const bool worked = sequencer.step(from_storea, to_sequencera_gatewaymakerbasic, to_sequencera_gatewaytakerbasic, to_sequencera_gatewayreplay, to_sequencera_gatewayrequests, to_sequencera_gatewaymakersecond, to_sequencera_gatewaytakersecond, to_sequencera_gatewayfixmaker, to_sequencera_gatewayfixtaker, from_outbounda);
+            const bool worked = sequencer.step(from_storea, to_sequencera_gatewaymakerbasic, to_sequencera_gatewaytakerbasic, to_sequencera_gatewayreplay, to_sequencera_gatewayrequests, to_sequencera_gatewaymakersecond, to_sequencera_gatewaytakersecond, to_sequencera_gatewayfixmakerorders, to_sequencera_gatewayfixtakerorders, from_outbounda);
             sequenceda.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }

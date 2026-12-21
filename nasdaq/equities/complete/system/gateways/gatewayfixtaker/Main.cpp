@@ -1,4 +1,4 @@
-// Generated Nasdaq Stock Market Complete order-entry gateway — one component, one process.
+// Generated Nasdaq Stock Market Complete order router — one component, one process.
 // 
 // Its options are program::Options (program/Settings.hpp), read from its command line by program::args
 // (program/Args.hpp); what it does is program::Runner's run() (program/Runner.hpp).

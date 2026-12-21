@@ -175,6 +175,51 @@ std::size_t arrived(const Message& m, std::size_t counted) {
     return whole > fixed_size<Message>() ? std::min(counted, whole - fixed_size<Message>()) : 0;
 }
 
+// How a client's port is set up for self-match prevention, as the venue declares its participants: who it is at a
+// level, the level and who it is at it where the venue sets the port at one (Level), its default strategy
+// (Strategy). None where it declares nothing, so its orders are kept from no other at that level.
+inline std::string_view port_self_match(std::string_view username, std::string_view setting) {
+    if (username == "MAKER1" && setting == "Mpid") return "MKR1";
+    if (username == "MAKER1" && setting == "Organization") return "ORGM";
+    if (username == "MAKER1" && setting == "Affiliate") return "AFFM";
+    if (username == "TAKER1" && setting == "Mpid") return "TKR1";
+    if (username == "TAKER1" && setting == "Organization") return "ORGT";
+    if (username == "TAKER1" && setting == "Affiliate") return "AFFT";
+    if (username == "ASKER1" && setting == "Mpid") return "ASK1";
+    if (username == "ASKER1" && setting == "Organization") return "ORGA";
+    if (username == "ASKER1" && setting == "Affiliate") return "AFFA";
+    if (username == "MAKER2" && setting == "Mpid") return "MKR2";
+    if (username == "MAKER2" && setting == "Organization") return "ORGM";
+    if (username == "MAKER2" && setting == "Affiliate") return "AFF2";
+    if (username == "TAKER2" && setting == "Mpid") return "TKR2";
+    if (username == "TAKER2" && setting == "Organization") return "ORG2";
+    if (username == "TAKER2" && setting == "Affiliate") return "AFFT";
+    if (username == "FIXMKR" && setting == "Mpid") return "FIXM";
+    if (username == "FIXMKR" && setting == "Organization") return "ORGF";
+    if (username == "FIXMKR" && setting == "Affiliate") return "AFFF";
+    if (username == "FIXTKR" && setting == "Mpid") return "FIXT";
+    if (username == "FIXTKR" && setting == "Organization") return "ORGF";
+    if (username == "FIXTKR" && setting == "Affiliate") return "AFFF";
+    if (username == "DEFLT1" && setting == "Mpid") return "DFL1";
+    if (username == "DEFLT1" && setting == "Organization") return "ORGD";
+    if (username == "DEFLT1" && setting == "Affiliate") return "AFFD";
+    if (username == "DEFLT1" && setting == "Strategy") return "w";
+    if (username == "DEFLT2" && setting == "Mpid") return "DFL2";
+    if (username == "DEFLT2" && setting == "Organization") return "ORGD";
+    if (username == "DEFLT2" && setting == "Affiliate") return "AFFD";
+    if (username == "DEFLT2" && setting == "Strategy") return "w";
+    (void)username; (void)setting;
+    return {};
+}
+// What a request states where its value may stand for its port's default: the default its port declares where it
+// leaves the field out ('\0') or states the value standing for it - that value where the port declares none.
+inline char port_default(char stated, char standing, std::string_view username, std::string_view setting) {
+    if (stated != '\0' && stated != standing) return stated;
+    const std::string_view declared = port_self_match(username, setting);
+    if (declared.empty()) return standing;
+    return declared.front();
+}
+
 // An order the gateway admitted: its id, the client's reference to it, the shares still open,
 // and the Account that owns it - its port's, whichever connection entered it.
 struct Order {
@@ -188,6 +233,7 @@ struct Order {
     protocol::enter_order_message request{};   // the request that admitted it, answered once the engine has it
     std::string options{};   // the options it was entered with, as they arrived, less those a replace changed: what a response echoes
     std::string firm{};   // the firm its client was admitted under, which the engine is told
+    std::string port{};   // the client whose port entered it, whose port's self-match settings it reads
     std::int64_t price = 0;   // the price the engine took it at, as its acceptance says: the venue may reprice it on entry
     std::uint64_t executed = 0;   // the shares it has executed, which an intended size counts
     char pending = 0;   // the code of the request last acting on it, which tells its answers apart
@@ -247,10 +293,13 @@ inline ipc_ns::new_order_message to_ouch_enter_order(const protocol::enter_order
     out.display.set(static_cast<value_of<decltype(out.display)>>([](char value) { switch (value) { case 'Z': return 'Y'; default: return value; } }(static_cast<char>(m.fields.display.get().value()))));
     { const std::optional<std::uint64_t> held = option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 2, 4); std::string text; if (held) { for (int at = 3; at >= 0; --at) text.push_back(static_cast<char>((*held >> (8 * at)) & 0xff)); } if (text.find_first_not_of(' ') == std::string::npos) text = order.firm.substr(0, 4); out.attribution.set(std::string_view{text}); }
     out.cross_type.set(static_cast<value_of<decltype(out.cross_type)>>(static_cast<char>(m.fields.cross_type.get().value())));
-    out.self_match_strategy.set(static_cast<value_of<decltype(out.self_match_strategy)>>([](char value) { switch (value) { case 'Y': return 'D'; case 'D': return 'D'; case 'O': return 'O'; case 'W': return 'W'; case 'R': return 'R'; case 'y': return 'D'; case 'd': return 'D'; case 'o': return 'O'; case 'w': return 'W'; case 'r': return 'R'; case 'Z': return 'D'; case 'E': return 'D'; case 'P': return 'O'; case 'X': return 'W'; case 'S': return 'R'; case '0': return 'D'; case '1': return 'D'; case '2': return 'O'; case '4': return 'W'; case '5': return 'R'; case '*': return 'N'; default: return value; } }(static_cast<char>(static_cast<char>(option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 29, 1).value_or(static_cast<std::uint64_t>('N')))))));
-    out.self_match_level.set(static_cast<value_of<decltype(out.self_match_level)>>([](char value) { switch (value) { case 'Y': return 'F'; case 'D': return 'F'; case 'O': return 'F'; case 'W': return 'F'; case 'R': return 'F'; case 'y': return 'O'; case 'd': return 'O'; case 'o': return 'O'; case 'w': return 'O'; case 'r': return 'O'; case 'Z': return 'A'; case 'E': return 'A'; case 'P': return 'A'; case 'X': return 'A'; case 'S': return 'A'; case '0': return 'M'; case '1': return 'M'; case '2': return 'M'; case '4': return 'M'; case '5': return 'M'; case '*': return 'N'; default: return value; } }(static_cast<char>(static_cast<char>(option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 29, 1).value_or(static_cast<std::uint64_t>('N')))))));
-    out.aiq_strategy.set(static_cast<value_of<decltype(out.aiq_strategy)>>(static_cast<char>(static_cast<char>(option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 29, 1).value_or(static_cast<std::uint64_t>('N'))))));
-    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; mix(std::to_string(order.account)); { const std::optional<std::uint64_t> held = option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 2, 4); mix(held ? std::to_string(*held) : std::string{}); } { const std::optional<std::uint64_t> held = option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 30, 2); mix(held ? std::to_string(*held) : std::string{}); } return key == 0 ? 1 : key; }()));
+    out.self_match_strategy.set(static_cast<value_of<decltype(out.self_match_strategy)>>([](char value) { switch (value) { case 'Y': return 'D'; case 'D': return 'D'; case 'O': return 'O'; case 'W': return 'W'; case 'R': return 'R'; case 'y': return 'D'; case 'd': return 'D'; case 'o': return 'O'; case 'w': return 'W'; case 'r': return 'R'; case 'Z': return 'D'; case 'E': return 'D'; case 'P': return 'O'; case 'X': return 'W'; case 'S': return 'R'; case '0': return 'D'; case '1': return 'D'; case '2': return 'O'; case '4': return 'W'; case '5': return 'R'; case '*': return 'N'; default: return value; } }(static_cast<char>(port_default(static_cast<char>(option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 29, 1).value_or(static_cast<std::uint64_t>('\0'))), '*', order.port, "Strategy")))));
+    out.self_match_level.set(static_cast<value_of<decltype(out.self_match_level)>>([](char value) { switch (value) { case 'Y': return 'F'; case 'D': return 'F'; case 'O': return 'F'; case 'W': return 'F'; case 'R': return 'F'; case 'y': return 'O'; case 'd': return 'O'; case 'o': return 'O'; case 'w': return 'O'; case 'r': return 'O'; case 'Z': return 'A'; case 'E': return 'A'; case 'P': return 'A'; case 'X': return 'A'; case 'S': return 'A'; case '0': return 'M'; case '1': return 'M'; case '2': return 'M'; case '4': return 'M'; case '5': return 'M'; case '*': return 'N'; default: return value; } }(static_cast<char>(port_default(static_cast<char>(option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 29, 1).value_or(static_cast<std::uint64_t>('\0'))), '*', order.port, "Strategy")))));
+    out.aiq_strategy.set(static_cast<value_of<decltype(out.aiq_strategy)>>(static_cast<char>(port_default(static_cast<char>(option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 29, 1).value_or(static_cast<std::uint64_t>('\0'))), '*', order.port, "Strategy"))));
+    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::optional<std::uint64_t> held = option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 30, 2); mix(held ? std::to_string(*held) : std::string{}); } return key == 0 ? 1 : key; }()));
+    out.self_match_mpid.set(static_cast<value_of<decltype(out.self_match_mpid)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Mpid"); if (text.empty()) return 0; mix(text); } return key == 0 ? 1 : key; }()));
+    out.self_match_organization.set(static_cast<value_of<decltype(out.self_match_organization)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Organization"); if (text.empty()) return 0; mix(text); } return key == 0 ? 1 : key; }()));
+    out.self_match_affiliate.set(static_cast<value_of<decltype(out.self_match_affiliate)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Affiliate"); if (text.empty()) return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -322,10 +371,13 @@ inline ipc_ns::replace_order_message to_ouch_replace_order(const protocol::repla
     { const std::optional<std::uint64_t> held = option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 2, 4); std::string text; if (held) { for (int at = 3; at >= 0; --at) text.push_back(static_cast<char>((*held >> (8 * at)) & 0xff)); } out.attribution.set(std::string_view{text}); }
     out.imbalance_only.set(static_cast<value_of<decltype(out.imbalance_only)>>([](char value) { switch (value) { case 'I': return 'Y'; case 'O': return 'N'; case 'T': return 'N'; case 'Q': return 'N'; case 'B': return 'N'; case 'D': return 'N'; default: return value; } }(static_cast<char>(static_cast<char>(option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 17, 1).value_or(static_cast<std::uint64_t>('N')))))));
     out.extended_life_book.set(static_cast<value_of<decltype(out.extended_life_book)>>([](char value) { switch (value) { case 'I': return 'N'; case 'O': return 'N'; case 'T': return 'N'; case 'Q': return 'N'; case 'B': return 'B'; case 'D': return 'N'; default: return value; } }(static_cast<char>(static_cast<char>(option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 17, 1).value_or(static_cast<std::uint64_t>('N')))))));
-    out.self_match_strategy.set(static_cast<value_of<decltype(out.self_match_strategy)>>([](char value) { switch (value) { case 'Y': return 'D'; case 'D': return 'D'; case 'O': return 'O'; case 'W': return 'W'; case 'R': return 'R'; case 'y': return 'D'; case 'd': return 'D'; case 'o': return 'O'; case 'w': return 'W'; case 'r': return 'R'; case 'Z': return 'D'; case 'E': return 'D'; case 'P': return 'O'; case 'X': return 'W'; case 'S': return 'R'; case '0': return 'D'; case '1': return 'D'; case '2': return 'O'; case '4': return 'W'; case '5': return 'R'; case '*': return 'N'; default: return value; } }(static_cast<char>(static_cast<char>(option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 29, 1).value_or(static_cast<std::uint64_t>('N')))))));
-    out.self_match_level.set(static_cast<value_of<decltype(out.self_match_level)>>([](char value) { switch (value) { case 'Y': return 'F'; case 'D': return 'F'; case 'O': return 'F'; case 'W': return 'F'; case 'R': return 'F'; case 'y': return 'O'; case 'd': return 'O'; case 'o': return 'O'; case 'w': return 'O'; case 'r': return 'O'; case 'Z': return 'A'; case 'E': return 'A'; case 'P': return 'A'; case 'X': return 'A'; case 'S': return 'A'; case '0': return 'M'; case '1': return 'M'; case '2': return 'M'; case '4': return 'M'; case '5': return 'M'; case '*': return 'N'; default: return value; } }(static_cast<char>(static_cast<char>(option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 29, 1).value_or(static_cast<std::uint64_t>('N')))))));
-    out.aiq_strategy.set(static_cast<value_of<decltype(out.aiq_strategy)>>(static_cast<char>(static_cast<char>(option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 29, 1).value_or(static_cast<std::uint64_t>('N'))))));
-    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; mix(std::to_string(order.account)); { const std::optional<std::uint64_t> held = option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 2, 4); mix(held ? std::to_string(*held) : std::string{}); } { const std::optional<std::uint64_t> held = option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 30, 2); mix(held ? std::to_string(*held) : std::string{}); } return key == 0 ? 1 : key; }()));
+    out.self_match_strategy.set(static_cast<value_of<decltype(out.self_match_strategy)>>([](char value) { switch (value) { case 'Y': return 'D'; case 'D': return 'D'; case 'O': return 'O'; case 'W': return 'W'; case 'R': return 'R'; case 'y': return 'D'; case 'd': return 'D'; case 'o': return 'O'; case 'w': return 'W'; case 'r': return 'R'; case 'Z': return 'D'; case 'E': return 'D'; case 'P': return 'O'; case 'X': return 'W'; case 'S': return 'R'; case '0': return 'D'; case '1': return 'D'; case '2': return 'O'; case '4': return 'W'; case '5': return 'R'; case '*': return 'N'; default: return value; } }(static_cast<char>(port_default(static_cast<char>(option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 29, 1).value_or(static_cast<std::uint64_t>('\0'))), '*', order.port, "Strategy")))));
+    out.self_match_level.set(static_cast<value_of<decltype(out.self_match_level)>>([](char value) { switch (value) { case 'Y': return 'F'; case 'D': return 'F'; case 'O': return 'F'; case 'W': return 'F'; case 'R': return 'F'; case 'y': return 'O'; case 'd': return 'O'; case 'o': return 'O'; case 'w': return 'O'; case 'r': return 'O'; case 'Z': return 'A'; case 'E': return 'A'; case 'P': return 'A'; case 'X': return 'A'; case 'S': return 'A'; case '0': return 'M'; case '1': return 'M'; case '2': return 'M'; case '4': return 'M'; case '5': return 'M'; case '*': return 'N'; default: return value; } }(static_cast<char>(port_default(static_cast<char>(option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 29, 1).value_or(static_cast<std::uint64_t>('\0'))), '*', order.port, "Strategy")))));
+    out.aiq_strategy.set(static_cast<value_of<decltype(out.aiq_strategy)>>(static_cast<char>(port_default(static_cast<char>(option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 29, 1).value_or(static_cast<std::uint64_t>('\0'))), '*', order.port, "Strategy"))));
+    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::optional<std::uint64_t> held = option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 30, 2); mix(held ? std::to_string(*held) : std::string{}); } return key == 0 ? 1 : key; }()));
+    out.self_match_mpid.set(static_cast<value_of<decltype(out.self_match_mpid)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Mpid"); if (text.empty()) return 0; mix(text); } return key == 0 ? 1 : key; }()));
+    out.self_match_organization.set(static_cast<value_of<decltype(out.self_match_organization)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Organization"); if (text.empty()) return 0; mix(text); } return key == 0 ? 1 : key; }()));
+    out.self_match_affiliate.set(static_cast<value_of<decltype(out.self_match_affiliate)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Affiliate"); if (text.empty()) return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -1810,6 +1862,9 @@ public:
         in_event_ = false;
     }
 
+    // Its clients' orders come over an order router, which a rule of the venue's turns on: said before any logs in.
+    void routed() { routed_ = true; }
+
     // A new client connection, writing through `send`; returns the session's own number.
     // 
     // Numbered once and never again: the loop knows a connection by it, and a number handed out
@@ -2120,6 +2175,8 @@ private:
         Send send;
         std::string firm{};   // the firm it was admitted under, none until it is
         bool withdraws = false;   // does its port have a post-only order canceled rather than repriced, as the venue declares the client
+        bool unextended = false;   // does its port keep its LOC Orders out of the Extended Trading Close, as the venue declares the client
+        std::string port{};   // the client it logged in as, whose port's self-match settings its orders read: none until it does
         std::uint32_t protection_percent = 0;   // how far through the book's best opposite price its port lets an order be priced, in hundredths of a percent of it, as the venue declares the client: 0 for none
         std::int64_t protection_amount = 0;   // and as an amount, at the Ipc's price decimals: 0 for none
         bool rejects_closing = false;   // does its port have a late order for the Closing Cross priced beyond its reference prices rejected rather than repriced, as the venue declares the client
@@ -2136,6 +2193,8 @@ private:
             session.resume_from(gateway.told_.size() + 1);   // numbered from where the Account's stream is; a number asked for is resumed from by the session
             if (const std::string_view asked = requested; !asked.empty() && asked != "NSMOUCH001") return static_cast<soupbin::status>('S');   // not the session served
             withdraws = withdrawing(username);   // its port's choice for a post-only order the book would reprice
+            unextended = unextending(username);   // its port's choice for its LOC Orders
+            port = std::string(username);   // whose port's self-match settings its orders read
             protecting(username, protection_percent, protection_amount);   // its port's limit on how far through the book's best opposite price an order is priced
             controls = controlled(username);   // the risk controls the venue declares of it
             rejects_closing = rejecting_closing(username);   // its port's choice for a late order for the Closing Cross beyond its reference prices
@@ -2223,7 +2282,10 @@ private:
                 Order order{ numbered(), static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ };
                 order.channel = channel;
                 order.firm = clients_.at(client)->firm;
+                order.port = clients_.at(client)->port;
                 auto ipc = to_ouch_enter_order(m, order);
+                if (routed_) { ipc.extended_close.set(static_cast<std::remove_cvref_t<decltype(ipc.extended_close.get().value())>>('Y')); }   // an order come over the router
+                if (clients_.at(client)->unextended) { ipc.extended_close.set(static_cast<std::remove_cvref_t<decltype(ipc.extended_close.get().value())>>('N')); }   // its port keeps its LOC Orders out of the Extended Trading Close
                 if (clients_.at(client)->withdraws) withdrawn(ipc);   // its port has a post-only order canceled rather than repriced
                 protect(ipc, clients_.at(client)->protection_percent, clients_.at(client)->protection_amount);   // its port's limit on how far through the book's best opposite price it is priced
                 if (clients_.at(client)->rejects_closing) rejected(ipc, 'C');   // its port has a late order for the Closing Cross beyond its reference prices rejected
@@ -2355,6 +2417,8 @@ private:
                 std::memcpy(&order.replace, packet.data(), std::min(packet.size(), sizeof order.replace));   // as much of it as arrived
                 order.pending = static_cast<char>('U');
                 auto ipc = to_ouch_replace_order(m, order);
+                if (routed_) { ipc.extended_close.set(static_cast<std::remove_cvref_t<decltype(ipc.extended_close.get().value())>>('Y')); }   // an order come over the router
+                if (clients_.at(client)->unextended) { ipc.extended_close.set(static_cast<std::remove_cvref_t<decltype(ipc.extended_close.get().value())>>('N')); }   // its port keeps its LOC Orders out of the Extended Trading Close
                 if (clients_.at(client)->withdraws) withdrawn(ipc);   // its port has a post-only order canceled rather than repriced
                 protect(ipc, clients_.at(client)->protection_percent, clients_.at(client)->protection_amount);   // its port's limit on how far through the book's best opposite price it is priced
                 const long double priced = (ipc.price.get().has_value() ? static_cast<long double>(ipc.price.get().value()) : listing_luld_reference(trimmed_symbol(replaced.entered.symbol.get().value())));   // what its open shares are valued at by its client's exposure
@@ -2439,6 +2503,11 @@ private:
         response.fields.appendage_length.set(static_cast<std::remove_cvref_t<decltype(response.fields.appendage_length.get().value())>>(size));
         response.header.packet_length.set(static_cast<std::remove_cvref_t<decltype(response.header.packet_length.get().value())>>(response.header.packet_length.get().value() + size));
         respond(response);
+    }
+
+    // The clients whose port keeps its LOC Orders out of the Extended Trading Close, as the venue declares them.
+    static bool unextending(std::string_view username) {
+        return username == "FIXOPT";
     }
 
     // The clients whose port has a post-only order that would lock what the book shows canceled rather
@@ -2768,6 +2837,7 @@ private:
     std::vector<std::string> again_;   // the engine events its journal held, until the engine has made each again
     std::size_t made_again_ = 0;   // how many of them it has made again
     bool differed_ = false;   // has one made again differed from the one it took
+    bool routed_ = false;   // do its clients' orders come over an order router
 };
 
 }

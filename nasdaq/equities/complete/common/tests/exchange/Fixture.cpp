@@ -9,10 +9,10 @@
 
 // The exchange tests of Nasdaq.NsmEquities.Equities.MatchingEngine, as Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification publishes them, run on Nasdaq.NsmEquities.Equities.Complete.Exchange: each
 // a series of messages that set the venue's state and check what it says, written from the evidence it quotes.
-// Compiled against Nasdaq.NsmEquities.Equities.MatchingEngine (sha256:15d4a3a6), Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:3c4bc8af), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:926f26e4), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:9f47ade7), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:094d07a9), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:19ce1124), NsmEquities.Ipc.Transforms (sha256:99132ef1), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:8d4fe724), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:0ee9eedd).
-// Then the tests of Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:3c4bc8af), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:926f26e4), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:9f47ade7), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:094d07a9), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:99132ef1), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:8d4fe724), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:0ee9eedd).
-// Then the tests of Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:3c4bc8af), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:926f26e4), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:9f47ade7), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:094d07a9), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:99132ef1), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:8d4fe724), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.OrderEntry.Fix.v4.2 (sha256:eff48ddd).
-// Then the tests of Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, as Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:3c4bc8af), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:926f26e4), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:9f47ade7), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:094d07a9), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:99132ef1), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:8d4fe724), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:19ce1124), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:0ee9eedd).
+// Compiled against Nasdaq.NsmEquities.Equities.MatchingEngine (sha256:fcfdf134), Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:158be80f), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:df18c429), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:b02d0d9f), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:1171042c), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:e00af4a6), NsmEquities.Ipc.Transforms (sha256:5f5f4f90), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:02d122dc), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:1af8b96e).
+// Then the tests of Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:158be80f), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:df18c429), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:b02d0d9f), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:1171042c), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:5f5f4f90), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:02d122dc), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:1af8b96e).
+// Then the tests of Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:158be80f), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:df18c429), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:b02d0d9f), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:1171042c), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:5f5f4f90), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:02d122dc), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.OrderEntry.Fix.v4.2 (sha256:a1b76ee9).
+// Then the tests of Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, as Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:158be80f), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:df18c429), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:b02d0d9f), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:1171042c), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:5f5f4f90), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:02d122dc), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:e00af4a6), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:1af8b96e).
 // Each is written in the file of its family (EquitiesMatchingEngine1.cpp, EquitiesMatchingEngine2.cpp, EquitiesMatchingEngine3.cpp, EquitiesMatchingEngine4.cpp, EquitiesMatchingEngine5.cpp, OuchGateway1.cpp, OuchGateway2.cpp, FixGateway1.cpp, FixGateway2.cpp, FixGateway3.cpp, TotalViewFeed.cpp), compiled apart from the venue.
 
 namespace {
@@ -45,45 +45,102 @@ struct Handed {
 // front of it for each account the tests speak as, and each feed's transforms after it. Every event the engine says
 // goes to each gateway, to each feed and to what the test heard. The test is handed what it heard, a way to send a
 // message on the Ipc as the venue's components do, and the gateways.
-void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::fix::Gateway<std::function<void(const char*, std::size_t)>>&)>& test) {
+void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, Joined<sim::orderentry::fix::Gateway<>, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>>&, Joined<sim::orderentry::fix::Gateway<>, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>>&)>& test) {
     Heard heard;
     std::function<void(const char*, std::size_t)> to_engine;
-    // MAKER1's gateway, 1 of 3: it numbers its orders apart from the others', and is told every event it answers, as its component is.
+    // MAKER1's gateway, 1 of 5: it numbers its orders apart from the others', and is told every event it answers, as its component is.
     std::function<void(const char*, std::size_t)> ouch_maker1_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
-    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_maker1(ouch_maker1_emit, 1, 3);
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_maker1(ouch_maker1_emit, 1, 5);
     ouch_maker1.allow("MAKER1", "maker10000");
     ouch_maker1.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_ouch_maker1 = [&](const auto& event) { if constexpr (requires { ouch_maker1.on_event(event); }) { ouch_maker1.on_event(event); } };
     sim::IpcEventServer ouch_maker1_events(tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1);
 
-    // TAKER1's gateway, 2 of 3: it numbers its orders apart from the others', and is told every event it answers, as its component is.
+    // TAKER1's gateway, 2 of 5: it numbers its orders apart from the others', and is told every event it answers, as its component is.
     std::function<void(const char*, std::size_t)> ouch_taker1_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
-    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_taker1(ouch_taker1_emit, 2, 3);
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_taker1(ouch_taker1_emit, 2, 5);
     ouch_taker1.allow("TAKER1", "taker10000");
     ouch_taker1.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_ouch_taker1 = [&](const auto& event) { if constexpr (requires { ouch_taker1.on_event(event); }) { ouch_taker1.on_event(event); } };
     sim::IpcEventServer ouch_taker1_events(tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1);
 
-    // RISKST's gateway, 3 of 3: it numbers its orders apart from the others', and is told every event it answers, as its component is.
+    // RISKST's gateway, 3 of 5: it numbers its orders apart from the others', and is told every event it answers, as its component is.
     std::function<void(const char*, std::size_t)> ouch_riskst_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
-    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_riskst(ouch_riskst_emit, 3, 3);
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_riskst(ouch_riskst_emit, 3, 5);
     ouch_riskst.allow("RISKST", "riskst0000");
     ouch_riskst.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_ouch_riskst = [&](const auto& event) { if constexpr (requires { ouch_riskst.on_event(event); }) { ouch_riskst.on_event(event); } };
     sim::IpcEventServer ouch_riskst_events(tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst);
 
-    // gatewayfixmaker: the venue's Fix gateway, as its deployments make it, each client naming it allowed on it.
-    auto gatewayfixmaker_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
-    sim::orderentry::fix::Gateway<std::function<void(const char*, std::size_t)>> gatewayfixmaker(gatewayfixmaker_emit, 7, 8);
-    gatewayfixmaker.allow("TAKER1", "taker10000");
-    gatewayfixmaker.allow("ASKER1", "asker10000");
-    gatewayfixmaker.allow("FIXMKR", "fixmkr0000");
-    gatewayfixmaker.allow("FIXETC", "fixetc0000");
-    gatewayfixmaker.allow("FIXOPT", "fixopt0000");
-    gatewayfixmaker.allow("FIXRSK", "fixrsk0000");
-    gatewayfixmaker.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
-    auto tell_gatewayfixmaker = [&](const auto& event) { if constexpr (requires { gatewayfixmaker.on_event(event); }) { gatewayfixmaker.on_event(event); } };
-    sim::IpcEventServer gatewayfixmaker_events(tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker, tell_gatewayfixmaker);
+    // DEFLT1's gateway, 4 of 5: it numbers its orders apart from the others', and is told every event it answers, as its component is.
+    std::function<void(const char*, std::size_t)> ouch_deflt1_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_deflt1(ouch_deflt1_emit, 4, 5);
+    ouch_deflt1.allow("DEFLT1", "deflt10000");
+    ouch_deflt1.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
+    auto tell_ouch_deflt1 = [&](const auto& event) { if constexpr (requires { ouch_deflt1.on_event(event); }) { ouch_deflt1.on_event(event); } };
+    sim::IpcEventServer ouch_deflt1_events(tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1);
+
+    // DEFLT2's gateway, 5 of 5: it numbers its orders apart from the others', and is told every event it answers, as its component is.
+    std::function<void(const char*, std::size_t)> ouch_deflt2_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> ouch_deflt2(ouch_deflt2_emit, 5, 5);
+    ouch_deflt2.allow("DEFLT2", "deflt20000");
+    ouch_deflt2.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
+    auto tell_ouch_deflt2 = [&](const auto& event) { if constexpr (requires { ouch_deflt2.on_event(event); }) { ouch_deflt2.on_event(event); } };
+    sim::IpcEventServer ouch_deflt2_events(tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2);
+
+    // gatewayfixmakerorders: the venue's Ouch gateway, as its deployments make it, each client naming it allowed on it.
+    auto gatewayfixmakerorders_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> gatewayfixmakerorders(gatewayfixmakerorders_emit, 7, 8);
+    gatewayfixmakerorders.allow("TAKER1", "taker10000");
+    gatewayfixmakerorders.allow("ASKER1", "asker10000");
+    gatewayfixmakerorders.allow("FIXMKR", "fixmkr0000");
+    gatewayfixmakerorders.allow("DEFLT1", "deflt10000");
+    gatewayfixmakerorders.allow("DEFLT2", "deflt20000");
+    gatewayfixmakerorders.allow("FIXETC", "fixetc0000");
+    gatewayfixmakerorders.allow("FIXOPT", "fixopt0000");
+    gatewayfixmakerorders.allow("FIXRSK", "fixrsk0000");
+    gatewayfixmakerorders.routed();   // its clients' orders come over an order router
+    gatewayfixmakerorders.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
+    auto tell_gatewayfixmakerorders = [&](const auto& event) { if constexpr (requires { gatewayfixmakerorders.on_event(event); }) { gatewayfixmakerorders.on_event(event); } };
+    sim::IpcEventServer gatewayfixmakerorders_events(tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders);
+
+    // gatewayfixtakerorders: the venue's Ouch gateway, as its deployments make it, each client naming it allowed on it.
+    auto gatewayfixtakerorders_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>> gatewayfixtakerorders(gatewayfixtakerorders_emit, 8, 8);
+    gatewayfixtakerorders.allow("FIXTKR", "fixtkr0000");
+    gatewayfixtakerorders.routed();   // its clients' orders come over an order router
+    gatewayfixtakerorders.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
+    auto tell_gatewayfixtakerorders = [&](const auto& event) { if constexpr (requires { gatewayfixtakerorders.on_event(event); }) { gatewayfixtakerorders.on_event(event); } };
+    sim::IpcEventServer gatewayfixtakerorders_events(tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders);
+
+    // gatewayfixmaker: the venue's Fix order router, as its deployments make it, entering its clients' orders at gatewayfixmakerorders.
+    sim::Wire gatewayfixmaker_line("gatewayfixmaker", "gatewayfixmakerorders");
+    const Kept gatewayfixmaker_kept{ (std::filesystem::temp_directory_path() / ("exchange_tests_gatewayfixmaker." + std::to_string(::getpid()))).string() };
+    const auto gatewayfixmaker_made = [&] {
+        auto made = std::make_unique<sim::orderentry::fix::Gateway<>>([&](std::size_t client) { return gatewayfixmaker_line.dial(client); }, [&](std::size_t client) { gatewayfixmaker_line.hang(client); }, 1, 2);
+        made->allow("TAKER1", "taker10000");
+        made->allow("ASKER1", "asker10000");
+        made->allow("FIXMKR", "fixmkr0000");
+        made->allow("DEFLT1", "deflt10000");
+        made->allow("DEFLT2", "deflt20000");
+        made->allow("FIXETC", "fixetc0000");
+        made->allow("FIXOPT", "fixopt0000");
+        made->allow("FIXRSK", "fixrsk0000");
+        made->journal(gatewayfixmaker_kept.path);
+        return made;
+    };
+    Joined<sim::orderentry::fix::Gateway<>, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>> gatewayfixmaker{ gatewayfixmaker_made(), gatewayfixmaker_line, gatewayfixmakerorders, gatewayfixmaker_made };
+
+    // gatewayfixtaker: the venue's Fix order router, as its deployments make it, entering its clients' orders at gatewayfixtakerorders.
+    sim::Wire gatewayfixtaker_line("gatewayfixtaker", "gatewayfixtakerorders");
+    const Kept gatewayfixtaker_kept{ (std::filesystem::temp_directory_path() / ("exchange_tests_gatewayfixtaker." + std::to_string(::getpid()))).string() };
+    const auto gatewayfixtaker_made = [&] {
+        auto made = std::make_unique<sim::orderentry::fix::Gateway<>>([&](std::size_t client) { return gatewayfixtaker_line.dial(client); }, [&](std::size_t client) { gatewayfixtaker_line.hang(client); }, 2, 2);
+        made->allow("FIXTKR", "fixtkr0000");
+        made->journal(gatewayfixtaker_kept.path);
+        return made;
+    };
+    Joined<sim::orderentry::fix::Gateway<>, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>> gatewayfixtaker{ gatewayfixtaker_made(), gatewayfixtaker_line, gatewayfixtakerorders, gatewayfixtaker_made };
 
     // TotalView: its transforms, as its component runs them, publishing into what the test heard.
     Published totalview{ heard.totalview };
@@ -423,7 +480,10 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
         ouch_maker1_events.on_message(std::string_view(b, n));
         ouch_taker1_events.on_message(std::string_view(b, n));
         ouch_riskst_events.on_message(std::string_view(b, n));
-        gatewayfixmaker_events.on_message(std::string_view(b, n));
+        ouch_deflt1_events.on_message(std::string_view(b, n));
+        ouch_deflt2_events.on_message(std::string_view(b, n));
+        gatewayfixmakerorders_events.on_message(std::string_view(b, n));
+        gatewayfixtakerorders_events.on_message(std::string_view(b, n));
         totalview_events.on_message(std::string_view(b, n));
     };
     std::atomic<std::uint64_t> trades{0};
@@ -431,6 +491,6 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     to_engine = [&](const char* b, std::size_t n) { Handed handed{ std::string_view(b, n) }; engine.step(handed); };
     const Sender send{ to_engine };
 
-    test(heard, send, ouch_maker1, ouch_taker1, ouch_riskst, gatewayfixmaker);
+    test(heard, send, ouch_maker1, ouch_taker1, ouch_riskst, ouch_deflt1, ouch_deflt2, gatewayfixmaker, gatewayfixtaker);
 }
 

@@ -38,7 +38,7 @@ public:
         if (journal_ && !carried_) return carry_on();
         bool worked = false;
         ((worked = take(inbound) || worked), ...);
-        if (journal_) journal_->flush();
+        say();
         return worked;
     }
 
@@ -62,6 +62,25 @@ private:
         return true;
     }
 
+    // What it put in order, for its engine: kept first where it keeps a journal, and held until the pass's is with the
+    // system (say); handed on at once where it keeps none.
+    void hand() {
+        if (!journal_) {
+            emit_(frame_.data(), frame_.size());
+            return;
+        }
+        journal_->write(frame_.data(), frame_.size());
+        unsaid_.hold(0, frame_.data(), frame_.size());
+    }
+
+    // The pass's journal handed to the system, then what it holds to the engine: the engine never reads a place the
+    // journal does not hold, so one killed at any moment and started again gives no place twice.
+    void say() {
+        if (!journal_) return;
+        journal_->flush();
+        unsaid_.say([this](std::size_t, const char* frame, std::size_t length) { emit_(frame, length); });
+    }
+
     template <typename Inbound>
     bool take(Inbound& inbound) {
         return inbound.read([this](std::string_view message) {
@@ -75,13 +94,11 @@ private:
             if (!sim::stamp_sequence(frame_.data(), frame_.size(), sequence_ + 1, sim::send_time_nanos())) {
                 // A frame of no kind an engine is sent: handed on as it is, and said so.
                 std::printf("UNSEQUENCED frame of kind '%c' handed to the engine as it is\n", message.size() > 2 ? message[2] : '?');
-                if (journal_) journal_->write(frame_.data(), frame_.size());
-                emit_(frame_.data(), frame_.size());
+                hand();
                 return;
             }
             ++sequence_;
-            if (journal_) journal_->write(frame_.data(), frame_.size());
-            emit_(frame_.data(), frame_.size());
+            hand();
         });
     }
 
@@ -89,6 +106,7 @@ private:
     std::string   frame_;          // the message being stamped, kept so it costs no allocation once grown
     std::uint64_t sequence_ = 0;   // the last place it gave
     std::optional<sim::restart::Journal> journal_;   // where a served venue keeps what it hands its engine
+    sim::restart::Unsaid unsaid_;    // what the pass put in order, until its journal is with the system
     bool          carried_ = false;  // the day its journal held is handed on
     std::size_t   asked_again_ = 0;  // changes of phase in the journal, which the day started again asks for again
 };

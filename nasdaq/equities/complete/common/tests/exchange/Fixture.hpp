@@ -4,9 +4,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <unistd.h>
+#include <utility>
 #include <vector>
 #include "protocols/ipc/IpcBus.hpp"
 #include "protocols/orderentry/Gateway.hpp"
@@ -15,6 +21,8 @@
 #include "protocols/orderentry/fix/Gateway.hpp"
 #include "protocols/orderentry/fix/FixInitiator.hpp"
 #include "external/orderentry-fix/v4.2/FixText.hpp"
+#include "protocols/orderentry/Gateway.hpp"
+#include "run/Wire.hpp"
 #include "external/orders-ouch/v5.0/messages/application/EnterOrderMessage.hpp"
 #include "external/orders-ouch/v5.0/messages/application/RejectedOrderMessage.hpp"
 #include "external/orders-ouch/v5.0/messages/application/OrderAcceptedMessage.hpp"
@@ -29,6 +37,7 @@
 #include "external/orders-ouch/v5.0/messages/application/DisableOrderEntryResponseMessage.hpp"
 #include "external/orders-ouch/v5.0/messages/application/EnableOrderEntryRequestMessage.hpp"
 #include "external/orders-ouch/v5.0/messages/application/EnableOrderEntryResponseMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/AiqCanceledMessage.hpp"
 #include "external/orders-ouch/v5.0/messages/session/UnsequencedDataPacket.hpp"
 #include "external/orders-ouch/v5.0/messages/session/SequencedDataPacket.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/AddOrderNoMpidAttributionMessage.hpp"
@@ -97,6 +106,69 @@ inline bool fix_said(std::string_view got, std::string_view want) {
     return number(got, a) && number(want, b) && a == b;
 }
 
+// An order router the tests' clients log on at, and the gateway it enters their orders at, joined as one process joins
+// them: what either writes the other is read before a test goes on, and never inside the call that wrote it. The router
+// may be stopped part way through a test, and made again as it was first made; until it is stopped, its line may lose what
+// it writes its gateway, or what it is answered.
+template <typename Router, typename Gateway>
+struct Joined {
+    std::unique_ptr<Router>                  router;
+    sim::Wire&                               line;
+    Gateway&                                 gateway;
+    std::function<std::unique_ptr<Router>()> made;
+    bool loses_requests = false;
+    bool loses_answers  = false;
+
+    template <typename Reply>
+    std::size_t connect(Reply&& reply) { return router->connect(std::forward<Reply>(reply)); }
+    void on_bytes(const std::size_t client, const char* bytes, const std::size_t length) { router->on_bytes(client, bytes, length); settle(); }
+    void disconnect(const std::size_t client) { router->disconnect(client); settle(); }
+    bool ended(const std::size_t client) const { return router->ended(client); }
+
+    // Stopped as a process killed is: what it held is gone, and so are its connections.
+    void stop() {
+        router.reset();
+        line.hang();
+        loses_requests = loses_answers = false;
+        settle();
+    }
+
+    void start() { router = made(); settle(); }
+
+    void settle() {
+        const auto lost = [](std::string_view) {};
+        for (bool worked = true; worked; ) {
+            worked = loses_answers ? line.answered.read(lost) : router && line.poll(*router);
+            worked = (loses_requests ? line.asked.read(lost) : line.serve(gateway)) || worked;
+        }
+    }
+};
+
+// The journal a gateway keeps in a test, taken away before it and after it.
+struct Kept {
+    std::string path;
+
+    explicit Kept(std::string at) : path(std::move(at)) { std::filesystem::remove(path); }
+    ~Kept() { std::error_code failed; std::filesystem::remove(path, failed); }
+    Kept(const Kept&)            = delete;
+    Kept& operator=(const Kept&) = delete;
+};
+
+// What a FIX message states, its number included, without what its being sent again changes: when it was sent, that it may
+// be a duplicate, and so its length and checksum (52, 122, 43, 9, 10).
+inline std::string fix_stated(std::string_view text) {
+    std::string stated;
+    while (!text.empty()) {
+        const auto field = text.substr(0, text.find('\x01') + 1);
+        if (field.empty()) { break; }
+        text.remove_prefix(field.size());
+        const auto tag = std::strtoul(std::string(field).c_str(), nullptr, 10);
+        if (tag == 9 || tag == 10 || tag == 43 || tag == 52 || tag == 122) { continue; }
+        stated.append(field.substr(0, field.size() - 1)).push_back('|');
+    }
+    return stated;
+}
+
 // The venue a test runs on, built afresh for each by the fixture (Fixture.cpp), the one file compiling it: the test is
 // handed what it heard, how to send on the Ipc, and each gateway.
-void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::fix::Gateway<std::function<void(const char*, std::size_t)>>&)>& test);
+void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>&, Joined<sim::orderentry::fix::Gateway<>, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>>&, Joined<sim::orderentry::fix::Gateway<>, sim::orderentry::Gateway<std::function<void(const char*, std::size_t)>>>&)>& test);

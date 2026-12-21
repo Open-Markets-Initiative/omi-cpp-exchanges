@@ -24,8 +24,10 @@ digraph nasdaq {
         gatewayrequests [label = "gatewayrequests\norder entry"];
         gatewaymakersecond [label = "gatewaymakersecond\norder entry"];
         gatewaytakersecond [label = "gatewaytakersecond\norder entry"];
-        gatewayfixmaker [label = "gatewayfixmaker\norder entry"];
-        gatewayfixtaker [label = "gatewayfixtaker\norder entry"];
+        gatewayfixmaker [label = "gatewayfixmaker\norder router"];
+        gatewayfixtaker [label = "gatewayfixtaker\norder router"];
+        gatewayfixmakerorders [label = "gatewayfixmakerorders\norder entry"];
+        gatewayfixtakerorders [label = "gatewayfixtakerorders\norder entry"];
     }
     subgraph cluster_matching {
         label = "matching";
@@ -72,6 +74,8 @@ digraph nasdaq {
     participants -> gatewaytakersecond [label = "Orders Ouch v5.0 Tcp", dir = both];
     participants -> gatewayfixmaker [label = "OrderEntry Fix v4.2 Tcp", dir = both];
     participants -> gatewayfixtaker [label = "OrderEntry Fix v4.2 Tcp", dir = both];
+    participants -> gatewayfixmakerorders [label = "Orders Ouch v5.0 Tcp", dir = both];
+    participants -> gatewayfixtakerorders [label = "Orders Ouch v5.0 Tcp", dir = both];
     totalview -> marketdata [label = "TotalView Itch v5.0.2026 Udp"];
     glimpse -> marketdata [label = "TotalView Glimpse v5.0.2026 Tcp"];
     totalviewtcp -> marketdata [label = "TotalView Itch v5.0.2026 Tcp"];
@@ -90,10 +94,10 @@ digraph nasdaq {
     gatewaymakersecond -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
     gatewaytakersecond -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
     gatewaytakersecond -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
-    gatewayfixmaker -> sequencera [label = "CompleteFixGatewayInboundSequencer Ipc v2026 Tcp"];
-    gatewayfixmaker -> sequencerb [label = "CompleteFixGatewayInboundSequencer Ipc v2026 Tcp"];
-    gatewayfixtaker -> sequencera [label = "CompleteFixGatewayInboundSequencer Ipc v2026 Tcp"];
-    gatewayfixtaker -> sequencerb [label = "CompleteFixGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayfixmakerorders -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayfixmakerorders -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayfixtakerorders -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
+    gatewayfixtakerorders -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
     operations -> outbound [label = "CompleteMarketOperationsOutboundSequencer Ipc v2026 Tcp"];
     store -> sequencera [label = "CompleteInstrumentsStoreInboundSequencer Ipc v2026 Tcp"];
     store -> sequencerb [label = "CompleteInstrumentsStoreInboundSequencer Ipc v2026 Tcp"];
@@ -113,9 +117,11 @@ digraph nasdaq {
     outbound -> gatewayrequests [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
     outbound -> gatewaymakersecond [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
     outbound -> gatewaytakersecond [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
-    outbound -> gatewayfixmaker [label = "CompleteOutboundSequencerFixGateway Ipc v2026 Tcp"];
-    outbound -> gatewayfixtaker [label = "CompleteOutboundSequencerFixGateway Ipc v2026 Tcp"];
+    outbound -> gatewayfixmakerorders [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
+    outbound -> gatewayfixtakerorders [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
     outbound -> totalview [label = "CompleteOutboundSequencerTotalViewFeed Ipc v2026 Tcp"];
     totalview -> glimpse [label = "TotalView Itch v5.0.2026 Tcp"];
     totalview -> totalviewtcp [label = "TotalView Itch v5.0.2026 Tcp"];
+    gatewayfixmaker -> gatewayfixmakerorders [label = "Orders Ouch v5.0 Tcp", dir = both];
+    gatewayfixtaker -> gatewayfixtakerorders [label = "Orders Ouch v5.0 Tcp", dir = both];
 }

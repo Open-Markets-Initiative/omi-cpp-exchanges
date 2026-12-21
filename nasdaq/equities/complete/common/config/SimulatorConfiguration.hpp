@@ -28,6 +28,10 @@ struct RuntimeConfig {
     unsigned short gatewaytakersecond_port;
     unsigned short gatewayfixmaker_port;
     unsigned short gatewayfixtaker_port;
+    unsigned short gatewayfixmakerorders_port;
+    unsigned short gatewayfixtakerorders_port;
+    std::string gatewayfixmaker_target;   // where gatewayfixmakerorders is, which gatewayfixmaker dials for each of its clients
+    std::string gatewayfixtaker_target;   // where gatewayfixtakerorders is, which gatewayfixtaker dials for each of its clients
     Endpoint totalview_feed;
     std::string glimpse_replay_host;   // the interface its clients dial
     unsigned short glimpse_replay_port;
@@ -46,10 +50,10 @@ struct RuntimeConfig {
     Endpoint to_sequencerb_gatewaymakersecond_link;
     Endpoint to_sequencera_gatewaytakersecond_link;
     Endpoint to_sequencerb_gatewaytakersecond_link;
-    Endpoint to_sequencera_gatewayfixmaker_link;
-    Endpoint to_sequencerb_gatewayfixmaker_link;
-    Endpoint to_sequencera_gatewayfixtaker_link;
-    Endpoint to_sequencerb_gatewayfixtaker_link;
+    Endpoint to_sequencera_gatewayfixmakerorders_link;
+    Endpoint to_sequencerb_gatewayfixmakerorders_link;
+    Endpoint to_sequencera_gatewayfixtakerorders_link;
+    Endpoint to_sequencerb_gatewayfixtakerorders_link;
     Endpoint from_operations_outbound_link;
     Endpoint from_storea_link;
     Endpoint from_storeb_link;
@@ -65,8 +69,8 @@ struct RuntimeConfig {
     Endpoint to_clients_gatewayrequests_link;
     Endpoint to_clients_gatewaymakersecond_link;
     Endpoint to_clients_gatewaytakersecond_link;
-    Endpoint to_clients_gatewayfixmaker_link;
-    Endpoint to_clients_gatewayfixtaker_link;
+    Endpoint to_clients_gatewayfixmakerorders_link;
+    Endpoint to_clients_gatewayfixtakerorders_link;
     Endpoint to_totalview_link;
     Endpoint to_glimpse_link;
     Endpoint to_totalviewtcp_link;
@@ -275,12 +279,16 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("gateway-takersecond.port", po::value<unsigned short>(&c.gatewaytakersecond_port)->default_value(15116))
         ("gateway-fixmaker.port", po::value<unsigned short>(&c.gatewayfixmaker_port)->default_value(15117))
         ("gateway-fixtaker.port", po::value<unsigned short>(&c.gatewayfixtaker_port)->default_value(15118))
+        ("gateway-fixmakerorders.port", po::value<unsigned short>(&c.gatewayfixmakerorders_port)->default_value(15119))
+        ("gateway-fixtakerorders.port", po::value<unsigned short>(&c.gatewayfixtakerorders_port)->default_value(15120))
         ("feed-totalview.group", po::value<std::string>(&c.totalview_feed.host)->default_value("233.54.12.112"))
         ("feed-totalview.port", po::value<unsigned short>(&c.totalview_feed.port)->default_value(26478))
         ("replay-glimpse.host", po::value<std::string>(&c.glimpse_replay_host)->default_value("127.0.0.1"))
         ("replay-glimpse.port", po::value<unsigned short>(&c.glimpse_replay_port)->default_value(15102))
         ("replay-totalviewtcp.host", po::value<std::string>(&c.totalviewtcp_replay_host)->default_value("127.0.0.1"))
         ("replay-totalviewtcp.port", po::value<unsigned short>(&c.totalviewtcp_replay_port)->default_value(15103))
+        ("target-gatewayfixmaker.host", po::value<std::string>(&c.gatewayfixmaker_target)->default_value("gatewayfixmakerorders"))
+        ("target-gatewayfixtaker.host", po::value<std::string>(&c.gatewayfixtaker_target)->default_value("gatewayfixtakerorders"))
         ("link-to_sequencera_gatewaymakerbasic.host", po::value<std::string>(&c.to_sequencera_gatewaymakerbasic_link.host)->default_value("sequencera"))
         ("link-to_sequencera_gatewaymakerbasic.port", po::value<unsigned short>(&c.to_sequencera_gatewaymakerbasic_link.port)->default_value(19000))
         ("link-to_sequencerb_gatewaymakerbasic.host", po::value<std::string>(&c.to_sequencerb_gatewaymakerbasic_link.host)->default_value("sequencerb"))
@@ -305,14 +313,14 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("link-to_sequencera_gatewaytakersecond.port", po::value<unsigned short>(&c.to_sequencera_gatewaytakersecond_link.port)->default_value(19010))
         ("link-to_sequencerb_gatewaytakersecond.host", po::value<std::string>(&c.to_sequencerb_gatewaytakersecond_link.host)->default_value("sequencerb"))
         ("link-to_sequencerb_gatewaytakersecond.port", po::value<unsigned short>(&c.to_sequencerb_gatewaytakersecond_link.port)->default_value(19011))
-        ("link-to_sequencera_gatewayfixmaker.host", po::value<std::string>(&c.to_sequencera_gatewayfixmaker_link.host)->default_value("sequencera"))
-        ("link-to_sequencera_gatewayfixmaker.port", po::value<unsigned short>(&c.to_sequencera_gatewayfixmaker_link.port)->default_value(19012))
-        ("link-to_sequencerb_gatewayfixmaker.host", po::value<std::string>(&c.to_sequencerb_gatewayfixmaker_link.host)->default_value("sequencerb"))
-        ("link-to_sequencerb_gatewayfixmaker.port", po::value<unsigned short>(&c.to_sequencerb_gatewayfixmaker_link.port)->default_value(19013))
-        ("link-to_sequencera_gatewayfixtaker.host", po::value<std::string>(&c.to_sequencera_gatewayfixtaker_link.host)->default_value("sequencera"))
-        ("link-to_sequencera_gatewayfixtaker.port", po::value<unsigned short>(&c.to_sequencera_gatewayfixtaker_link.port)->default_value(19014))
-        ("link-to_sequencerb_gatewayfixtaker.host", po::value<std::string>(&c.to_sequencerb_gatewayfixtaker_link.host)->default_value("sequencerb"))
-        ("link-to_sequencerb_gatewayfixtaker.port", po::value<unsigned short>(&c.to_sequencerb_gatewayfixtaker_link.port)->default_value(19015))
+        ("link-to_sequencera_gatewayfixmakerorders.host", po::value<std::string>(&c.to_sequencera_gatewayfixmakerorders_link.host)->default_value("sequencera"))
+        ("link-to_sequencera_gatewayfixmakerorders.port", po::value<unsigned short>(&c.to_sequencera_gatewayfixmakerorders_link.port)->default_value(19012))
+        ("link-to_sequencerb_gatewayfixmakerorders.host", po::value<std::string>(&c.to_sequencerb_gatewayfixmakerorders_link.host)->default_value("sequencerb"))
+        ("link-to_sequencerb_gatewayfixmakerorders.port", po::value<unsigned short>(&c.to_sequencerb_gatewayfixmakerorders_link.port)->default_value(19013))
+        ("link-to_sequencera_gatewayfixtakerorders.host", po::value<std::string>(&c.to_sequencera_gatewayfixtakerorders_link.host)->default_value("sequencera"))
+        ("link-to_sequencera_gatewayfixtakerorders.port", po::value<unsigned short>(&c.to_sequencera_gatewayfixtakerorders_link.port)->default_value(19014))
+        ("link-to_sequencerb_gatewayfixtakerorders.host", po::value<std::string>(&c.to_sequencerb_gatewayfixtakerorders_link.host)->default_value("sequencerb"))
+        ("link-to_sequencerb_gatewayfixtakerorders.port", po::value<unsigned short>(&c.to_sequencerb_gatewayfixtakerorders_link.port)->default_value(19015))
         ("link-from_operations_outbound.host", po::value<std::string>(&c.from_operations_outbound_link.host)->default_value("outbound"))
         ("link-from_operations_outbound.port", po::value<unsigned short>(&c.from_operations_outbound_link.port)->default_value(19016))
         ("link-from_storea.host", po::value<std::string>(&c.from_storea_link.host)->default_value("sequencera"))
@@ -343,10 +351,10 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("link-to_clients_gatewaymakersecond.port", po::value<unsigned short>(&c.to_clients_gatewaymakersecond_link.port)->default_value(19029))
         ("link-to_clients_gatewaytakersecond.host", po::value<std::string>(&c.to_clients_gatewaytakersecond_link.host)->default_value("gatewaytakersecond"))
         ("link-to_clients_gatewaytakersecond.port", po::value<unsigned short>(&c.to_clients_gatewaytakersecond_link.port)->default_value(19030))
-        ("link-to_clients_gatewayfixmaker.host", po::value<std::string>(&c.to_clients_gatewayfixmaker_link.host)->default_value("gatewayfixmaker"))
-        ("link-to_clients_gatewayfixmaker.port", po::value<unsigned short>(&c.to_clients_gatewayfixmaker_link.port)->default_value(19031))
-        ("link-to_clients_gatewayfixtaker.host", po::value<std::string>(&c.to_clients_gatewayfixtaker_link.host)->default_value("gatewayfixtaker"))
-        ("link-to_clients_gatewayfixtaker.port", po::value<unsigned short>(&c.to_clients_gatewayfixtaker_link.port)->default_value(19032))
+        ("link-to_clients_gatewayfixmakerorders.host", po::value<std::string>(&c.to_clients_gatewayfixmakerorders_link.host)->default_value("gatewayfixmakerorders"))
+        ("link-to_clients_gatewayfixmakerorders.port", po::value<unsigned short>(&c.to_clients_gatewayfixmakerorders_link.port)->default_value(19031))
+        ("link-to_clients_gatewayfixtakerorders.host", po::value<std::string>(&c.to_clients_gatewayfixtakerorders_link.host)->default_value("gatewayfixtakerorders"))
+        ("link-to_clients_gatewayfixtakerorders.port", po::value<unsigned short>(&c.to_clients_gatewayfixtakerorders_link.port)->default_value(19032))
         ("link-to_totalview.host", po::value<std::string>(&c.to_totalview_link.host)->default_value("totalview"))
         ("link-to_totalview.port", po::value<unsigned short>(&c.to_totalview_link.port)->default_value(19033))
         ("link-to_glimpse.host", po::value<std::string>(&c.to_glimpse_link.host)->default_value("glimpse"))

@@ -58,6 +58,8 @@ struct Runner {
         totalviewtcp.allow("TAKER2", "taker20000");
         totalviewtcp.allow("FIXMKR", "fixmkr0000");
         totalviewtcp.allow("FIXTKR", "fixtkr0000");
+        totalviewtcp.allow("DEFLT1", "deflt10000");
+        totalviewtcp.allow("DEFLT2", "deflt20000");
         totalviewtcp.allow("RISKST", "riskst0000");
         totalviewtcp.allow("RSTRCT", "rstrct0000");
         totalviewtcp.allow("RATEDP", "ratedp0000");

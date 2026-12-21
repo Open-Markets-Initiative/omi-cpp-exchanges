@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocols/ipc/IpcBus.hpp"
+#include "restart/Restart.hpp"
 
 #include <array>
 #include <cstddef>
@@ -57,7 +58,7 @@ public:
     // What was written handed to the system: a process killed then loses none of it.
     void flush() {
         if (!unflushed_) return;
-        std::fflush(out_);
+        if (std::fflush(out_) != 0) throw std::runtime_error("cannot write the outbound journal " + path_);
         unflushed_ = false;
     }
 
@@ -99,15 +100,32 @@ public:
         if (passes_->held() > 0) std::printf("OUTBOUND carrying the day in %s on: %zu passes\n", passes_->path().c_str(), passes_->held());
     }
 
-    // What it has written handed to the system, once a pass of its loop is done.
-    void flush() {
-        if (passes_) passes_->flush();
+    // The order this pass of its loop passed on in handed to the system, then what it passed on told: nothing is told
+    // whose place its journal does not hold, so one killed at any moment and started again tells the day in one order.
+    void release() {
+        if (!passes_) return;
+        passes_->flush();
+        unsaid_.say([this](std::size_t to, const char* bytes, std::size_t length) {
+            if (to == 0) tell_(bytes, length);
+            else         broke_(to, bytes, length);
+        });
     }
 
     // The outbound stream's number: each message told the gateways and the feeds is numbered one past the last.
     std::uint64_t number() const { return told_; }
 
 private:
+    // A message for the gateways and the feeds, or for the sequencer of the engine at a place: held until the order it
+    // was passed on in is kept (release), or said at once where it keeps none.
+    void tell(const char* bytes, std::size_t length) {
+        if (passes_) unsaid_.hold(0, bytes, length);
+        else         tell_(bytes, length);
+    }
+    void ask(std::size_t engine, const char* bytes, std::size_t length) {
+        if (passes_) unsaid_.hold(engine, bytes, length);
+        else         broke_(engine, bytes, length);
+    }
+
     // The next pass the journal holds made again, once its engine has said it again: false until it has.
     bool again() {
         const std::size_t engine = passes_->engine(again_);
@@ -126,7 +144,7 @@ public:
     // An operator's adjustment of the schedule or change of phase, on the same link, is handed to every engine's sequencer, whose schedule it is.
     void asked(std::string_view bytes) {
         if (bytes.size() >= 3 && (bytes[2] == IpcType::WithdrawOrders || bytes[2] == IpcType::AdjustSchedule || bytes[2] == IpcType::MakeChange)) {
-            for (std::size_t engine = 1; engine <= sim::engines; ++engine) broke_(engine, bytes.data(), bytes.size());
+            for (std::size_t engine = 1; engine <= sim::engines; ++engine) ask(engine, bytes.data(), bytes.size());
             return;
         }
         if (bytes.size() < 3 + sizeof(ipc_ns::break_trade_message) || bytes[2] != IpcType::BreakTrade) return;
@@ -141,7 +159,7 @@ public:
         asking.timestamp.set(send_time_nanos());
         asking.execution_id.set(found->second.second);
         asking.break_reason.set(m->break_reason.get().value());
-        auto to = [this, engine = found->second.first](const char* b, std::size_t n) { broke_(engine, b, n); };
+        auto to = [this, engine = found->second.first](const char* b, std::size_t n) { ask(engine, b, n); };
         detail_ipc::emit_framed(to, IpcType::EngineBreakTrade, asking);
     }
 
@@ -260,7 +278,7 @@ private:
         if (frame.size() >= 3 + sizeof(ipc_ns::book_end_message) && frame[2] == IpcType::BookEnd) { ended(engine, std::move(frame)); return; }
         renumber(engine, frame);
         ++told_;
-        tell_(frame.data(), frame.size());
+        tell(frame.data(), frame.size());
     }
 
     // The venue's number of a match an engine numbered: the next the first time, the same each time after.
@@ -325,7 +343,7 @@ private:
         auto* folded = ipc_ns::book_end_message::parse(reinterpret_cast<std::byte*>(first.data()) + 3);
         folded->book_orders.set(static_cast<std::remove_cvref_t<decltype(folded->book_orders.get().value())>>(orders));
         ++told_;
-        tell_(first.data(), first.size());
+        tell(first.data(), first.size());
     }
 
     // A security's cross passed on whole, as the venue prints it: from an engine's first fill of an uncross, that engine's
@@ -355,6 +373,7 @@ private:
     std::array<std::deque<std::string>, sim::engines> held_;   // each engine's messages not yet passed on, in its order
     std::uint64_t passed_  = 0;   // the messages passed on
     std::optional<Passes> passes_;   // where a served venue keeps the order it passes on in
+    sim::restart::Unsaid unsaid_;   // what this pass of its loop passed on, until that order is with the system
     std::size_t   again_ = 0;      // the passes its journal held made again
     std::uint64_t told_    = 0;   // the messages told the gateways and the feeds
     std::uint64_t matched_ = 0;   // the venue's last number of a match

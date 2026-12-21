@@ -384,6 +384,9 @@ public:
                     attribution_of(m->attribution.get().value()),
                     static_cast<std::uint64_t>(m->self_match_group.get().value()),
                     static_cast<long long>(m->self_match_level.get().value()) == 'M' ? std::uint8_t{0} : static_cast<std::uint8_t>(m->self_match_level.get().value()),
+                    static_cast<std::uint64_t>(m->self_match_mpid.get().value()),
+                    static_cast<std::uint64_t>(m->self_match_organization.get().value()),
+                    static_cast<std::uint64_t>(m->self_match_affiliate.get().value()),
                     prevention_of(m->self_match_strategy.get().value()).value_or(matching::Prevention::None),
                     static_cast<char>(m->aiq_strategy.get().value()),
                 }; made.withdraws = static_cast<char>(m->post_only.get().value()) == 'C'; made.discretion = static_cast<std::int64_t>(m->discretion_price.get().value()); made.random = static_cast<std::uint64_t>(m->random_reserve.get().value()); made.imbalance_only = static_cast<char>(m->imbalance_only.get().value()) == 'Y'; made.protection_percent = static_cast<std::uint32_t>(m->protection_percent.get().value()); made.protection_amount = static_cast<std::int64_t>(m->protection_amount.get().value()); return made; }());
@@ -435,6 +438,9 @@ public:
                     attribution_of(m->attribution.get().value()),
                     static_cast<std::uint64_t>(m->self_match_group.get().value()),
                     static_cast<long long>(m->self_match_level.get().value()) == 'M' ? std::uint8_t{0} : static_cast<std::uint8_t>(m->self_match_level.get().value()),
+                    static_cast<std::uint64_t>(m->self_match_mpid.get().value()),
+                    static_cast<std::uint64_t>(m->self_match_organization.get().value()),
+                    static_cast<std::uint64_t>(m->self_match_affiliate.get().value()),
                     prevention_of(m->self_match_strategy.get().value()).value_or(matching::Prevention::None),
                     static_cast<char>(m->aiq_strategy.get().value()),
                 }; made.withdraws = static_cast<char>(m->post_only.get().value()) == 'C'; made.discretion = static_cast<std::int64_t>(m->discretion_price.get().value()); made.random = static_cast<std::uint64_t>(m->random_reserve.get().value()); made.imbalance_only = static_cast<char>(m->imbalance_only.get().value()) == 'Y'; made.protection_percent = static_cast<std::uint32_t>(m->protection_percent.get().value()); made.protection_amount = static_cast<std::int64_t>(m->protection_amount.get().value()); return made; }();

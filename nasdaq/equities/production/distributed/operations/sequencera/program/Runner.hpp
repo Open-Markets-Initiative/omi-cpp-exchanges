@@ -46,8 +46,8 @@ struct Runner {
         sim::IpcSocket to_sequencera_gatewayrequests("gatewayrequests -> sequencera", sim::IpcSocket::End::Reads, cfg.to_sequencera_gatewayrequests_link.host, cfg.to_sequencera_gatewayrequests_link.port);
         sim::IpcSocket to_sequencera_gatewaymakersecond("gatewaymakersecond -> sequencera", sim::IpcSocket::End::Reads, cfg.to_sequencera_gatewaymakersecond_link.host, cfg.to_sequencera_gatewaymakersecond_link.port);
         sim::IpcSocket to_sequencera_gatewaytakersecond("gatewaytakersecond -> sequencera", sim::IpcSocket::End::Reads, cfg.to_sequencera_gatewaytakersecond_link.host, cfg.to_sequencera_gatewaytakersecond_link.port);
-        sim::IpcSocket to_sequencera_gatewayfixmaker("gatewayfixmaker -> sequencera", sim::IpcSocket::End::Reads, cfg.to_sequencera_gatewayfixmaker_link.host, cfg.to_sequencera_gatewayfixmaker_link.port);
-        sim::IpcSocket to_sequencera_gatewayfixtaker("gatewayfixtaker -> sequencera", sim::IpcSocket::End::Reads, cfg.to_sequencera_gatewayfixtaker_link.host, cfg.to_sequencera_gatewayfixtaker_link.port);
+        sim::IpcSocket to_sequencera_gatewayfixmakerorders("gatewayfixmakerorders -> sequencera", sim::IpcSocket::End::Reads, cfg.to_sequencera_gatewayfixmakerorders_link.host, cfg.to_sequencera_gatewayfixmakerorders_link.port);
+        sim::IpcSocket to_sequencera_gatewayfixtakerorders("gatewayfixtakerorders -> sequencera", sim::IpcSocket::End::Reads, cfg.to_sequencera_gatewayfixtakerorders_link.host, cfg.to_sequencera_gatewayfixtakerorders_link.port);
         sim::IpcSocket from_outbounda("outbound -> sequencera", sim::IpcSocket::End::Reads, cfg.from_outbounda_link.host, cfg.from_outbounda_link.port);
         sim::IpcSocket sequenceda("sequencera -> boarda", sim::IpcSocket::End::Writes, cfg.sequenceda_link.host, cfg.sequenceda_link.port);
         sim::IpcSocket sequenced_standbya("sequencera -> standbya", sim::IpcSocket::End::Writes, cfg.sequenced_standbya_link.host, cfg.sequenced_standbya_link.port);
@@ -85,15 +85,15 @@ struct Runner {
                 && to_sequencera_gatewayrequests.finished(false)
                 && to_sequencera_gatewaymakersecond.finished(false)
                 && to_sequencera_gatewaytakersecond.finished(false)
-                && to_sequencera_gatewayfixmaker.finished(false)
-                && to_sequencera_gatewayfixtaker.finished(false)
+                && to_sequencera_gatewayfixmakerorders.finished(false)
+                && to_sequencera_gatewayfixtakerorders.finished(false)
                 && from_outbounda.finished(false)
                 && sequenceda.flushed()
                 && sequenced_standbya.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
-            const bool worked = sequencer.step(from_storea, to_sequencera_gatewaymakerbasic, to_sequencera_gatewaytakerbasic, to_sequencera_gatewayreplay, to_sequencera_gatewayrequests, to_sequencera_gatewaymakersecond, to_sequencera_gatewaytakersecond, to_sequencera_gatewayfixmaker, to_sequencera_gatewayfixtaker, from_outbounda);
+            const bool worked = sequencer.step(from_storea, to_sequencera_gatewaymakerbasic, to_sequencera_gatewaytakerbasic, to_sequencera_gatewayreplay, to_sequencera_gatewayrequests, to_sequencera_gatewaymakersecond, to_sequencera_gatewaytakersecond, to_sequencera_gatewayfixmakerorders, to_sequencera_gatewayfixtakerorders, from_outbounda);
             sequenceda.deliver();
             sequenced_standbya.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
@@ -106,8 +106,8 @@ struct Runner {
         if (to_sequencera_gatewayrequests.gaps() > 0) std::printf("nasdaq-sequencera: %llu gap(s) on gatewayrequests -> sequencera — messages were lost\n", (unsigned long long)to_sequencera_gatewayrequests.gaps());
         if (to_sequencera_gatewaymakersecond.gaps() > 0) std::printf("nasdaq-sequencera: %llu gap(s) on gatewaymakersecond -> sequencera — messages were lost\n", (unsigned long long)to_sequencera_gatewaymakersecond.gaps());
         if (to_sequencera_gatewaytakersecond.gaps() > 0) std::printf("nasdaq-sequencera: %llu gap(s) on gatewaytakersecond -> sequencera — messages were lost\n", (unsigned long long)to_sequencera_gatewaytakersecond.gaps());
-        if (to_sequencera_gatewayfixmaker.gaps() > 0) std::printf("nasdaq-sequencera: %llu gap(s) on gatewayfixmaker -> sequencera — messages were lost\n", (unsigned long long)to_sequencera_gatewayfixmaker.gaps());
-        if (to_sequencera_gatewayfixtaker.gaps() > 0) std::printf("nasdaq-sequencera: %llu gap(s) on gatewayfixtaker -> sequencera — messages were lost\n", (unsigned long long)to_sequencera_gatewayfixtaker.gaps());
+        if (to_sequencera_gatewayfixmakerorders.gaps() > 0) std::printf("nasdaq-sequencera: %llu gap(s) on gatewayfixmakerorders -> sequencera — messages were lost\n", (unsigned long long)to_sequencera_gatewayfixmakerorders.gaps());
+        if (to_sequencera_gatewayfixtakerorders.gaps() > 0) std::printf("nasdaq-sequencera: %llu gap(s) on gatewayfixtakerorders -> sequencera — messages were lost\n", (unsigned long long)to_sequencera_gatewayfixtakerorders.gaps());
         if (from_outbounda.gaps() > 0) std::printf("nasdaq-sequencera: %llu gap(s) on outbound -> sequencera — messages were lost\n", (unsigned long long)from_outbounda.gaps());
         std::printf("nasdaq-sequencera: stopped — %llu sequenced, %zu of %zu scheduled change(s)\n", (unsigned long long)sequencer.sequenced(), sequencer.schedule().asked(), sequencer.schedule().due());
 

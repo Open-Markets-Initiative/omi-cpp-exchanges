@@ -80,6 +80,7 @@ add_executable(exchange_tests
     common/tests/exchange/EquitiesMatchingEngine5.cpp
     common/tests/exchange/FixGateway1.cpp
     common/tests/exchange/FixGateway2.cpp
+    common/tests/exchange/FixGateway3.cpp
     common/tests/exchange/DeepFeed.cpp
 )
 target_include_directories(exchange_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})

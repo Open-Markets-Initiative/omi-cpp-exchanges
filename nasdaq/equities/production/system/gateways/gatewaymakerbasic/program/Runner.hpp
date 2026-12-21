@@ -73,6 +73,8 @@ struct Runner {
         gatewaymakerbasic.backlog(static_cast<std::size_t>(gatewaymakerbasic_backlog), [] { return sim::backlog(); });
         std::printf("nasdaq-gatewaymakerbasic: backlog limit %d messages (%s), busy past it, admitting again under %d\n", gatewaymakerbasic_backlog, cfg.backlog_limit > 0 ? "[backlog] limit" : "declared", gatewaymakerbasic_backlog / 2);
         gatewaymakerbasic.allow("MAKER1", "maker10000");
+        gatewaymakerbasic.allow("DEFLT1", "deflt10000");
+        gatewaymakerbasic.allow("DEFLT2", "deflt20000");
         gatewaymakerbasic.allow("RISKST", "riskst0000");
         gatewaymakerbasic.allow("RSTRCT", "rstrct0000");
         gatewaymakerbasic.allow("RATEDP", "ratedp0000");

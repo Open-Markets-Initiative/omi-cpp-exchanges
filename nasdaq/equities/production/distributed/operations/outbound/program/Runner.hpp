@@ -54,8 +54,8 @@ struct Runner {
         sim::IpcSocket to_clients_gatewayrequests("outbound -> gatewayrequests", sim::IpcSocket::End::Writes, cfg.to_clients_gatewayrequests_link.host, cfg.to_clients_gatewayrequests_link.port);
         sim::IpcSocket to_clients_gatewaymakersecond("outbound -> gatewaymakersecond", sim::IpcSocket::End::Writes, cfg.to_clients_gatewaymakersecond_link.host, cfg.to_clients_gatewaymakersecond_link.port);
         sim::IpcSocket to_clients_gatewaytakersecond("outbound -> gatewaytakersecond", sim::IpcSocket::End::Writes, cfg.to_clients_gatewaytakersecond_link.host, cfg.to_clients_gatewaytakersecond_link.port);
-        sim::IpcSocket to_clients_gatewayfixmaker("outbound -> gatewayfixmaker", sim::IpcSocket::End::Writes, cfg.to_clients_gatewayfixmaker_link.host, cfg.to_clients_gatewayfixmaker_link.port);
-        sim::IpcSocket to_clients_gatewayfixtaker("outbound -> gatewayfixtaker", sim::IpcSocket::End::Writes, cfg.to_clients_gatewayfixtaker_link.host, cfg.to_clients_gatewayfixtaker_link.port);
+        sim::IpcSocket to_clients_gatewayfixmakerorders("outbound -> gatewayfixmakerorders", sim::IpcSocket::End::Writes, cfg.to_clients_gatewayfixmakerorders_link.host, cfg.to_clients_gatewayfixmakerorders_link.port);
+        sim::IpcSocket to_clients_gatewayfixtakerorders("outbound -> gatewayfixtakerorders", sim::IpcSocket::End::Writes, cfg.to_clients_gatewayfixtakerorders_link.host, cfg.to_clients_gatewayfixtakerorders_link.port);
         sim::IpcSocket to_totalview("outbound -> totalview", sim::IpcSocket::End::Writes, cfg.to_totalview_link.host, cfg.to_totalview_link.port);
 
         // Everything it tells, kept as it tells it: what a reference replay of the day's journals is held to.
@@ -73,8 +73,8 @@ struct Runner {
             sim::routes::carry<sim::routes::complete_outbound_sequencer_ouch_gateway>(to_clients_gatewayrequests, bytes, length);
             sim::routes::carry<sim::routes::complete_outbound_sequencer_ouch_gateway>(to_clients_gatewaymakersecond, bytes, length);
             sim::routes::carry<sim::routes::complete_outbound_sequencer_ouch_gateway>(to_clients_gatewaytakersecond, bytes, length);
-            sim::routes::carry<sim::routes::complete_outbound_sequencer_fix_gateway>(to_clients_gatewayfixmaker, bytes, length);
-            sim::routes::carry<sim::routes::complete_outbound_sequencer_fix_gateway>(to_clients_gatewayfixtaker, bytes, length);
+            sim::routes::carry<sim::routes::complete_outbound_sequencer_ouch_gateway>(to_clients_gatewayfixmakerorders, bytes, length);
+            sim::routes::carry<sim::routes::complete_outbound_sequencer_ouch_gateway>(to_clients_gatewayfixtakerorders, bytes, length);
             if (sim::routes::carry<sim::routes::complete_outbound_sequencer_total_view_feed>(to_totalview, bytes, length)) ++wrote_totalview;
         };
         auto broke = [&](std::size_t engine, const char* bytes, std::size_t length) { switch (engine) { case 1: sim::routes::carry<sim::routes::complete_outbound_sequencer_inbound_sequencer>(from_outbounda, bytes, length); break; case 2: sim::routes::carry<sim::routes::complete_outbound_sequencer_inbound_sequencer>(from_outboundb, bytes, length); break; default: break; } };
@@ -101,8 +101,8 @@ struct Runner {
                 && to_clients_gatewayrequests.flushed()
                 && to_clients_gatewaymakersecond.flushed()
                 && to_clients_gatewaytakersecond.flushed()
-                && to_clients_gatewayfixmaker.flushed()
-                && to_clients_gatewayfixtaker.flushed()
+                && to_clients_gatewayfixmakerorders.flushed()
+                && to_clients_gatewayfixtakerorders.flushed()
                 && to_totalview.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
@@ -113,6 +113,7 @@ struct Runner {
             worked = to_outboundb.read([&](std::string_view message) { outbound.heard(2, 0, message); }) || worked;
             worked = to_outbound_standbya.read([&](std::string_view message) { outbound.heard(1, 1, message); }) || worked;
             worked = to_outbound_standbyb.read([&](std::string_view message) { outbound.heard(2, 1, message); }) || worked;
+            outbound.release();   // the order it passed on in this pass kept, and then what it passed on told
             from_outbounda.deliver();
             from_outboundb.deliver();
             to_clients_gatewaymakerbasic.deliver();
@@ -121,10 +122,9 @@ struct Runner {
             to_clients_gatewayrequests.deliver();
             to_clients_gatewaymakersecond.deliver();
             to_clients_gatewaytakersecond.deliver();
-            to_clients_gatewayfixmaker.deliver();
-            to_clients_gatewayfixtaker.deliver();
+            to_clients_gatewayfixmakerorders.deliver();
+            to_clients_gatewayfixtakerorders.deliver();
             to_totalview.deliver();
-            outbound.flush();   // what it kept this pass, handed to the system
             if (worked) std::fflush(told_file);   // and what it told
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
