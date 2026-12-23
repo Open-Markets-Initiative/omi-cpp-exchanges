@@ -72,7 +72,7 @@ down() {
     # launcher ended here would leave running every component it had not come to yet.
     trap '' INT TERM
 
-    for index in 27 7 26 6 16 15 25 24 23 22 21 20 14 13 12 11 10 9 8 5 4 3 2 1 0 17 19 18; do
+    for index in 29 7 28 6 17 15 27 26 25 24 23 22 16 14 13 12 11 10 9 8 5 4 3 2 1 0 18 21 20 19; do
         [ "$index" -lt "${#pids[@]}" ] || continue   # asked to stop before it was started
         pid="${pids[$index]}"
         name="${names[$index]}"
@@ -120,10 +120,12 @@ start outbound "$@"
 start sequencera "$@"
 start sequencerb "$@"
 start store "$@"
+start exchangestate "$@"
 start operations "$@"
 start totalview "$@"
 start glimpse "$@"
 start totalviewtcp "$@"
+start totalviewrerequest "$@"
 start makerbasic "$@"
 start takerbasic "$@"
 start replay "$@"
@@ -133,7 +135,7 @@ start takersecond "$@"
 start fixmaker "$@"
 start fixtaker "$@"
 
-echo "launch: 28 components up — Ctrl-C to stop"
+echo "launch: 30 components up — Ctrl-C to stop"
 
 while :; do
     # A component that dies on its own takes the venue with it: a venue missing one of its parts

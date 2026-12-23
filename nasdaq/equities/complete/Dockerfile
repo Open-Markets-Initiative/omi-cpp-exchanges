@@ -43,6 +43,7 @@ COPY --from=build /build/nasdaq_distributed_outbound ./
 COPY --from=build /build/nasdaq_distributed_sequencera ./
 COPY --from=build /build/nasdaq_distributed_sequencerb ./
 COPY --from=build /build/nasdaq_distributed_store ./
+COPY --from=build /build/nasdaq_distributed_exchangestate ./
 COPY --from=build /build/nasdaq_distributed_operations ./
 COPY --from=build /build/nasdaq_distributed_totalview ./
 COPY --from=build /build/nasdaq_distributed_glimpse ./

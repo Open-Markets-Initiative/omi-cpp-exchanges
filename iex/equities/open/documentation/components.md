@@ -15,7 +15,7 @@ Part: `Iex.IexEquities.Equities.Open.Fix.Gateway`
 Reads:
 
 - `Iex.IexEquities.OrderEntry.Fix.v3.12`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, order_canceled_message, order_eliminated_message, order_replaced_message, cancel_refused_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, order_rested_message, order_canceled_message, order_reduced_message, order_eliminated_message, order_replaced_message, cancel_refused_message, instrument_message
 
 Writes:
 
@@ -33,7 +33,7 @@ Part: `Iex.IexEquities.Equities.Open.Fix.Gateway`
 Reads:
 
 - `Iex.IexEquities.OrderEntry.Fix.v3.12`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, order_canceled_message, order_eliminated_message, order_replaced_message, cancel_refused_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, order_rested_message, order_canceled_message, order_reduced_message, order_eliminated_message, order_replaced_message, cancel_refused_message, instrument_message
 
 Writes:
 
@@ -56,7 +56,7 @@ Reads:
 
 Writes:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, order_replaced_message, cancel_refused_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_reduced_message, order_accepted_message, order_eliminated_message, order_refused_message, order_replaced_message, cancel_refused_message, instrument_message
 
 In [`system/boards/engine/`](../system/boards/engine) and [`distributed/boards/engine/`](../distributed/boards/engine), on machine `matching`.
 
@@ -100,7 +100,7 @@ Part: `Iex.IexEquities.Equities.Open.Tops.Feed`
 
 Reads:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, instrument_message, order_reduced_message
 
 Writes:
 
@@ -116,7 +116,7 @@ Part: `Iex.IexEquities.Equities.Open.Deep.Feed`
 
 Reads:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, instrument_message, order_reduced_message
 
 Writes:
 
@@ -132,11 +132,11 @@ Part: `Iex.IexEquities.Equities.Open.DeepPlus.Feed`
 
 Reads:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_rested_message, trade_message, order_canceled_message, order_eliminated_message, order_replaced_message, order_accepted_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_rested_message, trade_message, order_canceled_message, order_eliminated_message, order_replaced_message, order_accepted_message, instrument_message, order_reduced_message
 
 Writes:
 
-- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, order_delete_message
+- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, order_delete_message, order_modify_message
 
 In [`system/operations/deepplus/`](../system/operations/deepplus) and [`distributed/operations/deepplus/`](../distributed/operations/deepplus), on machine `data`.
 
@@ -182,7 +182,7 @@ Part: `Iex.IexEquities.Equities.Open.DeepPlusSnap.Recovery`
 
 Reads:
 
-- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, order_delete_message
+- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, order_modify_message, trade_message, order_delete_message
 - `Iex.IexEquities.DeepPlus.Snap.v1.06`: snapshot_request_message
 
 Writes:

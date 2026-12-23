@@ -34,6 +34,7 @@ add_subdirectory(${NASDAQ_PROTOCOLS}/external/orders-ouch/v5.0 protocols/externa
 add_subdirectory(${NASDAQ_PROTOCOLS}/external/orderentry-fix/v4.2 protocols/external/orderentry-fix/v4.2)
 add_subdirectory(${NASDAQ_PROTOCOLS}/external/totalview-itch/v5.0.2026 protocols/external/totalview-itch/v5.0.2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/external/totalview-glimpse/v5.0.2026 protocols/external/totalview-glimpse/v5.0.2026)
+add_subdirectory(${NASDAQ_PROTOCOLS}/external/mold64rerequest-udp/v1.0 protocols/external/mold64rerequest-udp/v1.0)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/matchingengine-ipc/v2026 protocols/internal/matchingengine-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeouchgatewayinboundsequencer-ipc/v2026 protocols/internal/completeouchgatewayinboundsequencer-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completemarketoperationsoutboundsequencer-ipc/v2026 protocols/internal/completemarketoperationsoutboundsequencer-ipc/v2026)
@@ -46,7 +47,11 @@ add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeoutboundsequencerouchgatew
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completematchingengineouchgateway-ipc/v2026 protocols/internal/completematchingengineouchgateway-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeoutboundsequencertotalviewfeed-ipc/v2026 protocols/internal/completeoutboundsequencertotalviewfeed-ipc/v2026)
 add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completematchingenginetotalviewfeed-ipc/v2026 protocols/internal/completematchingenginetotalviewfeed-ipc/v2026)
-link_libraries(nasdaq_equities_orders_ouch_v5_0 nasdaq_equities_orderentry_fix_v4_2 nasdaq_equities_totalview_itch_v5_0_2026 nasdaq_equities_totalview_glimpse_v5_0_2026 nasdaq_equities_matchingengine_ipc_v2026 nasdaq_equities_completeouchgatewayinboundsequencer_ipc_v2026 nasdaq_equities_completemarketoperationsoutboundsequencer_ipc_v2026 nasdaq_equities_completemarketoperationsinboundsequencer_ipc_v2026 nasdaq_equities_completeinstrumentsstoreinboundsequencer_ipc_v2026 nasdaq_equities_completeinboundsequencermatchingengine_ipc_v2026 nasdaq_equities_completematchingengineoutboundsequencer_ipc_v2026 nasdaq_equities_completeoutboundsequencerinboundsequencer_ipc_v2026 nasdaq_equities_completeoutboundsequencerouchgateway_ipc_v2026 nasdaq_equities_completematchingengineouchgateway_ipc_v2026 nasdaq_equities_completeoutboundsequencertotalviewfeed_ipc_v2026 nasdaq_equities_completematchingenginetotalviewfeed_ipc_v2026)
+add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeinboundsequencerexchangestate-ipc/v2026 protocols/internal/completeinboundsequencerexchangestate-ipc/v2026)
+add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completematchingengineexchangestate-ipc/v2026 protocols/internal/completematchingengineexchangestate-ipc/v2026)
+add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeoutboundsequencerexchangestate-ipc/v2026 protocols/internal/completeoutboundsequencerexchangestate-ipc/v2026)
+add_subdirectory(${NASDAQ_PROTOCOLS}/internal/completeexchangestateinboundsequencer-ipc/v2026 protocols/internal/completeexchangestateinboundsequencer-ipc/v2026)
+link_libraries(nasdaq_equities_orders_ouch_v5_0 nasdaq_equities_orderentry_fix_v4_2 nasdaq_equities_totalview_itch_v5_0_2026 nasdaq_equities_totalview_glimpse_v5_0_2026 nasdaq_equities_mold64rerequest_udp_v1_0 nasdaq_equities_matchingengine_ipc_v2026 nasdaq_equities_completeouchgatewayinboundsequencer_ipc_v2026 nasdaq_equities_completemarketoperationsoutboundsequencer_ipc_v2026 nasdaq_equities_completemarketoperationsinboundsequencer_ipc_v2026 nasdaq_equities_completeinstrumentsstoreinboundsequencer_ipc_v2026 nasdaq_equities_completeinboundsequencermatchingengine_ipc_v2026 nasdaq_equities_completematchingengineoutboundsequencer_ipc_v2026 nasdaq_equities_completeoutboundsequencerinboundsequencer_ipc_v2026 nasdaq_equities_completeoutboundsequencerouchgateway_ipc_v2026 nasdaq_equities_completematchingengineouchgateway_ipc_v2026 nasdaq_equities_completeoutboundsequencertotalviewfeed_ipc_v2026 nasdaq_equities_completematchingenginetotalviewfeed_ipc_v2026 nasdaq_equities_completeinboundsequencerexchangestate_ipc_v2026 nasdaq_equities_completematchingengineexchangestate_ipc_v2026 nasdaq_equities_completeoutboundsequencerexchangestate_ipc_v2026 nasdaq_equities_completeexchangestateinboundsequencer_ipc_v2026)
 
 # Its book is held in boost::unordered_node_map, which Boost has from 1.82: the headers alone, for every target
 # below, as any of them may hold the book.
@@ -184,6 +189,10 @@ add_executable(nasdaq_system_store system/operations/store/Main.cpp)
 target_include_directories(nasdaq_system_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_system_store PRIVATE Boost::program_options Threads::Threads)
 
+add_executable(nasdaq_system_exchangestate system/operations/exchangestate/Main.cpp)
+target_include_directories(nasdaq_system_exchangestate PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_exchangestate PRIVATE Boost::program_options Threads::Threads)
+
 add_executable(nasdaq_system_operations system/operations/control/Main.cpp)
 target_include_directories(nasdaq_system_operations PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_system_operations PRIVATE Boost::program_options Threads::Threads)
@@ -199,6 +208,10 @@ target_link_libraries(nasdaq_system_glimpse PRIVATE Boost::program_options Threa
 add_executable(nasdaq_system_totalviewtcp system/gateways/totalviewtcp/Main.cpp)
 target_include_directories(nasdaq_system_totalviewtcp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_system_totalviewtcp PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_system_totalviewrerequest system/operations/totalviewrerequest/Main.cpp)
+target_include_directories(nasdaq_system_totalviewrerequest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_system_totalviewrerequest PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(nasdaq_system_makerbasic system/participants/makerbasic/Main.cpp)
 target_include_directories(nasdaq_system_makerbasic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/system ${SIM_INCLUDE_DIRS})
@@ -296,6 +309,10 @@ add_executable(nasdaq_distributed_store distributed/operations/store/Main.cpp)
 target_include_directories(nasdaq_distributed_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_distributed_store PRIVATE Boost::program_options Threads::Threads)
 
+add_executable(nasdaq_distributed_exchangestate distributed/operations/exchangestate/Main.cpp)
+target_include_directories(nasdaq_distributed_exchangestate PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_exchangestate PRIVATE Boost::program_options Threads::Threads)
+
 add_executable(nasdaq_distributed_standbya distributed/boards/standbya/Main.cpp)
 target_include_directories(nasdaq_distributed_standbya PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_distributed_standbya PRIVATE Boost::program_options Threads::Threads)
@@ -319,6 +336,10 @@ target_link_libraries(nasdaq_distributed_glimpse PRIVATE Boost::program_options 
 add_executable(nasdaq_distributed_totalviewtcp distributed/gateways/totalviewtcp/Main.cpp)
 target_include_directories(nasdaq_distributed_totalviewtcp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})
 target_link_libraries(nasdaq_distributed_totalviewtcp PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(nasdaq_distributed_totalviewrerequest distributed/operations/totalviewrerequest/Main.cpp)
+target_include_directories(nasdaq_distributed_totalviewrerequest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})
+target_link_libraries(nasdaq_distributed_totalviewrerequest PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(nasdaq_distributed_makerbasic distributed/participants/makerbasic/Main.cpp)
 target_include_directories(nasdaq_distributed_makerbasic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR}/distributed ${SIM_INCLUDE_DIRS})

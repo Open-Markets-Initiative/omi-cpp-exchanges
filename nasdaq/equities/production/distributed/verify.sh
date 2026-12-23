@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated check of the Nasdaq Stock Market Production venue as 30 separate processes, joined by sockets.
+# Generated check of the Nasdaq Stock Market Production venue as 32 separate processes, joined by sockets.
 #
 # Usage: bash verify.sh [build-directory] [seconds]
 #
@@ -42,13 +42,15 @@ running() {
     echo "$left"
 }
 
-echo "verify: Nasdaq Stock Market Production — distributed, 30 components, ${seconds}s"
+echo "verify: Nasdaq Stock Market Production — distributed, 32 components, ${seconds}s"
 
 # The venue runs on a copy of its simulator.ini made for the check.
 # Its trading day is the startup run's, a second a turn, so a check of seconds sees it open: the
 # seconds simulator.ini gives each change are a real day's minutes.
 # It carries on a day it kept, and this is a check of a new one: its [restart] files are in a
 # scratch directory of the check's own, so a day kept where it runs is left as it is.
+# Its exchange state ([exchange-state]) is kept in that scratch directory too: the check is a first day, and
+# an exchange state kept where it runs is neither taken back nor added to.
 scratch="$(mktemp -d)"
 sed -e '/^\[schedule\]/,/^\[/ s|^preopen = .*|preopen = 0|' \
     -e '/^\[schedule\]/,/^\[/ s|^halt-zxzzt = .*|halt-zxzzt = 0|' \
@@ -71,6 +73,7 @@ sed -e '/^\[schedule\]/,/^\[/ s|^preopen = .*|preopen = 0|' \
     -e '/^\[schedule\]/,/^\[/ s|^extendedtradingcloseend = .*|extendedtradingcloseend = 19|' \
     -e '/^\[schedule\]/,/^\[/ s|^end = .*|end = 20|' \
     -e '/^\[restart\]/,/^\[/ s|^\([a-z]*\) = .*|\1 = '"$scratch"'/\1|' \
+    -e '/^\[exchange-state\]/,/^\[/ s|^directory = .*|directory = '"$scratch"'/exchange-state|' \
     "$here/../simulator.ini" > "$scratch/simulator.ini"
 
 bash "$here/launch.sh" "$build" --config "$scratch/simulator.ini" > "$out" 2>&1 &
@@ -85,7 +88,7 @@ if ! grep -q 'components up' "$out" 2>/dev/null || ! kill -0 $launcher 2>/dev/nu
     echo "verify: the venue did not come up within 120 s" >&2
     cat "$out" >&2
     kill -TERM $launcher 2>/dev/null
-    for _ in $(seq 1 3720); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 3960); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
     exit 1
 fi
 
@@ -103,7 +106,7 @@ kill -TERM $launcher 2>/dev/null
 # And asked again once it has begun, as a second Ctrl-C asks it: it still stops every component (checked below).
 for _ in $(seq 1 200); do grep -q 'launch: stopping' "$out" 2>/dev/null && break; kill -0 $launcher 2>/dev/null || break; sleep 0.05; done
 kill -TERM $launcher 2>/dev/null
-for _ in $(seq 1 3720); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+for _ in $(seq 1 3960); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
 boarda_trades=$(number "nasdaq-boarda: stopped" 1)
@@ -119,6 +122,7 @@ totalview_read=$(number "nasdaq-totalview: stopped" 1)
 totalview_published=$(number "nasdaq-totalview: stopped" 2)
 glimpse_held=$(number "nasdaq-glimpse: stopped" 1)
 totalviewtcp_held=$(number "nasdaq-totalviewtcp: stopped" 1)
+totalviewrerequest_held=$(number "nasdaq-totalviewrerequest: stopped" 1)
 makerbasic_entered=$(number "nasdaq-makerbasic: stopped" 1)
 takerbasic_entered=$(number "nasdaq-takerbasic: stopped" 1)
 makersecond_entered=$(number "nasdaq-makersecond: stopped" 1)
@@ -146,12 +150,14 @@ said "nasdaq-outbound: stopped" "outbound ran and stopped cleanly"
 said "nasdaq-sequencera: stopped" "sequencera ran and stopped cleanly"
 said "nasdaq-sequencerb: stopped" "sequencerb ran and stopped cleanly"
 said "nasdaq-store: stopped" "store ran and stopped cleanly"
+said "nasdaq-exchangestate: stopped" "exchangestate ran and stopped cleanly"
 said "nasdaq-standbya: stopped" "standbya ran and stopped cleanly"
 said "nasdaq-standbyb: stopped" "standbyb ran and stopped cleanly"
 said "nasdaq-operations: stopped" "operations ran and stopped cleanly"
 said "nasdaq-totalview: stopped" "totalview ran and stopped cleanly"
 said "nasdaq-glimpse: stopped" "glimpse ran and stopped cleanly"
 said "nasdaq-totalviewtcp: stopped" "totalviewtcp ran and stopped cleanly"
+said "nasdaq-totalviewrerequest: stopped" "totalviewrerequest ran and stopped cleanly"
 said "nasdaq-makerbasic: stopped" "makerbasic ran and stopped cleanly"
 said "nasdaq-takerbasic: stopped" "takerbasic ran and stopped cleanly"
 said "nasdaq-replay: stopped" "replay ran and stopped cleanly"
@@ -169,6 +175,7 @@ same "the outbound sequencer passed on what the engines emitted" "$outbound_pass
 same "totalview read what the outbound sequencer wrote to it" "$totalview_read" "$totalview_told"
 same "glimpse holds what totalview published" "$glimpse_held" "$totalview_published"
 same "totalviewtcp holds what totalview published" "$totalviewtcp_held" "$totalview_published"
+same "totalviewrerequest holds what totalview published" "$totalviewrerequest_held" "$totalview_published"
 atleast "makerbasic entered orders" "$makerbasic_entered" 1
 atleast "takerbasic entered orders" "$takerbasic_entered" 1
 atleast "makersecond entered orders" "$makersecond_entered" 1

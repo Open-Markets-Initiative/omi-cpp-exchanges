@@ -22,9 +22,11 @@
 #include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/TradeBrokenMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderReducedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/OrderEliminatedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/OrderReplacedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/CancelRefusedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderRestedMessage.hpp"
 
 namespace sim::orderentry {
 
@@ -46,9 +48,11 @@ struct Tag {
     static constexpr std::uint32_t CxlRejReason = 102;
     static constexpr std::uint32_t CxlRejResponseTo = 434;
     static constexpr std::uint32_t DisplayInst = 9140;
+    static constexpr std::uint32_t DisplayRange = 8020;
     static constexpr std::uint32_t ExecID = 17;
     static constexpr std::uint32_t ExecInst = 18;
     static constexpr std::uint32_t ExecRefID = 19;
+    static constexpr std::uint32_t ExecRestatementReason = 378;
     static constexpr std::uint32_t ExecTransType = 20;
     static constexpr std::uint32_t ExecType = 150;
     static constexpr std::uint32_t ExpireTime = 126;
@@ -61,6 +65,7 @@ struct Tag {
     static constexpr std::uint32_t LocateReqd = 114;
     static constexpr std::uint32_t MaxFloor = 111;
     static constexpr std::uint32_t MinQty = 110;
+    static constexpr std::uint32_t MinQtyInstruction = 9500;
     static constexpr std::uint32_t NoContraBrokers = 382;
     static constexpr std::uint32_t OrdRejReason = 103;
     static constexpr std::uint32_t OrdStatus = 39;
@@ -151,6 +156,11 @@ inline bool number_in(std::string_view text, double low, double high) {
     return value >= low && value <= high;
 }
 
+// Is a code one of those allowed? A field the request leaves out holds no value to refuse.
+inline bool code_holds(std::string_view text, std::initializer_list<std::string_view> codes) {
+    return text.empty() || one_of(text, codes);
+}
+
 // Does a text hold none of these characters? A field the request leaves out holds none.
 inline bool text_excludes(std::string_view text, std::string_view characters) {
     return text.find_first_of(characters) == std::string_view::npos;
@@ -185,10 +195,18 @@ inline char port_default(char stated, char standing, std::string_view username, 
     return declared.front();
 }
 
+// The choice a client's port took of an option its gateway declares, by the venue's own names: its own where
+// its participant names one, the gateway's default where not; empty for an option the gateway declares none of.
+inline std::string_view port_option(std::string_view username, std::string_view option) {
+    if (option == "ReportAiqFields") return "Off";
+    (void)username; (void)option;
+    return {};
+}
+
 // An order the gateway admitted: its id, the client's reference to it, the shares still open,
 // the comp id's session that entered it, which its reports go to, and the Account that owns it -
 // its port's, whichever comp id entered it.
-// It also keeps what the client entered it with that its reports name: ExecInst, ExtendedExecInst, MinQty, MaxFloor, OrdType, OrderCapacity, Side, Symbol, Account, ExpireTime, AntiInternalizationQualifiersAIQID, OrderQty, TimeInForce, DisplayInst, RoutingInst.
+// It also keeps what the client entered it with that its reports name: ExecInst, ExtendedExecInst, MinQty, MaxFloor, OrdType, OrderCapacity, Side, Symbol, Account, ExpireTime, AntiInternalizationQualifiersAIQID, OrderQty, TimeInForce, DisplayRange, DisplayInst, RoutingInst.
 struct Order {
     std::uint64_t id = 0;
     std::string reference;
@@ -208,6 +226,7 @@ struct Order {
     std::string entered_anti_internalization_qualifiers_aiqid;
     std::string entered_order_qty;
     std::string entered_time_in_force;
+    std::string entered_display_range;
     std::string entered_display_inst;
     std::string entered_routing_inst;
     std::uint64_t quantity = 0;   // what it was admitted with, which its reports count executions against
@@ -224,6 +243,7 @@ struct Order {
     struct Fill { std::uint64_t report = 0; std::int64_t time = 0; };   // a fill told of it: the report it was told in, and when the match was made
     std::map<std::uint64_t, Fill> fills{};   // its fills, by the engine's number for the match: what a match broken names
     Fill busted{};   // the fill a match broken is answered about
+    std::uint64_t first_id = 0;   // the id its reports name it by, where the engine has renamed it since; 0 where it is its id
 };
 
 // The quantity a replace leaves open. FIX's OrderQty is the order's total, executions included,
@@ -249,17 +269,20 @@ inline ipc_ns::new_order_message to_fix_new_order(std::string_view m, const Orde
     out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>([](char value) { switch (value) { case '\0': return '0'; default: return value; } }(protocol::field_char(m, Tag::TimeInForce))));
     out.display.set(static_cast<value_of<decltype(out.display)>>([](char value) { switch (value) { case 'P': return 'N'; default: return 'Y'; } }(protocol::field_char(m, Tag::OrdType))));
     if (!protocol::field(m, Tag::MaxFloor).empty()) out.display.set(static_cast<value_of<decltype(out.display)>>([](char value) { switch (value) { case '0': return 'N'; default: return 'Y'; } }([](std::string_view text) { return text.size() == 1 ? text.front() : text.empty() ? '\0' : '\x01'; }(protocol::field(m, Tag::MaxFloor)))));
+    out.max_floor.set(static_cast<value_of<decltype(out.max_floor)>>(protocol::field_scaled(m, Tag::MaxFloor, 0)));
+    out.random_reserve.set(static_cast<value_of<decltype(out.random_reserve)>>(protocol::field_scaled(m, Tag::DisplayRange, 0)));
     out.peg.set(static_cast<value_of<decltype(out.peg)>>([](char value) { switch (value) { case 'M': return 'M'; case 'R': return 'R'; case 'd': return 'd'; case 'z': return 'z'; case 'Q': return 'Q'; case 'o': return 'o'; case 'P': return 'P'; case '\0': return 'N'; default: return 'N'; } }([](std::string_view text) { return text.size() == 1 ? text.front() : text.empty() ? '\0' : '\x01'; }(protocol::field(m, Tag::ExecInst)))));
     out.peg_difference.set(static_cast<value_of<decltype(out.peg_difference)>>(protocol::field_scaled(m, Tag::PegDifference, 4)));
     out.min_qty.set(static_cast<value_of<decltype(out.min_qty)>>(protocol::field_scaled(m, Tag::MinQty, 0)));
     out.post_only.set(static_cast<value_of<decltype(out.post_only)>>([](char value) { switch (value) { case 'P': return 'P'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::DisplayInst))));
     out.trade_now.set(static_cast<value_of<decltype(out.trade_now)>>([](char value) { switch (value) { case 'N': return 'Y'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::RoutingInst))));
     out.peg_fixing.set(static_cast<value_of<decltype(out.peg_fixing)>>([](char value) { switch (value) { case 'F': return 'F'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::ExtendedExecInst))));
-    out.self_match_modifier.set(static_cast<value_of<decltype(out.self_match_modifier)>>([](char value) { switch (value) { case 'D': return 'S'; case '\0': return 'O'; default: return value; } }([](std::string_view text) { return text.size() >= 3 ? text[2] : '\0'; }(protocol::field(m, Tag::AntiInternalizationQualifiersAIQID)))));
+    out.minimum_method.set(static_cast<value_of<decltype(out.minimum_method)>>([](char value) { switch (value) { case 'C': return 'C'; case 'M': return 'M'; case 'A': return 'A'; case '\0': return 'C'; default: return 'C'; } }(protocol::field_char(m, Tag::MinQtyInstruction))));
+    out.self_match_modifier.set(static_cast<value_of<decltype(out.self_match_modifier)>>([](char value) { switch (value) { case 'D': return 'D'; case '\0': return 'O'; default: return value; } }([](std::string_view text) { return text.size() >= 3 ? text[2] : '\0'; }(protocol::field(m, Tag::AntiInternalizationQualifiersAIQID)))));
     out.instruction.set(static_cast<value_of<decltype(out.instruction)>>([](char value) { switch (value) { case 'i': return 'i'; case 'u': return 'u'; case 'r': return 'u'; case 's': return 'u'; case 't': return 'u'; case 'f': return 'f'; case 'y': return 'y'; case 'j': return 'j'; case 'M': return 'i'; case 'R': return 'i'; case 'd': return 'i'; case 'z': return 'i'; case 'Q': return 'i'; case 'o': return 'i'; case 'P': return 'i'; case '\0': return 'i'; default: return '?'; } }([](std::string_view text) { return text.size() == 1 ? text.front() : text.empty() ? '\0' : '\x01'; }(protocol::field(m, Tag::ExecInst)))));
     out.cross_type.set(static_cast<value_of<decltype(out.cross_type)>>([](char value) { switch (value) { case '2': return 'O'; case '7': return 'C'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::TimeInForce))));
     out.expire_time.set(static_cast<value_of<decltype(out.expire_time)>>(utc_nanos(protocol::field(m, Tag::ExpireTime))));
-    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Level"); if (text.empty()) return 0; mix(text); } { const auto held = protocol::field(m, Tag::AntiInternalizationQualifiersAIQID); std::string_view text{held}; if (text.size() >= 1) text = text.substr(0, 2); else text = {}; if (text.empty() || text == "--") return 0; mix(text); } return key == 0 ? 1 : key; }()));
+    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Level"); if (text.empty()) return 0; mix(text); } { const auto held = protocol::field(m, Tag::AntiInternalizationQualifiersAIQID); std::string_view text{held}; if (text.size() >= 1) text = text.substr(0, 2); else text = {}; if (held.empty()) text = port_self_match(order.port, "Identifier"); if (text.empty() || text == "--") return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -290,6 +313,8 @@ inline ipc_ns::replace_order_message to_fix_replace_order(std::string_view m, co
     out.quantity.set(static_cast<value_of<decltype(out.quantity)>>(liable(static_cast<std::uint64_t>(static_cast<value_of<decltype(out.quantity)>>(protocol::field_scaled(m, Tag::OrderQty, 0))), order)));
     out.order_type.set(static_cast<value_of<decltype(out.order_type)>>(protocol::field_char(m, Tag::OrdType)));
     out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>([](char value) { switch (value) { case '\0': return '0'; default: return value; } }(protocol::field_char(m, Tag::TimeInForce))));
+    { std::uint64_t kept = 0; std::from_chars(order.entered_max_floor.data(), order.entered_max_floor.data() + order.entered_max_floor.size(), kept); out.max_floor.set(static_cast<value_of<decltype(out.max_floor)>>(kept)); }
+    { std::uint64_t kept = 0; std::from_chars(order.entered_display_range.data(), order.entered_display_range.data() + order.entered_display_range.size(), kept); out.random_reserve.set(static_cast<value_of<decltype(out.random_reserve)>>(kept)); }
     out.peg.set(static_cast<value_of<decltype(out.peg)>>([](char value) { switch (value) { case 'M': return 'M'; case 'R': return 'R'; case 'd': return 'd'; case 'z': return 'z'; case 'Q': return 'Q'; case 'o': return 'o'; case 'P': return 'P'; case '\0': return 'N'; default: return 'N'; } }([](std::string_view text) { return text.size() == 1 ? text.front() : text.empty() ? '\0' : '\x01'; }(protocol::field(m, Tag::ExecInst)))));
     out.peg_difference.set(static_cast<value_of<decltype(out.peg_difference)>>(protocol::field_scaled(m, Tag::PegDifference, 4)));
     out.min_qty.set(static_cast<value_of<decltype(out.min_qty)>>(protocol::field_scaled(m, Tag::MinQty, 0)));
@@ -299,7 +324,7 @@ inline ipc_ns::replace_order_message to_fix_replace_order(std::string_view m, co
     out.self_match_modifier.set(static_cast<value_of<decltype(out.self_match_modifier)>>([](char value) { switch (value) { case 'D': return 'S'; case '\0': return 'O'; default: return value; } }([](std::string_view text) { return text.size() >= 3 ? text[2] : '\0'; }(std::string_view{order.entered_anti_internalization_qualifiers_aiqid}))));
     out.instruction.set(static_cast<value_of<decltype(out.instruction)>>([](char value) { switch (value) { case 'i': return 'i'; case 'u': return 'u'; case 'r': return 'u'; case 's': return 'u'; case 't': return 'u'; case 'f': return 'f'; case 'y': return 'y'; case 'j': return 'j'; case 'M': return 'i'; case 'R': return 'i'; case 'd': return 'i'; case 'z': return 'i'; case 'Q': return 'i'; case 'o': return 'i'; case 'P': return 'i'; case '\0': return 'i'; default: return '?'; } }([](std::string_view text) { return text.size() == 1 ? text.front() : text.empty() ? '\0' : '\x01'; }(protocol::field(m, Tag::ExecInst)))));
     out.cross_type.set(static_cast<value_of<decltype(out.cross_type)>>([](char value) { switch (value) { case '2': return 'O'; case '7': return 'C'; case '\0': return 'N'; default: return 'N'; } }(protocol::field_char(m, Tag::TimeInForce))));
-    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Level"); if (text.empty()) return 0; mix(text); } { const auto held = std::string_view{order.entered_anti_internalization_qualifiers_aiqid}; std::string_view text{held}; if (text.size() >= 1) text = text.substr(0, 2); else text = {}; if (text.empty() || text == "--") return 0; mix(text); } return key == 0 ? 1 : key; }()));
+    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Level"); if (text.empty()) return 0; mix(text); } { const auto held = std::string_view{order.entered_anti_internalization_qualifiers_aiqid}; std::string_view text{held}; if (text.size() >= 1) text = text.substr(0, 2); else text = {}; if (held.empty()) text = port_self_match(order.port, "Identifier"); if (text.empty() || text == "--") return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
 }
@@ -315,7 +340,7 @@ inline void to_fix_order_new(protocol::Writer& out, std::string_view m, const Or
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"0"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -345,7 +370,7 @@ inline void to_fix_invalid_clordid(protocol::Writer& out, std::string_view m, co
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -377,7 +402,7 @@ inline void to_fix_invalid_clordid_text(protocol::Writer& out, std::string_view 
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -409,7 +434,7 @@ inline void to_fix_invalid_account(protocol::Writer& out, std::string_view m, co
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -441,7 +466,7 @@ inline void to_fix_invalid_quantity(protocol::Writer& out, std::string_view m, c
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -473,7 +498,7 @@ inline void to_fix_invalid_side(protocol::Writer& out, std::string_view m, const
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -505,7 +530,7 @@ inline void to_fix_invalid_peg_difference(protocol::Writer& out, std::string_vie
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -537,7 +562,7 @@ inline void to_fix_invalid_max_floor(protocol::Writer& out, std::string_view m, 
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -569,7 +594,7 @@ inline void to_fix_invalid_min_qty(protocol::Writer& out, std::string_view m, co
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -590,6 +615,102 @@ inline void to_fix_invalid_min_qty(protocol::Writer& out, std::string_view m, co
     out.put(Tag::Text, std::string_view{"InvalidTagCombinationForMinQty"});
 }
 
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_invalid_display_inst)
+inline void to_fix_invalid_display_inst(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, now_ns);
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"0"});
+    out.put(Tag::Text, std::string_view{"InvalidTagCombinationForPostOnlyOrder"});
+}
+
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_invalid_routing_inst)
+inline void to_fix_invalid_routing_inst(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, now_ns);
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"0"});
+    out.put(Tag::Text, std::string_view{"InvalidTradeNowInstruction"});
+}
+
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_invalid_extended_exec_inst)
+inline void to_fix_invalid_extended_exec_inst(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, now_ns);
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"0"});
+    out.put(Tag::Text, std::string_view{"InvalidTagCombinationForMidpointPeg"});
+}
+
 // NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_invalid_symbol)
 inline void to_fix_invalid_symbol(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
@@ -601,7 +722,7 @@ inline void to_fix_invalid_symbol(protocol::Writer& out, std::string_view m, con
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -633,7 +754,7 @@ inline void to_fix_invalid_price(protocol::Writer& out, std::string_view m, cons
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -654,6 +775,38 @@ inline void to_fix_invalid_price(protocol::Writer& out, std::string_view m, cons
     out.put(Tag::Text, std::string_view{"InvalidPrice"});
 }
 
+// NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_invalid_market_price)
+inline void to_fix_invalid_market_price(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, std::string_view{"8"});
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, now_ns);
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"8"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+    out.put(Tag::OrdRejReason, std::string_view{"0"});
+    out.put(Tag::Text, std::string_view{"InvalidTagCombinationForMarketOrder"});
+}
+
 // NewOrderSingle -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_invalid_locate_short)
 inline void to_fix_invalid_locate_short(protocol::Writer& out, std::string_view m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
@@ -665,7 +818,7 @@ inline void to_fix_invalid_locate_short(protocol::Writer& out, std::string_view 
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -697,7 +850,7 @@ inline void to_fix_invalid_locate_exempt(protocol::Writer& out, std::string_view
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -729,7 +882,7 @@ inline void to_fix_rejected_p(protocol::Writer& out, std::string_view m, const O
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -762,7 +915,7 @@ inline void to_fix_rejected_h(protocol::Writer& out, std::string_view m, const O
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -795,7 +948,7 @@ inline void to_fix_rejected_t(protocol::Writer& out, std::string_view m, const O
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -828,7 +981,7 @@ inline void to_fix_rejected_l(protocol::Writer& out, std::string_view m, const O
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -861,7 +1014,7 @@ inline void to_fix_rejected_c(protocol::Writer& out, std::string_view m, const O
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -894,7 +1047,7 @@ inline void to_fix_rejected_q(protocol::Writer& out, std::string_view m, const O
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -927,7 +1080,7 @@ inline void to_fix_rejected_i(protocol::Writer& out, std::string_view m, const O
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -961,7 +1114,7 @@ inline void to_fix_filled_resting(protocol::Writer& out, const ipc_ns::trade_mes
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
     out.put(Tag::LastMkt, std::string_view{"IEXG"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"2"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -997,7 +1150,7 @@ inline void to_fix_partially_filled_resting(protocol::Writer& out, const ipc_ns:
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
     out.put(Tag::LastMkt, std::string_view{"IEXG"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"1"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -1033,7 +1186,7 @@ inline void to_fix_filled_aggressor(protocol::Writer& out, const ipc_ns::trade_m
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
     out.put(Tag::LastMkt, std::string_view{"IEXG"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"2"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -1069,7 +1222,7 @@ inline void to_fix_partially_filled_aggressor(protocol::Writer& out, const ipc_n
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
     out.put(Tag::LastMkt, std::string_view{"IEXG"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"1"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -1104,7 +1257,7 @@ inline void to_fix_trade_bust_resting(protocol::Writer& out, const ipc_ns::trade
     out.put(Tag::ExecTransType, std::string_view{"1"});
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put_time(Tag::OrigTime, order.busted.time);
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
@@ -1125,7 +1278,7 @@ inline void to_fix_trade_bust_aggressor(protocol::Writer& out, const ipc_ns::tra
     out.put(Tag::ExecTransType, std::string_view{"1"});
     out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.price.get().value()), 4);
     out.put(Tag::LastShares, static_cast<std::int64_t>(m.quantity.get().value()));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put_time(Tag::OrigTime, order.busted.time);
     out.put(Tag::Side, std::string_view{order.entered_side});
     out.put(Tag::Symbol, std::string_view{order.entered_symbol});
@@ -1135,8 +1288,8 @@ inline void to_fix_trade_bust_aggressor(protocol::Writer& out, const ipc_ns::tra
     if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
 }
 
-// order_canceled_message -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_aiq_canceled)
-inline void to_fix_aiq_canceled(protocol::Writer& out, const ipc_ns::order_canceled_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+// order_canceled_message -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_aiq_canceled_reported)
+inline void to_fix_aiq_canceled_reported(protocol::Writer& out, const ipc_ns::order_canceled_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
     (void)order;
     (void)now_ns;
@@ -1146,7 +1299,7 @@ inline void to_fix_aiq_canceled(protocol::Writer& out, const ipc_ns::order_cance
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"4"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -1171,6 +1324,109 @@ inline void to_fix_aiq_canceled(protocol::Writer& out, const ipc_ns::order_cance
     out.put(Tag::Text, std::string_view{"SelfTradePrevention"});
 }
 
+// order_canceled_message -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_aiq_canceled)
+inline void to_fix_aiq_canceled(protocol::Writer& out, const ipc_ns::order_canceled_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, std::string_view{order.reference});
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, std::string_view{"4"});
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"4"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::SecondaryOrderID, static_cast<std::int64_t>(m.prevented_against.get().value()));
+    if (!order.entered_anti_internalization_qualifiers_aiqid.empty()) { out.put(Tag::AntiInternalizationQualifiersAIQID, std::string_view{order.entered_anti_internalization_qualifiers_aiqid}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+    out.put(Tag::OrigClOrdID, std::string_view{order.reference});
+    out.put(Tag::Text, std::string_view{"SelfTradePrevention"});
+}
+
+// order_reduced_message -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_aiq_restated_reported)
+inline void to_fix_aiq_restated_reported(protocol::Writer& out, const ipc_ns::order_reduced_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, std::string_view{order.reference});
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"D"});
+    out.put(Tag::LeavesQty, static_cast<std::int64_t>(order.remaining));
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::SecondaryOrderID, static_cast<std::int64_t>(m.prevented_against.get().value()));
+    if (!order.entered_anti_internalization_qualifiers_aiqid.empty()) { out.put(Tag::AntiInternalizationQualifiersAIQID, std::string_view{order.entered_anti_internalization_qualifiers_aiqid}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
+    out.put(Tag::TradeLiquidityIndicator, [](unsigned first, unsigned second) -> std::string_view { switch (first << 8 | second) { case ('A' << 8 | 'Y'): return "ML"; case ('A' << 8 | 'N'): return "MI"; case ('R' << 8 | 'Y'): return "TL"; case ('R' << 8 | 'N'): return "TI"; default: return "ML"; } }(static_cast<unsigned char>(m.prevented_liquidity.get().value()), static_cast<unsigned char>(m.prevented_display.get().value())));
+    out.put(Tag::ExecRestatementReason, std::string_view{"4"});
+    out.put(Tag::LastShares, static_cast<std::int64_t>(m.prevented_quantity.get().value()));
+    out.put_scaled(Tag::LastPx, static_cast<std::int64_t>(m.prevented_price.get().value()), 4);
+}
+
+// order_reduced_message -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_aiq_restated)
+inline void to_fix_aiq_restated(protocol::Writer& out, const ipc_ns::order_reduced_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, std::string_view{order.reference});
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"D"});
+    out.put(Tag::LeavesQty, static_cast<std::int64_t>(order.remaining));
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    out.put(Tag::SecondaryOrderID, static_cast<std::int64_t>(m.prevented_against.get().value()));
+    if (!order.entered_anti_internalization_qualifiers_aiqid.empty()) { out.put(Tag::AntiInternalizationQualifiersAIQID, std::string_view{order.entered_anti_internalization_qualifiers_aiqid}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+}
+
 // order_canceled_message -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_canceled)
 inline void to_fix_canceled(protocol::Writer& out, const ipc_ns::order_canceled_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
@@ -1182,7 +1438,7 @@ inline void to_fix_canceled(protocol::Writer& out, const ipc_ns::order_canceled_
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"4"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -1214,7 +1470,7 @@ inline void to_fix_eliminated(protocol::Writer& out, const ipc_ns::order_elimina
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"4"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -1235,6 +1491,39 @@ inline void to_fix_eliminated(protocol::Writer& out, const ipc_ns::order_elimina
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
 }
 
+// order_eliminated_message -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_unmatched_ioc)
+inline void to_fix_unmatched_ioc(protocol::Writer& out, const ipc_ns::order_eliminated_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
+    (void)m;
+    (void)order;
+    (void)now_ns;
+    out.put_scaled(Tag::AvgPrice, order.quantity == order.remaining ? std::int64_t{0} : static_cast<std::int64_t>(order.executed_value * 10000 / (order.quantity - order.remaining)), 4 + 4);
+    out.put(Tag::ClOrdID, std::string_view{order.reference});
+    out.put(Tag::CumQty, static_cast<std::int64_t>(order.quantity - order.remaining));
+    out.put(Tag::ExecID, static_cast<std::int64_t>(report));
+    if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
+    out.put(Tag::ExecTransType, std::string_view{"0"});
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
+    out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
+    out.put(Tag::OrdStatus, std::string_view{"4"});
+    out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
+    if (!order.entered_order_capacity.empty()) { out.put(Tag::OrderCapacity, std::string_view{order.entered_order_capacity}); }
+    out.put(Tag::Side, std::string_view{order.entered_side});
+    out.put(Tag::Symbol, std::string_view{order.entered_symbol});
+    out.put(Tag::TimeInForce, order.time_in_force);
+    out.put_time(Tag::TransactTime, static_cast<std::int64_t>(m.timestamp.get().value()));
+    if (!order.entered_expire_time.empty()) { out.put(Tag::ExpireTime, std::string_view{order.entered_expire_time}); }
+    out.put(Tag::ExecType, std::string_view{"4"});
+    out.put(Tag::LeavesQty, std::string_view{"0"});
+    if (!order.entered_min_qty.empty()) { out.put(Tag::MinQty, std::string_view{order.entered_min_qty}); }
+    if (!order.entered_max_floor.empty()) { out.put(Tag::MaxFloor, std::string_view{order.entered_max_floor}); }
+    if (!order.entered_account.empty()) { out.put(Tag::Account, std::string_view{order.entered_account}); }
+    if (!order.entered_extended_exec_inst.empty()) { out.put(Tag::ExtendedExecInst, std::string_view{order.entered_extended_exec_inst}); }
+    out.put(Tag::LastShares, std::string_view{"0"});
+    out.put(Tag::LastPx, std::string_view{"0"});
+    out.put(Tag::OrigClOrdID, std::string_view{order.reference});
+    out.put(Tag::Text, std::string_view{"UnmatchedIOC"});
+}
+
 // order_replaced_message -> ExecutionReport  (Iex.IexEquities.Equities.Fix.Transforms.xml: fix_replaced)
 inline void to_fix_replaced(protocol::Writer& out, const ipc_ns::order_replaced_message& m, const Order& order, const std::int64_t now_ns, const std::uint64_t report) {
     (void)m;
@@ -1246,7 +1535,7 @@ inline void to_fix_replaced(protocol::Writer& out, const ipc_ns::order_replaced_
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"5"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -1288,7 +1577,7 @@ inline void to_fix_cancel_too_late(protocol::Writer& out, std::string_view m, co
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, protocol::field(m, Tag::OrigClOrdID));
     out.put(Tag::CxlRejReason, std::string_view{"0"});
@@ -1316,7 +1605,7 @@ inline void to_fix_replace_too_late(protocol::Writer& out, std::string_view m, c
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, protocol::field(m, Tag::OrigClOrdID));
     out.put(Tag::CxlRejReason, std::string_view{"0"});
@@ -1330,7 +1619,7 @@ inline void to_fix_replace_unmatched(protocol::Writer& out, std::string_view m, 
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1345,7 +1634,7 @@ inline void to_fix_replace_pending(protocol::Writer& out, std::string_view m, co
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"3"});
@@ -1360,7 +1649,7 @@ inline void to_fix_replace_below_executed(protocol::Writer& out, std::string_vie
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1375,7 +1664,7 @@ inline void to_fix_cancel_unmatched(protocol::Writer& out, std::string_view m, c
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1390,7 +1679,7 @@ inline void to_fix_replace_price_removed(protocol::Writer& out, std::string_view
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1405,7 +1694,7 @@ inline void to_fix_replace_market_refused(protocol::Writer& out, std::string_vie
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1420,7 +1709,7 @@ inline void to_fix_cancel_invalid_clordid(protocol::Writer& out, std::string_vie
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1434,7 +1723,7 @@ inline void to_fix_replace_invalid_clordid(protocol::Writer& out, std::string_vi
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1448,7 +1737,7 @@ inline void to_fix_replace_invalid_account(protocol::Writer& out, std::string_vi
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1462,7 +1751,7 @@ inline void to_fix_replace_invalid_quantity(protocol::Writer& out, std::string_v
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1476,7 +1765,7 @@ inline void to_fix_replace_invalid_peg_difference(protocol::Writer& out, std::st
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1495,7 +1784,7 @@ inline void to_fix_risk_share_size(protocol::Writer& out, std::string_view m, co
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -1528,7 +1817,7 @@ inline void to_fix_risk_notional(protocol::Writer& out, std::string_view m, cons
     out.put(Tag::ExecID, static_cast<std::int64_t>(report));
     if (!order.entered_exec_inst.empty()) { out.put(Tag::ExecInst, std::string_view{order.entered_exec_inst}); }
     out.put(Tag::ExecTransType, std::string_view{"0"});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrderQty, static_cast<std::int64_t>(order.quantity));
     out.put(Tag::OrdStatus, std::string_view{"8"});
     out.put(Tag::OrdType, std::string_view{order.entered_ord_type});
@@ -1556,7 +1845,7 @@ inline void to_fix_risk_share_size_replace(protocol::Writer& out, std::string_vi
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1571,7 +1860,7 @@ inline void to_fix_risk_notional_replace(protocol::Writer& out, std::string_view
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, protocol::field(m, Tag::ClOrdID));
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"2"});
@@ -1586,7 +1875,7 @@ inline void to_fix_cancel_refused(protocol::Writer& out, const ipc_ns::cancel_re
     (void)order;
     (void)now_ns;
     out.put(Tag::ClOrdID, std::string_view{order.requested});
-    out.put(Tag::OrderID, static_cast<std::int64_t>(order.id));
+    out.put(Tag::OrderID, static_cast<std::int64_t>((order.first_id != 0 ? order.first_id : order.id)));
     out.put(Tag::OrdStatus, order.status != 0 ? order.status : order.remaining == 0 ? '2' : order.remaining < order.quantity ? '1' : '0');
     out.put(Tag::OrigClOrdID, std::string_view{order.reference});
     out.put(Tag::CxlRejReason, std::string_view{"0"});
@@ -1731,10 +2020,24 @@ public:
 
         if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) {
             Order answered = found->second;
-            if (static_cast<char>(m.prevented.get().value()) == 'Y') respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_aiq_canceled(out, m, answered, now, reported()); }, now);
+            if (port_option(answered.port, "ReportAiqFields") == "On" && static_cast<char>(m.prevented.get().value()) != 'N') respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_aiq_canceled_reported(out, m, answered, now, reported()); }, now);
+            if (static_cast<char>(m.prevented.get().value()) == 'Y' && port_option(answered.port, "ReportAiqFields") != "On") respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_aiq_canceled(out, m, answered, now, reported()); }, now);
             if (static_cast<char>(m.prevented.get().value()) == 'N') respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_canceled(out, m, answered, now, reported()); }, now);
         }
         close(m.order_id.get().value());
+    }
+
+    // The engine's order_reduced_message: answered to the session that entered each order it names, as the event leaves it.
+    void on_event(const ipc_ns::order_reduced_message& m) {
+        const auto now = clock_();
+
+        if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) {
+            Order answered = found->second;
+            { const std::uint64_t taken = std::min<std::uint64_t>(m.quantity.get().value(), answered.remaining); answered.remaining -= taken; answered.quantity -= taken; }
+            if (port_option(answered.port, "ReportAiqFields") == "On") respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_aiq_restated_reported(out, m, answered, now, reported()); }, now);
+            if (port_option(answered.port, "ReportAiqFields") != "On") respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_aiq_restated(out, m, answered, now, reported()); }, now);
+        }
+        lower(m.order_id.get().value(), m.quantity.get().value());
     }
 
     // The engine's order_eliminated_message: answered to the session that entered each order it names, as the event leaves it.
@@ -1743,7 +2046,8 @@ public:
 
         if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) {
             Order answered = found->second;
-            respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_eliminated(out, m, answered, now, reported()); }, now);
+            if (static_cast<char>(m.time_in_force.get().value()) != '3') respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_eliminated(out, m, answered, now, reported()); }, now);
+            if (static_cast<char>(m.time_in_force.get().value()) == '3') respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_unmatched_ioc(out, m, answered, now, reported()); }, now);
         }
         fill(m.order_id.get().value(), m.quantity.get().value());
     }
@@ -1834,6 +2138,11 @@ public:
         if (static_cast<char>(m.refusal_reason.get().value()) == 'Q') respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_rejected_q(out, answered.request, answered, now, reported()); }, now);
         if (static_cast<char>(m.refusal_reason.get().value()) == 'I') respond(answered.client, "8", [&](protocol::Writer& out) { to_fix_rejected_i(out, answered.request, answered, now, reported()); }, now);
         close(m.order_id.get().value(), '8');   // refused: it never stood in the book
+    }
+
+    // The engine's order_rested_message: an order it renames, kept by its new id; its client is told nothing.
+    void on_event(const ipc_ns::order_rested_message& m) {
+        if (m.refreshed_from.get().value() != 0) { if (auto found = orders_.find(m.refreshed_from.get().value()); found != orders_.end()) { auto held = orders_.extract(found); if (held.mapped().first_id == 0) held.mapped().first_id = held.key(); held.key() = m.order_id.get().value(); held.mapped().id = held.key(); references_[{ held.mapped().client, held.mapped().reference }] = held.key(); orders_.insert(std::move(held)); } }
     }
 
     // An instrument the venue's store said, as the engine said it on: kept, with each fact the risk controls read of
@@ -1967,6 +2276,7 @@ private:
                 order.entered_anti_internalization_qualifiers_aiqid = std::string(protocol::field(m, Tag::AntiInternalizationQualifiersAIQID));
                 order.entered_order_qty = std::string(protocol::field(m, Tag::OrderQty));
                 order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
+                order.entered_display_range = std::string(protocol::field(m, Tag::DisplayRange));
                 order.entered_display_inst = std::string(protocol::field(m, Tag::DisplayInst));
                 order.entered_routing_inst = std::string(protocol::field(m, Tag::RoutingInst));
                 const auto ipc = to_fix_new_order(m, order);
@@ -1982,17 +2292,21 @@ private:
             if (!number_in(protocol::field(m, Tag::OrderQty), 1, 10000000)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_quantity(out, m, order, now, reported()); }, "8"); return; }
             if (!(protocol::field(m, Tag::Side) == "1" || protocol::field(m, Tag::Side) == "2" || protocol::field(m, Tag::Side) == "5" || protocol::field(m, Tag::Side) == "6")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_side(out, m, order, now, reported()); }, "8"); return; }
             if (!number_in(protocol::field(m, Tag::PegDifference), -100, 100)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_peg_difference(out, m, order, now, reported()); }, "8"); return; }
-            if (!(number_in(protocol::field(m, Tag::MaxFloor), 0, 0))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_max_floor(out, m, order, now, reported()); }, "8"); return; }
-            if ((one_of(protocol::field(m, Tag::ExecInst), { "u", "r", "s", "t", "f", "y" }) || (protocol::field(m, Tag::ExecInst) == "j" && protocol::field(m, Tag::MaxFloor) != "0") || one_of(protocol::field(m, Tag::TimeInForce), { "4", "2", "7" }) || (protocol::field(m, Tag::OrdType) == "2" && protocol::field(m, Tag::MaxFloor) != "0")) && !number_in(protocol::field(m, Tag::MinQty), 0, 0)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_min_qty(out, m, order, now, reported()); }, "8"); return; }
+            if ((protocol::field(m, Tag::OrdType) == "1" || one_of(protocol::field(m, Tag::TimeInForce), { "2", "3", "4", "7" }) || one_of(protocol::field(m, Tag::ExecInst), { "f", "y" })) && !number_in(protocol::field(m, Tag::MaxFloor), 0, 0)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_max_floor(out, m, order, now, reported()); }, "8"); return; }
+            if ((one_of(protocol::field(m, Tag::ExecInst), { "u", "r", "s", "t", "f", "y" }) || (protocol::field(m, Tag::ExecInst) == "j" && protocol::field(m, Tag::MaxFloor) != "0") || one_of(protocol::field(m, Tag::TimeInForce), { "4", "2", "7" }) || (protocol::field(m, Tag::OrdType) == "2" && protocol::field(m, Tag::MaxFloor) != "0") || protocol::field(m, Tag::ExtendedExecInst) == "F") && !number_in(protocol::field(m, Tag::MinQty), 0, 0)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_min_qty(out, m, order, now, reported()); }, "8"); return; }
+            if ((one_of(protocol::field(m, Tag::ExecInst), { "M", "o", "P", "R", "d", "z", "Q", "u", "r", "s", "t", "f", "y", "1" }) || protocol::field(m, Tag::OrdType) != "2" || one_of(protocol::field(m, Tag::TimeInForce), { "2", "3", "4", "7" })) && !!one_of(protocol::field(m, Tag::DisplayInst), { "P" })) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_display_inst(out, m, order, now, reported()); }, "8"); return; }
+            if ((protocol::field(m, Tag::OrdType) != "P" || (protocol::field(m, Tag::ExecInst) != "o" && protocol::field(m, Tag::ExecInst) != "P" && protocol::field(m, Tag::ExecInst) != "M")) && !!one_of(protocol::field(m, Tag::RoutingInst), { "N" })) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_routing_inst(out, m, order, now, reported()); }, "8"); return; }
+            if (protocol::field(m, Tag::ExecInst) != "M" && !!one_of(protocol::field(m, Tag::ExtendedExecInst), { "F" })) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_extended_exec_inst(out, m, order, now, reported()); }, "8"); return; }
             if (!(listed_.contains(protocol::field(m, Tag::Symbol)))) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_symbol(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::OrdType) == "2" && !(!protocol::field(m, Tag::Price).empty())) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_price(out, m, order, now, reported()); }, "8"); return; }
+            if (protocol::field(m, Tag::OrdType) == "1" && !number_in(protocol::field(m, Tag::Price), 0, 0)) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_market_price(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::Side) == "5" && !(protocol::field(m, Tag::LocateReqd) == "N")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_locate_short(out, m, order, now, reported()); }, "8"); return; }
             if (protocol::field(m, Tag::Side) == "6" && !(protocol::field(m, Tag::LocateReqd) == "N")) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_invalid_locate_exempt(out, m, order, now, reported()); }, "8"); return; }
             const auto& controls = clients_.at(client)->controls;   // the risk controls the venue declares of the client
             if (controls.max_order_share_size && static_cast<long double>(protocol::field_scaled(m, Tag::OrderQty, 0)) > controls.max_order_share_size_shares) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_risk_share_size(out, m, order, now, reported()); }, "8"); return; }
             if (controls.max_order_notional_value && static_cast<long double>(protocol::field_scaled(m, Tag::OrderQty, 0)) * static_cast<long double>(protocol::field_scaled(m, Tag::Price, 4)) > controls.max_order_notional_value_dollars * 10000) { rejected([&](protocol::Writer& out, const Order& order) { to_fix_risk_notional(out, m, order, now, reported()); }, "8"); return; }
             used_.insert({ client, std::string(protocol::field(m, Tag::ClOrdID)) });
-            Order order{ numbered(), std::string(protocol::field(m, Tag::ClOrdID)), 0, client, account_, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0, {}, 0, {}, {}, {}, 0, 0 };
+            Order order{ numbered(), std::string(protocol::field(m, Tag::ClOrdID)), 0, client, account_, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0, {}, 0, {}, {}, {}, 0, 0 };
             order.port = port_of(client);
             auto ipc = to_fix_new_order(m, order);
             order.remaining = ipc.quantity.get().value();
@@ -2013,6 +2327,7 @@ private:
             order.entered_anti_internalization_qualifiers_aiqid = std::string(protocol::field(m, Tag::AntiInternalizationQualifiersAIQID));
             order.entered_order_qty = std::string(protocol::field(m, Tag::OrderQty));
             order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
+            order.entered_display_range = std::string(protocol::field(m, Tag::DisplayRange));
             order.entered_display_inst = std::string(protocol::field(m, Tag::DisplayInst));
             order.entered_routing_inst = std::string(protocol::field(m, Tag::RoutingInst));
             order.request = std::string(m);   // answered once the engine has it
@@ -2123,6 +2438,7 @@ private:
             if (protocol::field(m, Tag::TimeInForce).empty() && !replaced.entered_time_in_force.empty()) carried.append(std::to_string(static_cast<std::uint32_t>(Tag::TimeInForce))).append("=").append(replaced.entered_time_in_force).append("\x01");
             if (protocol::field(m, Tag::MinQty).empty() && !replaced.entered_min_qty.empty()) carried.append(std::to_string(static_cast<std::uint32_t>(Tag::MinQty))).append("=").append(replaced.entered_min_qty).append("\x01");
             Order order = replaced;
+            order.first_id = 0;   // a replacement is reported by its own id
             if (!protocol::field(m, Tag::ExecInst).empty()) order.entered_exec_inst = std::string(protocol::field(m, Tag::ExecInst));
             if (!protocol::field(m, Tag::OrderCapacity).empty()) order.entered_order_capacity = std::string(protocol::field(m, Tag::OrderCapacity));
             if (!protocol::field(m, Tag::TimeInForce).empty()) order.entered_time_in_force = std::string(protocol::field(m, Tag::TimeInForce));
@@ -2164,6 +2480,16 @@ private:
         if (!out.overflowed) {
             held->second->session.message(type, std::string_view{body.data(), out.used(body.data())}, now);
         }
+    }
+
+    // An order the engine lowered where it stands: its size and what is open, by the shares taken; one left with nothing is canceled.
+    void lower(std::uint64_t id, std::uint64_t shares) {
+        auto found = orders_.find(id);
+        if (found == orders_.end()) return;
+        const std::uint64_t taken = std::min(shares, found->second.remaining);
+        found->second.remaining -= taken;
+        found->second.quantity -= taken;
+        if (found->second.remaining == 0) close(id);
     }
 
     // Shares executed on an order; a filled order is no longer open.

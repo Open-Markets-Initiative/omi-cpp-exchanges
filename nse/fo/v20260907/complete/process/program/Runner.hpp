@@ -85,6 +85,8 @@ struct Runner {
         sim::IpcQueue to_sequencer_gatewaynnfdirect("gatewaynnfdirect -> sequencer");
         sim::IpcQueue from_day("scheduler -> sequencer");
         sim::IpcQueue from_operations("operations -> sequencer");
+        sim::IpcQueue from_operations_day("operations -> scheduler");
+        sim::IpcQueue from_day_operations("scheduler -> operations");
         sim::IpcQueue sequenced("sequencer -> engine");
         sim::IpcQueue to_clients("engine -> gateway");
         sim::IpcQueue to_clients_gatewaynnfdirect("engine -> gatewaynnfdirect");
@@ -217,6 +219,11 @@ struct Runner {
         gateway.allow("10014", "suspend1");
         gateway.allow("10015", "client01");
         gateway.allow("10016", "debar001");
+        gateway.allow("10021", "corpmgr1");
+        gateway.allow("10022", "branch01");
+        gateway.allow("10023", "dealer01");
+        gateway.allow("10024", "dealer02");
+        gateway.allow("10031", "openval1");
         // Served, it numbers orders from those it keeps: the book a venue started again carries on
         // holds the orders it numbered before.
         if (serve) gateway.keep(cfg.restart_orders + ".gateway");
@@ -249,6 +256,11 @@ struct Runner {
         gatewaynnfdirect.allow("10014", "suspend1");
         gatewaynnfdirect.allow("10015", "client01");
         gatewaynnfdirect.allow("10016", "debar001");
+        gatewaynnfdirect.allow("10021", "corpmgr1");
+        gatewaynnfdirect.allow("10022", "branch01");
+        gatewaynnfdirect.allow("10023", "dealer01");
+        gatewaynnfdirect.allow("10024", "dealer02");
+        gatewaynnfdirect.allow("10031", "openval1");
         // The boxes it admits: what each signs on with, and the keys its connection is sealed with.
         gatewaynnfdirect.allow_box(1001u, "12345", "SESSKEY1", "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "a0a1a2a3a4a5a6a7", 1LL, "b0b1b2b3b4b5b6b7b8b9babb");
         // Served, it numbers orders from those it keeps: the book a venue started again carries on
@@ -283,7 +295,11 @@ struct Runner {
         // its own. A served venue asks on the clock, at the seconds its simulator.ini gives; the
         // startup run asks between its turns.
         auto day_emit = [&](const char* b, std::size_t n) { sim::routes::carry<sim::routes::trading_day_inbound_sequencer>(from_day, b, n); };
-        sim::components::Day<decltype(day_emit)> day_component(day_emit);
+        // Market operations, answered each decision on the market state it asked.
+        auto day_answer = [&](const char* b, std::size_t n) { sim::routes::carry<sim::routes::trading_day_market_operations>(from_day_operations, b, n); };
+        sim::components::Day<decltype(day_emit), decltype(day_answer)> day_component(day_emit, day_answer);
+        // Served again, the halts it decided before, read back from its first engine's sequencer's journal.
+        if (serve) sim::restart::read_journal(cfg.restart_journal, [&](std::string_view m) { day_component.recovered(m); });
         day_component.within(cfg.day_within);   // the seconds each change may be asked for at random past its time
         day_component.off(cfg.day_off);   // the changes the settings turn off for a served day
         // Served, from when its day started: kept the first time, so a venue started again carries
@@ -293,7 +309,9 @@ struct Runner {
         // orders bound for the engine, on a link of its own to its sequencer. A served venue listens for the
         // supervisor on the port its simulator.ini gives; the startup run has no supervisor.
         auto operations_emit = [&](const char* b, std::size_t n) { sim::routes::carry<sim::routes::market_operations_inbound_sequencer>(from_operations, b, n); };
-        sim::components::Operations<decltype(operations_emit)> operations_component(operations_emit);
+        // A halt, or its lift, asked of the trading day, which decides it.
+        auto operations_ask_day = [&](const char* b, std::size_t n) { sim::routes::carry<sim::routes::market_operations_trading_day>(from_operations_day, b, n); };
+        sim::components::Operations<decltype(operations_emit), decltype(operations_ask_day)> operations_component(operations_emit, operations_ask_day);
         if (serve) operations_component.supervise(cfg.supervisor_port);   // the supervisor's requests, where the settings give a port
         // Each engine's sequencer: what is bound for the engine, from every producer, put in one
         // order, each message stamped with its place in it and the time, and handed to the engine.
@@ -365,8 +383,18 @@ struct Runner {
         // the engine its book, each feed its publisher — nothing is shared but the queues.
         sim::Component engine_thread("engine", [&] { return engine_component.step(sequenced); });
         sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(to_sequencer, to_sequencer_gatewaynnfdirect, from_day, from_operations); });
-        sim::Component day_thread("day", [&] { return day_component.step(); });
-        sim::Component operations_thread("operations", [&] { return operations_component.step(); });
+        // The trading day reads market operations' requests of the market state, and lifts what is open once its day has ended.
+        sim::Component day_thread("day", [&] {
+            bool worked = day_component.step();
+            worked = from_operations_day.read([&](std::string_view message) { day_component.heard(message); }) || worked;
+            if (day_component.due() > 0 && day_component.asked() == day_component.due()) day_component.close();
+            return worked;
+        });
+        sim::Component operations_thread("operations", [&] {
+            bool worked = operations_component.step();
+            worked = from_day_operations.read([&](std::string_view message) { operations_component.decided(message); }) || worked;
+            return worked;
+        });
         sim::Component mtbt_thread("mtbt", [&] {
             const bool worked = to_mtbt.read([&](std::string_view message) { mtbt_events.on_message(message); });
             // A feed that has published nothing for 3 seconds says its session is alive, or over.

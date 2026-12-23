@@ -11,6 +11,7 @@
 #include "types/Symbol.hpp"
 #include "types/BreakReason.hpp"
 #include "types/AggressorExecutionId.hpp"
+#include "types/PriceTestReason.hpp"
 #include "types/OrderId.hpp"
 #include "types/Side.hpp"
 #include "types/Price.hpp"

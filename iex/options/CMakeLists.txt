@@ -1,0 +1,6 @@
+ExternalProject_Add(iex_options_basic
+  SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/basic
+  BINARY_DIR ${CMAKE_SOURCE_DIR}/build/iex/options/basic
+  CMAKE_ARGS -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+  BUILD_ALWAYS ON
+  INSTALL_COMMAND "")

@@ -7,10 +7,7 @@
 #include "engine/Engine.hpp"
 #include "run/Components.hpp"
 
-// The exchange tests of Odx.OdxEquities.Equities.Open.Itch.Feed, as Odx.OdxEquities.Equities.Open.Itch.Feed.Exchange.Verification publishes them, run on Odx.OdxEquities.Equities.Open.Exchange: each
-// a series of messages that set the venue's state and check what it says, written from the evidence it quotes.
-// Compiled against Odx.OdxEquities.MatchingEngine.Ipc.v2026 (sha256:52d72f5f), Odx.OdxEquities.Equities.Open.Exchange (sha256:5e1b2f8f), Odx.OdxEquities.Equities.Open.Inbound.Sequencer (sha256:d38bfd65), Odx.OdxEquities.Equities.Open.Ouch.Gateway (sha256:ff55ec1f), Odx.OdxEquities.Equities.Open.Itch.Feed (sha256:edab94e4), Odx.OdxEquities.Equities.Open.Glimpse.Recovery (sha256:4f9d9fd6), Odx.OdxEquities.Equities.Open.ItchTcp.Recovery (sha256:93392d50), Odx.OdxEquities.Equities.Open.Participants (sha256:b4ca9240), OdxEquities.Ipc.Transforms (sha256:e777ce37), Odx.OdxEquities.Pts.Itch.v2.2 (sha256:9a345902).
-// Each is written in the file of its family (ItchFeed.cpp), compiled apart from the venue.
+// The exchange tests of Odx.OdxEquities.Equities.Open.Itch.Feed.Exchange.Verification, run on Odx.OdxEquities.Equities.Open.Exchange.
 
 namespace {
 

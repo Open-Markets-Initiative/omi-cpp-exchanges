@@ -15,7 +15,7 @@ Part: `Iex.IexEquities.Equities.Complete.Fix.Gateway`
 Reads:
 
 - `Iex.IexEquities.OrderEntry.Fix.v3.12`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, trade_broken_message, order_canceled_message, order_eliminated_message, order_replaced_message, cancel_refused_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, order_rested_message, trade_broken_message, order_canceled_message, order_reduced_message, order_eliminated_message, order_replaced_message, cancel_refused_message, instrument_message
 
 Writes:
 
@@ -33,7 +33,7 @@ Part: `Iex.IexEquities.Equities.Complete.Fix.Gateway`
 Reads:
 
 - `Iex.IexEquities.OrderEntry.Fix.v3.12`: NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, trade_broken_message, order_canceled_message, order_eliminated_message, order_replaced_message, cancel_refused_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, trade_message, order_rested_message, trade_broken_message, order_canceled_message, order_reduced_message, order_eliminated_message, order_replaced_message, cancel_refused_message, instrument_message
 
 Writes:
 
@@ -52,11 +52,11 @@ Part: `Iex.IexEquities.Equities.Complete.Matching.Engine`
 
 Reads:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, break_trade_message, adjust_schedule_message, make_change_message, clock_message, book_request_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, break_trade_message, adjust_schedule_message, make_change_message, clock_message, book_request_message, instrument_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 Writes:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, cancel_refused_message, trade_broken_message, instrument_message, book_order_message, book_end_message, price_test_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_reduced_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, cancel_refused_message, trade_broken_message, instrument_message, book_order_message, book_end_message, price_test_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 In [`system/boards/engine/`](../system/boards/engine) and [`distributed/boards/engine/`](../distributed/boards/engine), on machine `matching`.
 
@@ -70,11 +70,11 @@ Part: `Iex.IexEquities.Equities.Complete.Inbound.Sequencer`
 
 Reads:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, replace_order_message, break_trade_message, adjust_schedule_message, make_change_message, phase_request_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, replace_order_message, break_trade_message, adjust_schedule_message, make_change_message, phase_request_message, instrument_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 Writes:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, break_trade_message, adjust_schedule_message, make_change_message, clock_message, book_request_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, break_trade_message, adjust_schedule_message, make_change_message, clock_message, book_request_message, instrument_message, exchange_state_asked_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 In [`system/operations/sequencer/`](../system/operations/sequencer) and [`distributed/operations/sequencer/`](../distributed/operations/sequencer), on machine `matching`.
 
@@ -91,6 +91,22 @@ Writes:
 - `Iex.IexEquities.MatchingEngine.Ipc.v2026`: instrument_message
 
 In [`system/operations/store/`](../system/operations/store) and [`distributed/operations/store/`](../distributed/operations/store), on machine `matching`.
+
+### [`exchangestate`](../system/operations/exchangestate)
+
+The exchange state: each security the engine put under the short sale price test during a day, kept under its business date as the day ends, and said to each engine's sequencer as the next starts.
+
+Part: `Iex.IexEquities.Equities.Complete.ExchangeState`
+
+Reads:
+
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: exchange_state_asked_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
+
+Writes:
+
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
+
+In [`system/operations/exchangestate/`](../system/operations/exchangestate) and [`distributed/operations/exchangestate/`](../distributed/operations/exchangestate), on machine `matching`.
 
 ### [`control`](../system/operations/control)
 
@@ -133,7 +149,7 @@ Part: `Iex.IexEquities.Equities.Complete.Tops.Feed`
 
 Reads:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, trade_broken_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, phase_announced_message, imbalance_indicated_message, cross_completed_message, price_test_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, trade_broken_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, phase_announced_message, imbalance_indicated_message, cross_completed_message, price_test_message, instrument_message, order_reduced_message
 
 Writes:
 
@@ -149,7 +165,7 @@ Part: `Iex.IexEquities.Equities.Complete.Deep.Feed`
 
 Reads:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, trade_broken_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, phase_announced_message, imbalance_indicated_message, cross_completed_message, price_test_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: trade_message, trade_broken_message, order_rested_message, order_canceled_message, order_eliminated_message, order_replaced_message, phase_announced_message, imbalance_indicated_message, cross_completed_message, price_test_message, instrument_message, order_reduced_message
 
 Writes:
 
@@ -165,11 +181,11 @@ Part: `Iex.IexEquities.Equities.Complete.DeepPlus.Feed`
 
 Reads:
 
-- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_rested_message, trade_message, trade_broken_message, order_canceled_message, order_eliminated_message, order_replaced_message, phase_announced_message, cross_completed_message, price_test_message, order_accepted_message, instrument_message
+- `Iex.IexEquities.MatchingEngine.Ipc.v2026`: order_rested_message, trade_message, trade_broken_message, order_canceled_message, order_eliminated_message, order_replaced_message, phase_announced_message, cross_completed_message, price_test_message, order_accepted_message, instrument_message, order_reduced_message
 
 Writes:
 
-- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message
+- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message, order_modify_message
 
 In [`system/operations/deepplus/`](../system/operations/deepplus) and [`distributed/operations/deepplus/`](../distributed/operations/deepplus), on machine `data`.
 
@@ -215,7 +231,7 @@ Part: `Iex.IexEquities.Equities.Complete.DeepPlusSnap.Recovery`
 
 Reads:
 
-- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message
+- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, order_modify_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message
 - `Iex.IexEquities.DeepPlus.Snap.v1.06`: snapshot_request_message
 
 Writes:
@@ -266,12 +282,12 @@ Part: `Iex.IexEquities.Equities.Complete.DeepPlusGapFill.Recovery`
 
 Reads:
 
-- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message
+- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, order_modify_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message
 - `Iex.IexEquities.IexTpGapFill.Tcp.v1.26`: gap_fill_request_message
 
 Writes:
 
-- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message
+- `Iex.IexEquities.DeepPlus.IexTp.v1.05`: add_order_message, order_executed_message, order_modify_message, trade_message, trade_break_message, order_delete_message, system_event_message, security_directory_message, short_sale_price_test_status_message, operational_halt_status_message, trading_status_message, retail_liquidity_indicator_message, security_event_message
 
 In [`system/operations/deepplusgapfill/`](../system/operations/deepplusgapfill) and [`distributed/operations/deepplusgapfill/`](../distributed/operations/deepplusgapfill), on machine `recovery`.
 

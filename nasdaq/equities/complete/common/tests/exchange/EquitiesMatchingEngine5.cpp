@@ -1,5 +1,4 @@
-// The exchange tests of ouch_order_accepted_closed, ouch_risk_ipo_market_buy, Expiring, ouch_rejected_busy, ouch_rejected_busy_replace, PriceBand, MarketOrderImbalance, as Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

@@ -56,6 +56,10 @@ sed -e '/^\[day\]/,/^\[/ s|^preopen = .*|preopen = 0|' \
     -e '/^\[day\]/,/^\[/ s|^entryclose = .*|entryclose = 5\nentryclose-within = 0|' \
     -e '/^\[day\]/,/^\[/ s|^ordermatching = .*|ordermatching = 6|' \
     -e '/^\[day\]/,/^\[/ s|^open = .*|open = 7|' \
+    -e '/^\[day\]/,/^\[/ s|^closingrangehalfhour = .*|closingrangehalfhour = 15|' \
+    -e '/^\[day\]/,/^\[/ s|^closingrangewindow = .*|closingrangewindow = 16|' \
+    -e '/^\[day\]/,/^\[/ s|^lasthalfhour = .*|lasthalfhour = 17|' \
+    -e '/^\[day\]/,/^\[/ s|^closingrange = .*|closingrange = 17|' \
     -e '/^\[day\]/,/^\[/ s|^close = .*|close = 18|' \
     -e '/^\[restart\]/,/^\[/ s|^\([a-z]*\) = .*|\1 = '"$scratch"'/\1|' \
     "$here/../simulator.ini" > "$scratch/simulator.ini"

@@ -80,3 +80,7 @@
 #include "types/Listed.hpp"
 #include "types/Engine.hpp"
 #include "types/Due.hpp"
+#include "types/BusinessDate.hpp"
+#include "types/ExchangeStatePart.hpp"
+#include "types/ExchangeStateCount.hpp"
+#include "types/ExchangeStateChecksum.hpp"

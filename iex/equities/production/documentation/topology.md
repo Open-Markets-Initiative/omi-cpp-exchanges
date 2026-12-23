@@ -38,6 +38,7 @@ flowchart TD
     end
     sequencer["sequencer<br/><small>sequencer, scheduler</small>"]
     store["store<br/><small>instrument store</small>"]
+    exchangestate["exchangestate<br/><small>exchange state</small>"]
     operations["operations<br/><small>market operations</small>"]
     listing["listing<br/><small>listing market</small>"]
     tops["tops<br/><small>feed</small>"]
@@ -76,4 +77,7 @@ flowchart TD
     deep -->|Deep IexTp v1.08 ring| deepgapfill
     tops -->|Tops IexTp v1.66 ring| topsgapfill
     deepplus -->|DeepPlus IexTp v1.05 ring| deepplusgapfill
+    sequencer -->|MatchingEngine Ipc v2026 ring| exchangestate
+    engine -->|MatchingEngine Ipc v2026 ring| exchangestate
+    exchangestate -->|MatchingEngine Ipc v2026 ring| sequencer
 ```

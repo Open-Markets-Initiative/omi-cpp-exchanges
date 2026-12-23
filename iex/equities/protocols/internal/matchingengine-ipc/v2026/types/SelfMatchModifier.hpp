@@ -17,14 +17,16 @@ struct self_match_modifier {
         cancel_oldest = 'O',
         cancel_both = 'B',
         cancel_smaller = 'S',
+        decrement_larger = 'D',
         free = '-'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 5> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 6> from_string_map = {{
         {"Cancel Both", enum_type::cancel_both},
         {"Cancel Newest", enum_type::cancel_newest},
         {"Cancel Oldest", enum_type::cancel_oldest},
         {"Cancel Smaller", enum_type::cancel_smaller},
+        {"Decrement Larger", enum_type::decrement_larger},
         {"Free", enum_type::free}
     }};
 
@@ -34,6 +36,7 @@ struct self_match_modifier {
             case enum_type::cancel_oldest: return "Cancel Oldest";
             case enum_type::cancel_both: return "Cancel Both";
             case enum_type::cancel_smaller: return "Cancel Smaller";
+            case enum_type::decrement_larger: return "Decrement Larger";
             case enum_type::free: return "Free";
             default: return "unknown";
         }

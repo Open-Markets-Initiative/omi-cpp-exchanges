@@ -1,5 +1,4 @@
-// The exchange tests of deep_trade, deep_volatility_auction_information, as Iex.IexEquities.Equities.Complete.Deep.Feed.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Iex.IexEquities.Equities.Complete.Deep.Feed.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"
@@ -70,6 +69,7 @@ BOOST_AUTO_TEST_CASE(VerifyDeepTradeIsoFillIsFlaggedAnIntermarketSweep) {
             m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.minimum_method.set(static_cast<std::remove_cvref_t<decltype(m.minimum_method.get().value())>>('C'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: order_id 2, symbol 'ZIEXT', side 'B', price 10000, quantity 100, time_in_force '3'
@@ -89,6 +89,7 @@ BOOST_AUTO_TEST_CASE(VerifyDeepTradeIsoFillIsFlaggedAnIntermarketSweep) {
             m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.minimum_method.set(static_cast<std::remove_cvref_t<decltype(m.minimum_method.get().value())>>('C'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         const std::size_t before_8_ipc = heard.ipc.size();
@@ -109,6 +110,7 @@ BOOST_AUTO_TEST_CASE(VerifyDeepTradeIsoFillIsFlaggedAnIntermarketSweep) {
             m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.minimum_method.set(static_cast<std::remove_cvref_t<decltype(m.minimum_method.get().value())>>('C'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
 
@@ -241,6 +243,7 @@ BOOST_AUTO_TEST_CASE(VerifyDeepVolatilityAuctionInformationVolatilityAuctionInfo
             m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.minimum_method.set(static_cast<std::remove_cvref_t<decltype(m.minimum_method.get().value())>>('C'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: timestamp 1000000000, order_id 2, symbol 'ZIEXT', side 'B', price 10000, quantity 100
@@ -261,6 +264,7 @@ BOOST_AUTO_TEST_CASE(VerifyDeepVolatilityAuctionInformationVolatilityAuctionInfo
             m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.minimum_method.set(static_cast<std::remove_cvref_t<decltype(m.minimum_method.get().value())>>('C'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: timestamp 2000000000, order_id 3, symbol 'ZIEXT', side 'B', price 12000, quantity 100
@@ -281,6 +285,7 @@ BOOST_AUTO_TEST_CASE(VerifyDeepVolatilityAuctionInformationVolatilityAuctionInfo
             m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.minimum_method.set(static_cast<std::remove_cvref_t<decltype(m.minimum_method.get().value())>>('C'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send Clock Message on Ipc: timestamp 17000000000
@@ -307,6 +312,7 @@ BOOST_AUTO_TEST_CASE(VerifyDeepVolatilityAuctionInformationVolatilityAuctionInfo
             m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.minimum_method.set(static_cast<std::remove_cvref_t<decltype(m.minimum_method.get().value())>>('C'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send New Order Message on Ipc: timestamp 18000000000, order_id 5, symbol 'ZIEXT', side 'S', price 15000, quantity 100
@@ -327,6 +333,7 @@ BOOST_AUTO_TEST_CASE(VerifyDeepVolatilityAuctionInformationVolatilityAuctionInfo
             m.post_only.set(static_cast<std::remove_cvref_t<decltype(m.post_only.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.trade_now.set(static_cast<std::remove_cvref_t<decltype(m.trade_now.get().value())>>('N'));   // unstated: an order asking for nothing more
             m.peg_fixing.set(static_cast<std::remove_cvref_t<decltype(m.peg_fixing.get().value())>>('N'));   // unstated: an order asking for nothing more
+            m.minimum_method.set(static_cast<std::remove_cvref_t<decltype(m.minimum_method.get().value())>>('C'));   // unstated: an order asking for nothing more
             send(sim::IpcType::NewOrder, m);
         }
         // Send Clock Message on Ipc: timestamp 19000000000

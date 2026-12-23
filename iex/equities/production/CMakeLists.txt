@@ -121,6 +121,10 @@ add_executable(iex_system_store system/operations/store/Main.cpp)
 target_include_directories(iex_system_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_system_store PRIVATE Boost::program_options Threads::Threads)
 
+add_executable(iex_system_exchangestate system/operations/exchangestate/Main.cpp)
+target_include_directories(iex_system_exchangestate PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_system_exchangestate PRIVATE Boost::program_options Threads::Threads)
+
 add_executable(iex_system_operations system/operations/control/Main.cpp)
 target_include_directories(iex_system_operations PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_system_operations PRIVATE Boost::program_options Threads::Threads)
@@ -192,6 +196,10 @@ target_link_libraries(iex_distributed_sequencer PRIVATE Boost::program_options T
 add_executable(iex_distributed_store distributed/operations/store/Main.cpp)
 target_include_directories(iex_distributed_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
 target_link_libraries(iex_distributed_store PRIVATE Boost::program_options Threads::Threads)
+
+add_executable(iex_distributed_exchangestate distributed/operations/exchangestate/Main.cpp)
+target_include_directories(iex_distributed_exchangestate PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})
+target_link_libraries(iex_distributed_exchangestate PRIVATE Boost::program_options Threads::Threads)
 
 add_executable(iex_distributed_operations distributed/operations/control/Main.cpp)
 target_include_directories(iex_distributed_operations PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common ${SIM_INCLUDE_DIRS})

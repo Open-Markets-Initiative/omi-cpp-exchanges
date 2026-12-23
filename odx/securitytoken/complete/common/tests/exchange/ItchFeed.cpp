@@ -1,5 +1,4 @@
-// The exchange tests of itch_system_event, itch_trading_state, itch_order_book_state, itch_price_tick_size, itch_orderbook_directory, itch_order_added, itch_order_deleted, itch_crossed_sell, itch_equilibrium_price, itch_order_expired, as Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Odx.OdxSecurityToken.SecurityToken.Complete.Itch.Feed.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

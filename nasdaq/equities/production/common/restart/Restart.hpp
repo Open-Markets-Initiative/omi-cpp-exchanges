@@ -68,8 +68,46 @@ inline std::string first(const std::string& path, const std::string& text, const
     throw std::runtime_error(std::string("cannot read ") + what + " from " + path);
 }
 
+// What the venue's journals hold, each stated first in a journal as its protocol states it (Omi.Link.Statement): a journal
+// written in another - by a build of another version of it - is refused rather than read as this one's.
+struct Statement {
+    std::string_view opening;   // the same in every journal
+    std::string_view holds;     // what this one holds
+    std::string_view ending;    // what ends what it holds
+};
+inline constexpr Statement journal_statement{"journal of ", "Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026", "\012"};
+inline constexpr Statement inputs_statement{"journal of ", "Nasdaq.NsmEquities.Orders.Ouch.v5.0, Nasdaq.NsmEquities.OrderEntry.Fix.v4.2 and Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026", "\012"};
+
+// A journal's statement, whole.
+inline std::string statement(const Statement& stating) {
+    return std::string(stating.opening) + std::string(stating.holds) + std::string(stating.ending);
+}
+
+// How many of a journal's first bytes state what it holds: none where it holds nothing, or was cut short before its statement
+// was whole - its keeper (keeps) then empties it, to start it again. One stating another protocol, or none, is refused.
+inline std::size_t stated(const std::string& path, std::string_view content, const Statement& stating, bool keeps = true) {
+    const std::string said = statement(stating);
+    if (content.size() < said.size() && said.compare(0, content.size(), content) == 0) {
+        if (keeps && !content.empty()) std::filesystem::resize_file(path, 0);
+        return 0;
+    }
+    if (content.substr(0, said.size()) == said) return said.size();
+    const auto end = content.find(stating.ending, stating.opening.size());
+    if (content.substr(0, stating.opening.size()) == stating.opening && end != std::string_view::npos) {
+        throw std::runtime_error(path + " holds " + std::string(content.substr(stating.opening.size(), end - stating.opening.size())) + "; this build speaks " + std::string(stating.holds) + ": refused");
+    }
+    throw std::runtime_error(path + " states no protocol it holds, written before journals stated theirs: refused");
+}
+
+// A journal opened to write after what it holds states what it holds first, where it holds nothing yet.
+inline void state(std::FILE* out, const std::string& path, const Statement& stating, std::size_t stated_bytes) {
+    if (stated_bytes > 0) return;
+    const std::string said = statement(stating);
+    if (std::fwrite(said.data(), 1, said.size(), out) != said.size() || std::fflush(out) != 0) throw std::runtime_error("cannot write " + path);
+}
+
 // A served venue's journal: every message its sequencer put in order, one after another, framed as
-// the Ipc frames it ([length u16][type u8][struct]). Opened on one already there it holds the day
+// the Ipc frames it ([length u16][type u8][struct]), after its statement of the Ipc (journal_statement). Opened on one already there it holds the day
 // so far - every whole frame in it, a frame cut short at its end let go - and what is written
 // after carries that day on. Opened where there is none, the day is new.
 class Journal {
@@ -78,6 +116,7 @@ public:
         recovered();
         out_ = std::fopen(path_.c_str(), "ab");
         if (out_ == nullptr) throw std::runtime_error("cannot write the journal " + path_);
+        state(out_, path_, journal_statement, stated_);
     }
 
     ~Journal() {
@@ -129,7 +168,9 @@ private:
         day_.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         in.close();
 
-        std::size_t at = 0;
+        stated_ = stated(path_, std::string_view(day_.data(), day_.size()), journal_statement);
+        if (stated_ == 0) day_.clear();
+        std::size_t at = stated_;
         while (day_.size() - at >= 3) {
             std::uint16_t counted = 0;
             std::memcpy(&counted, day_.data() + at + 0, 2);
@@ -150,6 +191,7 @@ private:
     std::vector<char>        day_;                 // the day it was opened on, until it is handed on
     std::vector<std::size_t> starts_;              // where each of its messages starts
     bool                     unflushed_ = false;   // written since the system was last handed it
+    std::size_t              stated_ = 0;          // the bytes of its statement of what it holds
 };
 
 // What a component that decides an order - a sequencer, the outbound sequencer - has to say of it this pass, held until its
@@ -186,13 +228,14 @@ private:
 
 // The day a journal another component keeps holds, each whole message in the order it was put, read and never
 // written: a message cut short at its end is left for its keeper to let go. How many it read; none where there is no
-// journal yet. The trading day reads back its decisions this way from its first engine's sequencer.
+// journal yet, or its statement of what it holds is not yet whole; one stating another protocol is refused. The trading day reads back its decisions this way from its first engine's sequencer.
 template <typename Each>
 inline std::size_t read_journal(const std::string& path, Each each) {
     std::ifstream in(path, std::ios::binary);
     if (!in) return 0;
     const std::vector<char> day((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    std::size_t at = 0;
+    std::size_t at = stated(path, std::string_view(day.data(), day.size()), journal_statement, false);
+    if (at == 0) return 0;
     std::size_t read = 0;
     while (day.size() - at >= 3) {
         std::uint16_t counted = 0;
@@ -261,7 +304,7 @@ private:
 // [bytes]: 'C' a connection opened, 'B' bytes from it, 'D' it gone, 'E' an engine event, framed as its Ipc frames it;
 // and an order router's, of a client: 'L' its login taken at the router's target, at a message's number, 'A' an answer of
 // the target's, 'T' the time its session told it something by;
-// the time the venue's clock read as the gateway took it. Opened on one already there it holds the day so far - every
+// the time the venue's clock read as the gateway took it; after its statement of what it holds (inputs_statement). Opened on one already there it holds the day so far - every
 // whole input in it, one cut short at its end let go - and what is written after carries that day on.
 class Inputs {
 public:
@@ -276,6 +319,7 @@ public:
         recovered();
         out_ = std::fopen(path_.c_str(), "ab");
         if (out_ == nullptr) throw std::runtime_error("cannot write the gateway's journal " + path_);
+        state(out_, path_, inputs_statement, stated_);
     }
 
     ~Inputs() {
@@ -319,7 +363,9 @@ private:
         const std::string held((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         in.close();
 
-        std::size_t at = 0;
+        stated_ = stated(path_, held, inputs_statement);
+        if (stated_ == 0) return;
+        std::size_t at = stated_;
         while (held.size() - at >= header) {
             Input input{ held[at], 0, 0, {} };
             std::uint32_t counted = 0;
@@ -341,6 +387,7 @@ private:
     std::FILE*         out_ = nullptr;
     std::vector<Input> day_;                 // the day it was opened on, until it is handed on
     bool               unflushed_ = false;   // written since the system was last handed it
+    std::size_t        stated_ = 0;          // the bytes of its statement of what it holds
 };
 
 }

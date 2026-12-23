@@ -71,6 +71,11 @@ struct Runner {
         gateway.allow("10014", "suspend1");
         gateway.allow("10015", "client01");
         gateway.allow("10016", "debar001");
+        gateway.allow("10021", "corpmgr1");
+        gateway.allow("10022", "branch01");
+        gateway.allow("10023", "dealer01");
+        gateway.allow("10024", "dealer02");
+        gateway.allow("10031", "openval1");
         // Served, it numbers orders from those it keeps: the book a venue started again carries on
         // holds the orders it numbered before.
         gateway.keep(cfg.restart_orders + ".gateway");

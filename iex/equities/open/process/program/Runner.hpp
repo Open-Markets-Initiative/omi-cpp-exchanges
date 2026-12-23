@@ -290,6 +290,22 @@ struct Runner {
                 if (w.ends_event.get().value() != 0) { deep_event_ended(); }   // the engine's event ends: what Deep holds of it goes out
                 deep.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // Deep keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                const auto deep_booked_1 = deep_book.order_execute(static_cast<sim::deep::book::OrderId>(y.order_id.get().value()), static_cast<sim::deep::book::Quantity>(y.quantity.get().value()));
+                deep_book.top(sim::deep::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (deep_booked_1.reported && deep_booked_1.order_side == sim::deep::book::Side::Bid) {
+                    auto deep_level_reduced_buy = sim::to_deep_level_reduced_buy(y, deep_booked_1);
+                    deep_hold(std::string("0") + std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.symbol), sizeof deep_level_reduced_buy.fields.symbol) + std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.price), sizeof deep_level_reduced_buy.fields.price), std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.symbol), sizeof deep_level_reduced_buy.fields.symbol), deep_level_reduced_buy);
+                }
+                if (deep_booked_1.reported && deep_booked_1.order_side == sim::deep::book::Side::Ask) {
+                    auto deep_level_reduced_sell = sim::to_deep_level_reduced_sell(y, deep_booked_1);
+                    deep_hold(std::string("1") + std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.symbol), sizeof deep_level_reduced_sell.fields.symbol) + std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.price), sizeof deep_level_reduced_sell.fields.price), std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.symbol), sizeof deep_level_reduced_sell.fields.symbol), deep_level_reduced_sell);
+                }
+                if (y.ends_event.get().value() != 0) { deep_event_ended(); }   // the engine's event ends: what Deep holds of it goes out
+                deep.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::instrument_message& l) { deep_listed.on_instrument(l); });
         // Tops publishes each event of the engine as one (<Events>): what it holds of one goes out as the event ends, in the order first made.
@@ -387,6 +403,18 @@ struct Runner {
                 if (w.ends_event.get().value() != 0) { tops_event_ended(); }   // the engine's event ends: what Tops holds of it goes out
                 tops.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // Tops keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                tops_book.order_execute(static_cast<sim::tops::book::OrderId>(y.order_id.get().value()), static_cast<sim::tops::book::Quantity>(y.quantity.get().value()));
+                const auto tops_booked_2 = tops_book.top(sim::tops::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (tops_booked_2.reported) {
+                    auto tops_quote_reduced = sim::to_tops_quote_reduced(y, tops_booked_2);
+                    tops_hold(std::string("0") + std::string(reinterpret_cast<const char*>(&tops_quote_reduced.fields.symbol), sizeof tops_quote_reduced.fields.symbol), std::string(reinterpret_cast<const char*>(&tops_quote_reduced.fields.symbol), sizeof tops_quote_reduced.fields.symbol), tops_quote_reduced);
+                }
+                if (y.ends_event.get().value() != 0) { tops_event_ended(); }   // the engine's event ends: what Tops holds of it goes out
+                tops.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::instrument_message& l) { tops_listed.on_instrument(l); });
         sim::IpcEventServer deepplus_events(
@@ -470,6 +498,18 @@ struct Runner {
                 }
                 deepplus.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // DeepPlus keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                const auto deepplus_booked_1 = deepplus_book.order_execute(static_cast<sim::deepplus::book::OrderId>(y.order_id.get().value()), static_cast<sim::deepplus::book::Quantity>(y.quantity.get().value()));
+                deepplus_book.top(sim::deepplus::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (static_cast<char>(y.display.get().value()) == 'Y' && deepplus_booked_1.reported) {
+                    auto deepplus_order_reduced = sim::to_deepplus_order_reduced(y, deepplus_numbers, deepplus_booked_1);
+                    deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                    sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                }
+                deepplus.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::instrument_message& l) { deepplus_listed.on_instrument(l); });
 
@@ -484,12 +524,13 @@ struct Runner {
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer gatewaymakerbasic_events(
             [&](const sim::ipc_ns::trade_message& t) { gatewaymakerbasic.on_event(t); },
-            [](const sim::ipc_ns::order_rested_message&) {},
+            [&](const sim::ipc_ns::order_rested_message& o) { gatewaymakerbasic.on_event(o); },
             [&](const sim::ipc_ns::order_canceled_message& c) { gatewaymakerbasic.on_event(c); },
             [&](const sim::ipc_ns::order_accepted_message& a) { gatewaymakerbasic.on_event(a); },
             [&](const sim::ipc_ns::order_eliminated_message& e) { gatewaymakerbasic.on_event(e); },
             [&](const sim::ipc_ns::order_refused_message& j) { gatewaymakerbasic.on_event(j); },
             [&](const sim::ipc_ns::order_replaced_message& w) { gatewaymakerbasic.on_event(w); },
+            [&](const sim::ipc_ns::order_reduced_message& y) { gatewaymakerbasic.on_event(y); },
             [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaymakerbasic.on_event(k); },
             [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
 
@@ -504,12 +545,13 @@ struct Runner {
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer gatewaytakerbasic_events(
             [&](const sim::ipc_ns::trade_message& t) { gatewaytakerbasic.on_event(t); },
-            [](const sim::ipc_ns::order_rested_message&) {},
+            [&](const sim::ipc_ns::order_rested_message& o) { gatewaytakerbasic.on_event(o); },
             [&](const sim::ipc_ns::order_canceled_message& c) { gatewaytakerbasic.on_event(c); },
             [&](const sim::ipc_ns::order_accepted_message& a) { gatewaytakerbasic.on_event(a); },
             [&](const sim::ipc_ns::order_eliminated_message& e) { gatewaytakerbasic.on_event(e); },
             [&](const sim::ipc_ns::order_refused_message& j) { gatewaytakerbasic.on_event(j); },
             [&](const sim::ipc_ns::order_replaced_message& w) { gatewaytakerbasic.on_event(w); },
+            [&](const sim::ipc_ns::order_reduced_message& y) { gatewaytakerbasic.on_event(y); },
             [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaytakerbasic.on_event(k); },
             [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); });
 

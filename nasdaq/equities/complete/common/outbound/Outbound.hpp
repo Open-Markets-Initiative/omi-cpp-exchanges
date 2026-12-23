@@ -23,7 +23,8 @@
 namespace sim::components {
 
 // The order a served venue's outbound sequencer passed its engines' events on in: one byte for each, the place of the
-// engine it was of, counted from 1. Opened on one already there it holds the day so far, which the venue started again
+// engine it was of, counted from 1, after its statement of the Ipc whose events it orders (sim::restart::journal_statement).
+// Opened on one already there it holds the day so far, which the venue started again
 // passes on again in that order as its engines make it again from their sequencers' journals; what is written after
 // carries that day on. A byte is whole or not written, so a journal cut short holds every pass it says.
 class Passes {
@@ -32,8 +33,11 @@ public:
 
     explicit Passes(std::string path) : path_(std::move(path)) {
         if (std::ifstream in(path_, std::ios::binary); in) kept_.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        const std::size_t stated = sim::restart::stated(path_, kept_, sim::restart::journal_statement);
+        kept_.erase(0, stated == 0 ? kept_.size() : stated);
         out_ = std::fopen(path_.c_str(), "ab");
         if (out_ == nullptr) throw std::runtime_error("cannot write the outbound journal " + path_);
+        sim::restart::state(out_, path_, sim::restart::journal_statement, stated);
     }
 
     ~Passes() {

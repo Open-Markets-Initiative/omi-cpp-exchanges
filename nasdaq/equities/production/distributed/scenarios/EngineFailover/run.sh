@@ -48,7 +48,7 @@ echo "scenario EngineFailover: Nasdaq Stock Market Production, case 5, ${seconds
 # /venue/instruments, which its settings name by that whole path: a relative one is read from where the build put the venue.
 root="$work/image/rootfs"
 mkdir -p "$root/venue/recordings" || exit 1
-for component in gatewaymakerbasic gatewaytakerbasic gatewayreplay gatewayrequests gatewaymakersecond gatewaytakersecond gatewayfixmaker gatewayfixtaker gatewayfixmakerorders gatewayfixtakerorders boarda boardb outbound sequencera sequencerb store standbya standbyb operations totalview glimpse totalviewtcp makerbasic takerbasic replay requests makersecond takersecond fixmaker fixtaker; do
+for component in gatewaymakerbasic gatewaytakerbasic gatewayreplay gatewayrequests gatewaymakersecond gatewaytakersecond gatewayfixmaker gatewayfixtaker gatewayfixmakerorders gatewayfixtakerorders boarda boardb outbound sequencera sequencerb store exchangestate standbya standbyb operations totalview glimpse totalviewtcp totalviewrerequest makerbasic takerbasic replay requests makersecond takersecond fixmaker fixtaker; do
     cp "$build/nasdaq_distributed_$component" "$root/venue/" || exit 1
 done
 awk -v port=23490 '/^\[supervisor\]/ { inside = 1; print; next } /^\[/ { inside = 0 } inside && /^ *port *=/ { print "port = " port; next } { print }' "$settings" > "$root/venue/simulator.ini"
@@ -79,7 +79,7 @@ step 65 "switch over engine 1 (A)" && switch_over 1 || bad "SwitchOver at 65 s w
 
 at "$seconds"
 echo "scenario: stopping the venue"
-for component in makerbasic takerbasic replay requests makersecond takersecond fixmaker fixtaker gatewaymakerbasic gatewaytakerbasic gatewayreplay gatewayrequests gatewaymakersecond gatewaytakersecond gatewayfixmaker gatewayfixtaker gatewayfixmakerorders gatewayfixtakerorders store operations sequencera sequencerb boarda boardb standbya standbyb outbound totalview glimpse totalviewtcp; do
+for component in makerbasic takerbasic replay requests makersecond takersecond fixmaker fixtaker gatewaymakerbasic gatewaytakerbasic gatewayreplay gatewayrequests gatewaymakersecond gatewaytakersecond gatewayfixmaker gatewayfixtaker gatewayfixmakerorders gatewayfixtakerorders store operations sequencera sequencerb boarda boardb standbya standbyb outbound exchangestate totalview glimpse totalviewtcp totalviewrerequest; do
     compose stop -t 30 "$component" > /dev/null 2>&1
 done
 compose logs --no-color > "$work/run.log" 2>&1
@@ -104,7 +104,7 @@ else
 fi
 quiet "messages were lost" "no link lost a message"
 quiet "OUTBOUND HELD\|OUTBOUND NOT CARRIED ON" "the outbound sequencer held nothing back at the end"
-for component in gatewaymakerbasic gatewaytakerbasic gatewayreplay gatewayrequests gatewaymakersecond gatewaytakersecond gatewayfixmaker gatewayfixtaker gatewayfixmakerorders gatewayfixtakerorders boarda boardb outbound sequencera sequencerb store standbya standbyb operations totalview glimpse totalviewtcp makerbasic takerbasic replay requests makersecond takersecond fixmaker fixtaker; do
+for component in gatewaymakerbasic gatewaytakerbasic gatewayreplay gatewayrequests gatewaymakersecond gatewaytakersecond gatewayfixmaker gatewayfixtaker gatewayfixmakerorders gatewayfixtakerorders boarda boardb outbound sequencera sequencerb store exchangestate standbya standbyb operations totalview glimpse totalviewtcp totalviewrerequest makerbasic takerbasic replay requests makersecond takersecond fixmaker fixtaker; do
     case " ${killed[*]} " in *" $component "*) continue ;; esac
     said "nasdaq-$component: stopped" "$component ran and stopped cleanly"
 done

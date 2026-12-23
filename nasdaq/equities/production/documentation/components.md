@@ -212,11 +212,11 @@ Part: `Nasdaq.NsmEquities.Equities.Complete.Matching.Engine`
 
 Reads:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 Writes:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, order_reduced_message, cancel_pending_message, reduce_refused_message, trade_broken_message, price_test_message, instrument_message, book_order_message, book_end_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, order_reduced_message, cancel_pending_message, reduce_refused_message, trade_broken_message, price_test_message, instrument_message, book_order_message, book_end_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 In [`system/boards/a/`](../system/boards/a) and [`distributed/boards/a/`](../distributed/boards/a), on machine `matching`.
 
@@ -228,11 +228,11 @@ Part: `Nasdaq.NsmEquities.Equities.Complete.Matching.Engine`
 
 Reads:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 Writes:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, order_reduced_message, cancel_pending_message, reduce_refused_message, trade_broken_message, price_test_message, instrument_message, book_order_message, book_end_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, order_reduced_message, cancel_pending_message, reduce_refused_message, trade_broken_message, price_test_message, instrument_message, book_order_message, book_end_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 In [`system/boards/b/`](../system/boards/b) and [`distributed/boards/b/`](../distributed/boards/b), on machine `matching`.
 
@@ -244,11 +244,11 @@ Part: `Nasdaq.NsmEquities.Equities.Complete.Matching.Engine`
 
 Reads:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 Writes:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, order_reduced_message, cancel_pending_message, reduce_refused_message, trade_broken_message, price_test_message, instrument_message, book_order_message, book_end_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, order_reduced_message, cancel_pending_message, reduce_refused_message, trade_broken_message, price_test_message, instrument_message, book_order_message, book_end_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 In [`distributed/boards/standbya/`](../distributed/boards/standbya), on machine `standby`.
 
@@ -260,11 +260,11 @@ Part: `Nasdaq.NsmEquities.Equities.Complete.Matching.Engine`
 
 Reads:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 Writes:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, order_reduced_message, cancel_pending_message, reduce_refused_message, trade_broken_message, price_test_message, instrument_message, book_order_message, book_end_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: trade_message, order_rested_message, order_canceled_message, order_accepted_message, order_eliminated_message, order_refused_message, phase_announced_message, cross_completed_message, imbalance_indicated_message, order_replaced_message, order_reduced_message, cancel_pending_message, reduce_refused_message, trade_broken_message, price_test_message, instrument_message, book_order_message, book_end_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 In [`distributed/boards/standbyb/`](../distributed/boards/standbyb), on machine `standby`.
 
@@ -278,11 +278,11 @@ Part: `Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer`
 
 Reads:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, order_rested_message, trade_message, order_canceled_message, order_eliminated_message, cancel_pending_message, order_replaced_message, order_reduced_message, reduce_refused_message, phase_announced_message, imbalance_indicated_message, cross_completed_message, price_test_message, trade_broken_message, book_order_message, book_end_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, switch_over_message, instrument_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, order_rested_message, trade_message, order_canceled_message, order_eliminated_message, cancel_pending_message, order_replaced_message, order_reduced_message, reduce_refused_message, phase_announced_message, imbalance_indicated_message, cross_completed_message, price_test_message, trade_broken_message, book_order_message, book_end_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, switch_over_message, instrument_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 Writes:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, order_rested_message, trade_message, order_canceled_message, order_eliminated_message, cancel_pending_message, order_replaced_message, order_reduced_message, reduce_refused_message, phase_announced_message, imbalance_indicated_message, cross_completed_message, price_test_message, trade_broken_message, book_order_message, book_end_message, engine_break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: order_accepted_message, order_refused_message, order_rested_message, trade_message, order_canceled_message, order_eliminated_message, cancel_pending_message, order_replaced_message, order_reduced_message, reduce_refused_message, phase_announced_message, imbalance_indicated_message, cross_completed_message, price_test_message, trade_broken_message, book_order_message, book_end_message, engine_break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 In [`system/operations/outbound/`](../system/operations/outbound) and [`distributed/operations/outbound/`](../distributed/operations/outbound), on machine `matching`.
 
@@ -294,12 +294,12 @@ Part: `Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer`
 
 Reads:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, replace_order_message, reduce_order_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, engine_break_trade_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, replace_order_message, reduce_order_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, engine_break_trade_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 - `Nasdaq.NsmEquities.InstrumentStore.Ipc.v2026`: instrument_message
 
 Writes:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message, exchange_state_asked_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 In [`system/operations/sequencera/`](../system/operations/sequencera) and [`distributed/operations/sequencera/`](../distributed/operations/sequencera), on machine `matching`.
 
@@ -311,12 +311,12 @@ Part: `Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer`
 
 Reads:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, replace_order_message, reduce_order_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, engine_break_trade_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, replace_order_message, reduce_order_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, engine_break_trade_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 - `Nasdaq.NsmEquities.InstrumentStore.Ipc.v2026`: instrument_message
 
 Writes:
 
-- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: new_order_message, cancel_order_message, phase_request_message, imbalance_request_message, replace_order_message, reduce_order_message, clock_message, book_request_message, break_trade_message, withdraw_orders_message, adjust_schedule_message, make_change_message, instrument_message, engine_break_trade_message, exchange_state_asked_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
 
 In [`system/operations/sequencerb/`](../system/operations/sequencerb) and [`distributed/operations/sequencerb/`](../distributed/operations/sequencerb), on machine `matching`.
 
@@ -333,6 +333,22 @@ Writes:
 - `Nasdaq.NsmEquities.InstrumentStore.Ipc.v2026`: instrument_message
 
 In [`system/operations/store/`](../system/operations/store) and [`distributed/operations/store/`](../distributed/operations/store), on machine `matching`.
+
+### [`exchangestate`](../system/operations/exchangestate)
+
+The exchange state: each security the engine put under the short sale price test during a day, kept under its business date as the day ends, and said to each engine's sequencer as the next starts.
+
+Part: `Nasdaq.NsmEquities.Equities.Complete.ExchangeState`
+
+Reads:
+
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: exchange_state_asked_message, exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
+
+Writes:
+
+- `Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026`: exchange_state_start_message, exchange_state_restriction_message, exchange_state_end_message
+
+In [`system/operations/exchangestate/`](../system/operations/exchangestate) and [`distributed/operations/exchangestate/`](../distributed/operations/exchangestate), on machine `matching`.
 
 ### [`control`](../system/operations/control)
 
@@ -383,6 +399,23 @@ Writes:
 - `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: reg_sho_short_sale_price_test_restricted_indicator_message, add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message
 
 In [`system/operations/glimpse/`](../system/operations/glimpse) and [`distributed/operations/glimpse/`](../distributed/operations/glimpse), on machine `recovery`.
+
+### [`totalviewrerequest`](../system/operations/totalviewrerequest)
+
+TotalView-ITCH 5.0's MoldUDP64 Re-request Server over Udp: a listener that missed messages on the multicast sends a Request Packet naming the session, the first sequence number it missed and how many, and is sent one standard Downstream Packet holding as many of them as fit, numbered as the multicast numbered them, back to where it asked from.
+
+Part: `Nasdaq.NsmEquities.Equities.Production.TotalViewRerequest.Recovery`
+
+Reads:
+
+- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_executed_with_price_message, order_cancel_message, non_cross_trade_message, order_replace_message, system_event_message, ipo_quoting_period_update, stock_trading_action_message, operational_halt_message, luld_auction_collar_message, broken_trade_message, mwcb_status_level_message, mwcb_decline_level_message, stock_directory_message, reg_sho_short_sale_price_test_restricted_indicator_message, market_participant_position_message, cross_trade_message, net_order_imbalance_indicator_message
+- `Nasdaq.Common.Mold64Rerequest.Udp.v1.0`: request_message
+
+Writes:
+
+- `Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026`: add_order_no_mpid_attribution_message, add_order_with_mpid_attribution_message, order_delete_message, order_executed_message, order_executed_with_price_message, order_cancel_message, non_cross_trade_message, order_replace_message, system_event_message, ipo_quoting_period_update, stock_trading_action_message, operational_halt_message, luld_auction_collar_message, broken_trade_message, mwcb_status_level_message, mwcb_decline_level_message, stock_directory_message, reg_sho_short_sale_price_test_restricted_indicator_message, market_participant_position_message, cross_trade_message, net_order_imbalance_indicator_message
+
+In [`system/operations/totalviewrerequest/`](../system/operations/totalviewrerequest) and [`distributed/operations/totalviewrerequest/`](../distributed/operations/totalviewrerequest), on machine `recovery`.
 
 ### [`rings`](../system/operations/rings)
 

@@ -71,11 +71,13 @@ struct Runner {
         gatewaymakerbasic.allow("AIQOR2", "aiqor20000");
         gatewaymakerbasic.allow("AIQMP1", "aiqmp10000");
         gatewaymakerbasic.allow("AIQMP2", "aiqmp20000");
+        gatewaymakerbasic.allow("AIQDF1", "aiqdf10000");
+        gatewaymakerbasic.allow("AIQDF2", "aiqdf20000");
 
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer gatewaymakerbasic_events(
             [&](const sim::ipc_ns::trade_message& t) { gatewaymakerbasic.on_event(t); },
-            [](const sim::ipc_ns::order_rested_message&) {},
+            [&](const sim::ipc_ns::order_rested_message& o) { gatewaymakerbasic.on_event(o); },
             [&](const sim::ipc_ns::order_canceled_message& c) { gatewaymakerbasic.on_event(c); },
             [&](const sim::ipc_ns::order_accepted_message& a) { gatewaymakerbasic.on_event(a); },
             [&](const sim::ipc_ns::order_eliminated_message& e) { gatewaymakerbasic.on_event(e); },
@@ -84,10 +86,14 @@ struct Runner {
             [](const sim::ipc_ns::cross_completed_message&) {},
             [](const sim::ipc_ns::imbalance_indicated_message&) {},
             [&](const sim::ipc_ns::order_replaced_message& w) { gatewaymakerbasic.on_event(w); },
+            [&](const sim::ipc_ns::order_reduced_message& y) { gatewaymakerbasic.on_event(y); },
             [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaymakerbasic.on_event(k); },
             [&](const sim::ipc_ns::trade_broken_message& x) { gatewaymakerbasic.on_event(x); },
             [](const sim::ipc_ns::price_test_message&) {},
-            [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
+            [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); },
+            [](const sim::ipc_ns::exchange_state_start_message&) {},
+            [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+            [](const sim::ipc_ns::exchange_state_end_message&) {});
 
         // A session per trader process, against the link that carries it. To the gateway a
         // trader on a link is what a client on a socket is: somewhere to write bytes.

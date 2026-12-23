@@ -38,6 +38,7 @@ inline constexpr std::size_t ipc_slot_bytes = 3 + std::max({
     sizeof(ipc_ns::imbalance_indicated_message),
     sizeof(ipc_ns::replace_order_message),
     sizeof(ipc_ns::order_replaced_message),
+    sizeof(ipc_ns::order_reduced_message),
     sizeof(ipc_ns::book_request_message),
     sizeof(ipc_ns::book_order_message),
     sizeof(ipc_ns::book_end_message),
@@ -48,7 +49,7 @@ inline constexpr std::size_t ipc_slot_bytes = 3 + std::max({
 // answers the gateway, and a trader and its gateway answer each other. Bounded links in a cycle can each be full at once,
 // every writer waiting on the next, and then nothing moves again; so a component waiting to write goes on taking what
 // these bring it (write_blocking), and only these - a link outside every cycle still slows its writer down.
-inline constexpr std::array<std::string_view, 9> cycled_links{ "gatewaymakerbasic -> sequencer", "gatewaytakerbasic -> sequencer", "sequencer -> engine", "engine -> gatewaymakerbasic", "engine -> gatewaytakerbasic", "gatewaymakerbasic -> makerbasic", "makerbasic -> gatewaymakerbasic", "gatewaytakerbasic -> takerbasic", "takerbasic -> gatewaytakerbasic" };
+inline constexpr std::array<std::string_view, 12> cycled_links{ "gatewaymakerbasic -> sequencer", "gatewaytakerbasic -> sequencer", "sequencer -> engine", "engine -> gatewaymakerbasic", "engine -> gatewaytakerbasic", "sequencer -> exchangestate", "engine -> exchangestate", "exchangestate -> sequencer", "gatewaymakerbasic -> makerbasic", "makerbasic -> gatewaymakerbasic", "gatewaytakerbasic -> takerbasic", "takerbasic -> gatewaytakerbasic" };
 
 inline bool in_cycle(const std::string_view link) {
     return std::find(cycled_links.begin(), cycled_links.end(), link) != cycled_links.end();

@@ -64,12 +64,13 @@ struct Runner {
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer gatewaymakerbasic_events(
             [&](const sim::ipc_ns::trade_message& t) { gatewaymakerbasic.on_event(t); },
-            [](const sim::ipc_ns::order_rested_message&) {},
+            [&](const sim::ipc_ns::order_rested_message& o) { gatewaymakerbasic.on_event(o); },
             [&](const sim::ipc_ns::order_canceled_message& c) { gatewaymakerbasic.on_event(c); },
             [&](const sim::ipc_ns::order_accepted_message& a) { gatewaymakerbasic.on_event(a); },
             [&](const sim::ipc_ns::order_eliminated_message& e) { gatewaymakerbasic.on_event(e); },
             [&](const sim::ipc_ns::order_refused_message& j) { gatewaymakerbasic.on_event(j); },
             [&](const sim::ipc_ns::order_replaced_message& w) { gatewaymakerbasic.on_event(w); },
+            [&](const sim::ipc_ns::order_reduced_message& y) { gatewaymakerbasic.on_event(y); },
             [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaymakerbasic.on_event(k); },
             [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
 

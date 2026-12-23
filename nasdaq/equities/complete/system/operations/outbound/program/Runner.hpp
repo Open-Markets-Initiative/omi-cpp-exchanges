@@ -53,6 +53,7 @@ struct Runner {
         sim::IpcRing to_clients_gatewayfixmakerorders("outbound -> gatewayfixmakerorders", sim::IpcRing::End::Writes);
         sim::IpcRing to_clients_gatewayfixtakerorders("outbound -> gatewayfixtakerorders", sim::IpcRing::End::Writes);
         sim::IpcRing to_totalview("outbound -> totalview", sim::IpcRing::End::Writes);
+        sim::IpcRing to_exchangestate_outbound("outbound -> exchangestate", sim::IpcRing::End::Writes);
 
         std::uint64_t wrote_totalview = 0;   // how many messages it wrote to totalview, as the route carries them
         // Everything it passes on goes to every gateway and feed; an engine is asked to break a match on its sequencer's link.
@@ -66,6 +67,7 @@ struct Runner {
             sim::routes::carry<sim::routes::complete_outbound_sequencer_ouch_gateway>(to_clients_gatewayfixmakerorders, bytes, length);
             sim::routes::carry<sim::routes::complete_outbound_sequencer_ouch_gateway>(to_clients_gatewayfixtakerorders, bytes, length);
             if (sim::routes::carry<sim::routes::complete_outbound_sequencer_total_view_feed>(to_totalview, bytes, length)) ++wrote_totalview;
+            if (sim::exchange_state::is_exchange_state(std::string_view(bytes, length))) sim::routes::carry<sim::routes::complete_outbound_sequencer_exchange_state>(to_exchangestate_outbound, bytes, length);   // the exchange state hears only what is carried
         };
         auto broke = [&](std::size_t engine, const char* bytes, std::size_t length) { switch (engine) { case 1: sim::routes::carry<sim::routes::complete_outbound_sequencer_inbound_sequencer>(from_outbounda, bytes, length); break; case 2: sim::routes::carry<sim::routes::complete_outbound_sequencer_inbound_sequencer>(from_outboundb, bytes, length); break; default: break; } };
         sim::components::Outbound<decltype(tell), decltype(broke)> outbound(tell, broke);
@@ -73,7 +75,7 @@ struct Runner {
         // engines make it again from their sequencers' journals.
         outbound.keep(cfg.restart_outbound);
 
-        std::printf("nasdaq-outbound: passing on, 3 in, 11 out\n");
+        std::printf("nasdaq-outbound: passing on, 3 in, 12 out\n");
 
         // A message off each engine in turn; nothing to do means back off rather than spin a core.
         sim::Stopping stopping("nasdaq-outbound");
@@ -91,7 +93,8 @@ struct Runner {
                 && to_clients_gatewaytakersecond.flushed()
                 && to_clients_gatewayfixmakerorders.flushed()
                 && to_clients_gatewayfixtakerorders.flushed()
-                && to_totalview.flushed();
+                && to_totalview.flushed()
+                && to_exchangestate_outbound.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
@@ -111,6 +114,7 @@ struct Runner {
             to_clients_gatewayfixmakerorders.deliver();
             to_clients_gatewayfixtakerorders.deliver();
             to_totalview.deliver();
+            to_exchangestate_outbound.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
 

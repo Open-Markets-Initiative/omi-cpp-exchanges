@@ -92,7 +92,10 @@ BOOST_AUTO_TEST_CASE(VerifyMalformedFrameLeavesOtherClientsServed) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     // The venue's instruments, as its store says them and the engine says each on: a gateway takes nothing before.
     sim::components::Store store([&](std::size_t, const char* b, std::size_t n) { event_emit(b, n); }, sim::components::listed("../../instruments/Nasdaq.NsmEquities.ini", { "ZVZZT ZWZZT ZXZZT" }));
@@ -361,7 +364,10 @@ BOOST_AUTO_TEST_CASE(gateway_admits_fills_and_cancels_an_order) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     matching::MatchingEngine engine(
         [&](const matching::Trade& t)  { sim::emit_trade(event_emit, t); },
@@ -480,7 +486,10 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
 
     // TakerBasic's gateway, gateway 2 of 8: it numbers 2, 10, 18 ...
     std::vector<std::string> takerbasic_sent;
@@ -528,7 +537,10 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
 
     // The engine's events, told to every gateway.
     auto event_emit = [&](const char* b, std::size_t n) {
@@ -651,7 +663,10 @@ BOOST_AUTO_TEST_CASE(VerifyRefusedOrderIsCanceledClosed) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     std::atomic<std::uint64_t> trades{0};
     sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
@@ -740,7 +755,10 @@ BOOST_AUTO_TEST_CASE(VerifyCrossFillIsFlaggedWithItsCross) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     std::atomic<std::uint64_t> trades{0};
     sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
@@ -816,7 +834,10 @@ BOOST_AUTO_TEST_CASE(VerifyCollectingAuctionIndicatesItsImbalance) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [](const sim::ipc_ns::instrument_message&) {});
+        [](const sim::ipc_ns::instrument_message&) {},
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     std::atomic<std::uint64_t> trades{0};
     sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);

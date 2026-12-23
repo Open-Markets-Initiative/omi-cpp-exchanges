@@ -22,7 +22,10 @@
 #include "internal/matchingengine-ipc/v2026.session/structs/OrderReplacedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026.session/structs/BreakTradeMessage.hpp"
 #include "internal/matchingengine-ipc/v2026.session/structs/TradeBrokenMessage.hpp"
+#include "internal/matchingengine-ipc/v2026.session/structs/WithdrawOrdersMessage.hpp"
 #include "internal/matchingengine-ipc/v2026.session/structs/OrderTriggeredMessage.hpp"
+#include "internal/matchingengine-ipc/v2026.session/structs/MarketStateRequestMessage.hpp"
+#include "internal/matchingengine-ipc/v2026.session/structs/MarketStateDecisionMessage.hpp"
 #include "internal/matchingengine-ipc/v2026.session/structs/OrderPublishedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026.session/structs/CancelRefusedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026.session/structs/OrderRefusedMessage.hpp"
@@ -55,7 +58,7 @@ constexpr std::int64_t reference_of(std::int32_t instrument) {
 }
 
 // The changes of phase the trading day answers, as its chart names them.
-enum class PhaseChange : std::uint8_t { PreOpen, LimitOnly, EntryClose, OrderMatching, Open, Close };
+enum class PhaseChange : std::uint8_t { PreOpen, LimitOnly, EntryClose, OrderMatching, Open, LastHalfHour, ClosingRangeHalfHour, ClosingRangeWindow, ClosingRange, Close };
 
 // A change as the internal messaging model codes it, and back.
 inline char requested(PhaseChange change) {
@@ -65,6 +68,10 @@ inline char requested(PhaseChange change) {
         case PhaseChange::EntryClose: return 'X';
         case PhaseChange::OrderMatching: return 'M';
         case PhaseChange::Open: return 'O';
+        case PhaseChange::LastHalfHour: return 'F';
+        case PhaseChange::ClosingRangeHalfHour: return 'G';
+        case PhaseChange::ClosingRangeWindow: return 'W';
+        case PhaseChange::ClosingRange: return 'B';
         case PhaseChange::Close: return 'C';
     }
     return '?';
@@ -77,6 +84,10 @@ inline std::optional<PhaseChange> phase_change(char code) {
         case 'X': return PhaseChange::EntryClose;
         case 'M': return PhaseChange::OrderMatching;
         case 'O': return PhaseChange::Open;
+        case 'F': return PhaseChange::LastHalfHour;
+        case 'G': return PhaseChange::ClosingRangeHalfHour;
+        case 'W': return PhaseChange::ClosingRangeWindow;
+        case 'B': return PhaseChange::ClosingRange;
         case 'C': return PhaseChange::Close;
     }
     return std::nullopt;
@@ -89,6 +100,10 @@ inline const char* phase_name(PhaseChange change) {
         case PhaseChange::EntryClose: return "EntryClose";
         case PhaseChange::OrderMatching: return "OrderMatching";
         case PhaseChange::Open: return "Open";
+        case PhaseChange::LastHalfHour: return "LastHalfHour";
+        case PhaseChange::ClosingRangeHalfHour: return "ClosingRangeHalfHour";
+        case PhaseChange::ClosingRangeWindow: return "ClosingRangeWindow";
+        case PhaseChange::ClosingRange: return "ClosingRange";
         case PhaseChange::Close: return "Close";
     }
     return "?";
@@ -97,7 +112,7 @@ inline const char* phase_name(PhaseChange change) {
 // What serves a Phase Request: a trading day, which answers every change its chart names. A book
 // on its own has no phases to change.
 template <typename Day>
-concept TradingDay = requires(Day& day) { day.preopen(); day.limitonly(); day.entryclose(); day.ordermatching(); day.open(); day.close(); };
+concept TradingDay = requires(Day& day) { day.preopen(); day.limitonly(); day.entryclose(); day.ordermatching(); day.open(); day.lasthalfhour(); day.closingrangehalfhour(); day.closingrangewindow(); day.closingrange(); day.close(); };
 
 // Make the change the day was asked for: false when the phase it is in has no such change.
 template <TradingDay Day>
@@ -109,6 +124,10 @@ bool change_phase(Day& day, PhaseChange change) {
         case PhaseChange::EntryClose: moved = day.entryclose(); break;
         case PhaseChange::OrderMatching: moved = day.ordermatching(); break;
         case PhaseChange::Open: moved = day.open(); break;
+        case PhaseChange::LastHalfHour: moved = day.lasthalfhour(); break;
+        case PhaseChange::ClosingRangeHalfHour: moved = day.closingrangehalfhour(); break;
+        case PhaseChange::ClosingRangeWindow: moved = day.closingrangewindow(); break;
+        case PhaseChange::ClosingRange: moved = day.closingrange(); break;
         case PhaseChange::Close: moved = day.close(); break;
     }
     std::printf("PHASE %s %s\n", moved ? "moved" : "refused", phase_name(change));
@@ -147,7 +166,7 @@ constexpr std::optional<matching::Prevention> prevention_of(Code code) {
 
 
 // Why the engine refused an order: its type, or how long it lives, is none the engine has.
-enum class Refusal { Lifetime, Phase, Ineligible, Disclosing, Stop, Tick, Limit, UnderLot, Lot, SelfMatch, Type, Unopened, Band, Disclosure, DisclosedUnderLot, DisclosedLot, DisclosedImmediate, TriggerTick, Trigger, Distance, Reached, Untraded, Locked };
+enum class Refusal { Lifetime, Phase, Ineligible, Disclosing, Stop, Tick, Limit, UnderLot, Lot, SelfMatch, Type, Unopened, Band, Disclosure, DisclosedUnderLot, DisclosedLot, DisclosedImmediate, TriggerTick, Trigger, Distance, Reached, Untraded, Halt, Locked };
 
 // What a server built straight over a book - a test's - does with an order it refuses, with
 // nobody to tell: says so, as the engine does of an order for an instrument it does not trade.
@@ -161,29 +180,47 @@ struct UnheardRefusal {
                      std::printf("REFUSED cancel of %llu: nobody listens for refusals here\n", (unsigned long long)id);
                  }
 };
-// Ipc message type codes (ascii) — mirror the Ipc specification.
+
+
+// An exchange's own withdrawal of resting orders, as its engine reads one: the order, the orderbook and the firm it
+// names, each none where 0 or blank - so one names an order, an orderbook's orders or a firm's, or every one.
+struct Withdrawal {
+    std::uint64_t order;
+    std::int32_t instrument;
+};
+
+// A firm as a message carries it, without its padding: the spaces it is filled with, or the NULs of a message built
+// field by field that never set it. Blank names none.
+inline std::string firm_named(std::string_view text) {
+    while (!text.empty() && (text.back() == ' ' || text.back() == '\0')) text.remove_suffix(1);
+    while (!text.empty() && (text.front() == ' ' || text.front() == '\0')) text.remove_prefix(1);
+    return std::string(text);
+}// Ipc message type codes (ascii) — mirror the Ipc specification.
 struct IpcType {
-    static constexpr char Heartbeat          = 'H';
-    static constexpr char NewOrder           = 'N';
-    static constexpr char CancelOrder        = 'C';
-    static constexpr char OrderRested        = 'R';
-    static constexpr char OrderCanceled      = 'X';
-    static constexpr char Trade              = 'T';
-    static constexpr char OrderRefused       = 'J';
-    static constexpr char PhaseAnnounced     = 'S';
-    static constexpr char PhaseRequest       = 'P';
-    static constexpr char CrossCompleted     = 'U';
-    static constexpr char ImbalanceRequest   = 'Q';
-    static constexpr char ImbalanceIndicated = 'I';
-    static constexpr char OrderEliminated    = 'E';
-    static constexpr char OrderAccepted      = 'A';
-    static constexpr char ReplaceOrder       = 'M';
-    static constexpr char OrderReplaced      = 'W';
-    static constexpr char CancelRefused      = 'K';
-    static constexpr char BreakTrade         = 'k';
-    static constexpr char TradeBroken        = 'b';
-    static constexpr char OrderTriggered     = 'g';
-    static constexpr char OrderPublished     = 'u';
+    static constexpr char Heartbeat           = 'H';
+    static constexpr char NewOrder            = 'N';
+    static constexpr char CancelOrder         = 'C';
+    static constexpr char OrderRested         = 'R';
+    static constexpr char OrderCanceled       = 'X';
+    static constexpr char Trade               = 'T';
+    static constexpr char OrderRefused        = 'J';
+    static constexpr char PhaseAnnounced      = 'S';
+    static constexpr char PhaseRequest        = 'P';
+    static constexpr char CrossCompleted      = 'U';
+    static constexpr char ImbalanceRequest    = 'Q';
+    static constexpr char ImbalanceIndicated  = 'I';
+    static constexpr char OrderEliminated     = 'E';
+    static constexpr char OrderAccepted       = 'A';
+    static constexpr char ReplaceOrder        = 'M';
+    static constexpr char OrderReplaced       = 'W';
+    static constexpr char CancelRefused       = 'K';
+    static constexpr char BreakTrade          = 'k';
+    static constexpr char TradeBroken         = 'b';
+    static constexpr char OrderTriggered      = 'g';
+    static constexpr char OrderPublished      = 'u';
+    static constexpr char WithdrawOrders      = 'w';
+    static constexpr char MarketStateRequest  = '1';
+    static constexpr char MarketStateDecision = '2';
 };
 
 // The instruments the engine trades, a book for each, in the order the venue declares them:
@@ -206,6 +243,8 @@ inline bool stamp_sequence(char* frame, std::size_t length, std::uint64_t sequen
         case IpcType::ImbalanceRequest: { if (length < 3 + sizeof(ipc_ns::imbalance_request_message)) return false; auto* m = ipc_ns::imbalance_request_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::ReplaceOrder: { if (length < 3 + sizeof(ipc_ns::replace_order_message)) return false; auto* m = ipc_ns::replace_order_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::BreakTrade: { if (length < 3 + sizeof(ipc_ns::break_trade_message)) return false; auto* m = ipc_ns::break_trade_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
+        case IpcType::WithdrawOrders: { if (length < 3 + sizeof(ipc_ns::withdraw_orders_message)) return false; auto* m = ipc_ns::withdraw_orders_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
+        case IpcType::MarketStateDecision: { if (length < 3 + sizeof(ipc_ns::market_state_decision_message)) return false; auto* m = ipc_ns::market_state_decision_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         default: return false;
     }
 }
@@ -222,6 +261,8 @@ inline std::uint64_t sequence_of(std::string_view bytes) {
         case IpcType::ImbalanceRequest: return bytes.size() < 3 + sizeof(ipc_ns::imbalance_request_message) ? 0 : ipc_ns::imbalance_request_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::ReplaceOrder: return bytes.size() < 3 + sizeof(ipc_ns::replace_order_message) ? 0 : ipc_ns::replace_order_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::BreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::break_trade_message) ? 0 : ipc_ns::break_trade_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
+        case IpcType::WithdrawOrders: return bytes.size() < 3 + sizeof(ipc_ns::withdraw_orders_message) ? 0 : ipc_ns::withdraw_orders_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
+        case IpcType::MarketStateDecision: return bytes.size() < 3 + sizeof(ipc_ns::market_state_decision_message) ? 0 : ipc_ns::market_state_decision_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         default: return 0;
     }
 }
@@ -237,6 +278,8 @@ inline std::int64_t time_of(std::string_view bytes) {
         case IpcType::ImbalanceRequest: return bytes.size() < 3 + sizeof(ipc_ns::imbalance_request_message) ? 0 : static_cast<std::int64_t>(ipc_ns::imbalance_request_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::ReplaceOrder: return bytes.size() < 3 + sizeof(ipc_ns::replace_order_message) ? 0 : static_cast<std::int64_t>(ipc_ns::replace_order_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::BreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::break_trade_message) ? 0 : static_cast<std::int64_t>(ipc_ns::break_trade_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
+        case IpcType::WithdrawOrders: return bytes.size() < 3 + sizeof(ipc_ns::withdraw_orders_message) ? 0 : static_cast<std::int64_t>(ipc_ns::withdraw_orders_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
+        case IpcType::MarketStateDecision: return bytes.size() < 3 + sizeof(ipc_ns::market_state_decision_message) ? 0 : static_cast<std::int64_t>(ipc_ns::market_state_decision_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         default: return 0;
     }
 }
@@ -262,6 +305,7 @@ inline void stamp_time(char* frame, std::size_t length, std::int64_t time) {
         case IpcType::TradeBroken: { if (length < 3 + sizeof(ipc_ns::trade_broken_message)) return; ipc_ns::trade_broken_message::parse(data)->timestamp.set(time); return; }
         case IpcType::OrderTriggered: { if (length < 3 + sizeof(ipc_ns::order_triggered_message)) return; ipc_ns::order_triggered_message::parse(data)->timestamp.set(time); return; }
         case IpcType::OrderPublished: { if (length < 3 + sizeof(ipc_ns::order_published_message)) return; ipc_ns::order_published_message::parse(data)->timestamp.set(time); return; }
+        case IpcType::MarketStateRequest: { if (length < 3 + sizeof(ipc_ns::market_state_request_message)) return; ipc_ns::market_state_request_message::parse(data)->timestamp.set(time); return; }
         default: return;
     }
 }
@@ -376,7 +420,7 @@ public:
                     static_cast<std::uint64_t>(m->disclosed_quantity.get().value()),
                     static_cast<std::uint64_t>(m->owner_group.get().value()),
                     prevention_of(m->self_match_action.get().value()).value_or(matching::Prevention::None),
-                }; made.trigger = static_cast<std::int64_t>(m->trigger_price.get().value()); return made; }();
+                }; made.trigger = static_cast<std::int64_t>(m->trigger_price.get().value()); made.client = matching::key_of(m->client.get_trimmed().value()); made.member = matching::key_of(m->member.get_trimmed().value()); return made; }();
                 // To the book of the instrument it names, where the engine keeps one for each.
                 if constexpr (requires { engine_.on_new_order(order, m->token.get().value()); })
                     engine_.on_new_order(order, m->token.get().value());
@@ -421,7 +465,7 @@ public:
                     static_cast<std::uint64_t>(m->disclosed_quantity.get().value()),
                     static_cast<std::uint64_t>(m->owner_group.get().value()),
                     prevention_of(m->self_match_action.get().value()).value_or(matching::Prevention::None),
-                }; made.trigger = static_cast<std::int64_t>(m->trigger_price.get().value()); return made; }();
+                }; made.trigger = static_cast<std::int64_t>(m->trigger_price.get().value()); made.client = matching::key_of(m->client.get_trimmed().value()); made.member = matching::key_of(m->member.get_trimmed().value()); return made; }();
                 // To the day of the instrument it names, where the engine keeps one for each; an
                 // engine without a day - a test's bare book - replaces nothing.
                 if constexpr (requires { engine_.on_replace(order, m->order_id.get().value(), m->token.get().value()); })
@@ -449,10 +493,30 @@ public:
                     return false;
                 }
             }
+            case IpcType::MarketStateDecision: {
+                if constexpr (requires { engine_.decided(std::declval<const ipc_ns::market_state_decision_message&>(), std::int32_t{}, std::string_view{}, true); }) {
+                    if (bytes.size() < 3 + sizeof(ipc_ns::market_state_decision_message)) return false;
+                    const auto* m = ipc_ns::market_state_decision_message::parse(const_cast<std::byte*>(data));
+                    const char scope = static_cast<char>(m->market_scope.get().value());
+                    if (scope == 'M') {
+                        std::printf("HALT REFUSED: a decision on the whole market is not applied yet\n");
+                        return false;
+                    }
+                    return engine_.decided(*m, m->token.get().value(), m->symbol.get_trimmed().value(), scope == 'S');
+                } else {
+                    return false;
+                }
+            }
             case IpcType::BreakTrade: {
                 if (bytes.size() < 3 + sizeof(ipc_ns::break_trade_message)) return false;
                 const auto* m = ipc_ns::break_trade_message::parse(const_cast<std::byte*>(data));
                 break_asked_ = std::pair<std::uint64_t, char>{ static_cast<std::uint64_t>(m->execution_id.get().value()), static_cast<char>(m->break_reason.get().value()) };
+                return true;
+            }
+            case IpcType::WithdrawOrders: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::withdraw_orders_message)) return false;
+                const auto* m = ipc_ns::withdraw_orders_message::parse(const_cast<std::byte*>(data));
+                withdraw_asked_ = Withdrawal{ m->order_id.get().value(), m->token.get().value() };
                 return true;
             }
             default:
@@ -462,9 +526,12 @@ public:
 
     // The match the message just read asked to be broken, and why; asked once, answered once.
     std::optional<std::pair<std::uint64_t, char>> break_asked() { auto asked = break_asked_; break_asked_.reset(); return asked; }
+    // What the message just read asked to be withdrawn; asked once, answered once.
+    std::optional<Withdrawal> withdraw_asked() { auto asked = withdraw_asked_; withdraw_asked_.reset(); return asked; }
 private:
     Engine& engine_;
     std::optional<std::pair<std::uint64_t, char>> break_asked_;   // the match the message just read asked to be broken, and why
+    std::optional<Withdrawal> withdraw_asked_;   // what the message just read asked to be withdrawn
     OnRefused on_refused_;
     std::uint64_t sequenced_ = 0;   // the last place in its sequencer's order it read
     bool          gapped_ = false;  // INTERIM (Replay.md case 2): a place came that was not the next, so it applies nothing more
@@ -678,6 +745,7 @@ inline void emit_canceled(Emit& emit, const matching::Order& order, std::int32_t
     m.open_quantity.set(static_cast<std::uint32_t>(order.qty));
     m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.published ? 'Y' : 'N'));
     m.prevented.set(static_cast<std::remove_cvref_t<decltype(m.prevented.get().value())>>(order.prevented.qty > 0 ? 'Y' : 'N'));
+    m.elimination_reason.set(static_cast<std::remove_cvref_t<decltype(m.elimination_reason.get().value())>>(order.eliminated == matching::Elimination::Expired ? 'E' : order.eliminated == matching::Elimination::Withdrawn ? 'W' : order.eliminated == matching::Elimination::Bounded ? 'B' : order.eliminated == matching::Elimination::Band ? 'P' : order.eliminated == matching::Elimination::Limit ? 'R' : 'N'));
     detail_ipc::emit_framed(emit, IpcType::OrderCanceled, m);
 }
 
@@ -707,7 +775,7 @@ inline void emit_eliminated(Emit& emit, const matching::Order& order, std::int32
     m.open_quantity.set(static_cast<std::uint32_t>(order.qty));
     m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.published ? 'Y' : 'N'));
     m.time_in_force.set(static_cast<std::remove_cvref_t<decltype(m.time_in_force.get().value())>>(order.lifetime == matching::Lifetime::Session ? 0 : 1));
-    m.elimination_reason.set(static_cast<std::remove_cvref_t<decltype(m.elimination_reason.get().value())>>(order.eliminated == matching::Elimination::Expired ? 'E' : order.eliminated == matching::Elimination::Bounded ? 'B' : order.eliminated == matching::Elimination::Band ? 'P' : 'N'));
+    m.elimination_reason.set(static_cast<std::remove_cvref_t<decltype(m.elimination_reason.get().value())>>(order.eliminated == matching::Elimination::Expired ? 'E' : order.eliminated == matching::Elimination::Withdrawn ? 'W' : order.eliminated == matching::Elimination::Bounded ? 'B' : order.eliminated == matching::Elimination::Band ? 'P' : order.eliminated == matching::Elimination::Limit ? 'R' : 'N'));
     detail_ipc::emit_framed(emit, IpcType::OrderEliminated, m);
 }
 
@@ -761,6 +829,94 @@ inline void emit_trade_broken(Emit& emit, std::uint64_t execution, std::uint64_t
     detail_ipc::emit_framed(emit, IpcType::TradeBroken, m);
 }
 
+// A supervisor's withdrawal, put in order by the engine's sequencer as anything bound for it is.
+template <typename Emit>
+inline void emit_withdraw_orders(Emit& emit, std::uint64_t order, std::int32_t instrument) {
+    ipc_ns::withdraw_orders_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.order_id.set(order);
+    m.token.set(instrument);
+    detail_ipc::emit_framed(emit, IpcType::WithdrawOrders, m);
+}
+
+
+// A request of the market state, as market operations asks the trading day: a halt or a lift (`action`), of a security
+// by its symbol or of one orderbook by its number (`scope`), the halt a lift ends (`halt`, 0 in a halt), and why
+// (`reason`), each coded as the venue's Ipc codes it, numbered by market operations (`request`).
+template <typename Emit>
+inline void emit_market_state_request(Emit& emit, std::uint64_t request, char action, char scope, std::string_view symbol, std::int32_t orderbook, std::uint64_t halt, char reason) {
+    ipc_ns::market_state_request_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.market_request.set(static_cast<std::remove_cvref_t<decltype(m.market_request.get().value())>>(request));
+    m.market_action.set(static_cast<std::remove_cvref_t<decltype(m.market_action.get().value())>>(action));
+    m.market_scope.set(static_cast<std::remove_cvref_t<decltype(m.market_scope.get().value())>>(scope));
+    m.symbol.set(symbol);
+    m.token.set(orderbook);
+    m.halt_id.set(static_cast<std::remove_cvref_t<decltype(m.halt_id.get().value())>>(halt));
+    m.halt_reason.set(static_cast<std::remove_cvref_t<decltype(m.halt_reason.get().value())>>(reason));
+    detail_ipc::emit_framed(emit, IpcType::MarketStateRequest, m);
+}
+
+// What a request of the market state asks, read off its frame; the symbol is kept past the frame.
+struct MarketStateAsked {
+    std::uint64_t request;
+    char          action;
+    char          scope;
+    std::string   symbol;
+    std::int32_t orderbook;
+    std::uint64_t halt;
+    char          reason;
+};
+
+inline std::optional<MarketStateAsked> market_state_asked(std::string_view frame) {
+    if (frame.size() < 3 + sizeof(ipc_ns::market_state_request_message) || frame[2] != IpcType::MarketStateRequest) return std::nullopt;
+    const auto* m = ipc_ns::market_state_request_message::parse(const_cast<std::byte*>(reinterpret_cast<const std::byte*>(frame.data())) + 3);
+    return MarketStateAsked{ m->market_request.get().value(), static_cast<char>(m->market_action.get().value()), static_cast<char>(m->market_scope.get().value()),
+                             std::string(m->symbol.get_trimmed().value()), m->token.get().value(), m->halt_id.get().value(), static_cast<char>(m->halt_reason.get().value()) };
+}
+
+// The trading day's decision on the market state: numbered in the venue's one order of them (`decision`), the request it
+// answers (`request`, 0 for one of its own), made or refused and why (`refusal`), and what it decides, as the request
+// asked it; `halt` the halt it makes or ends, by the number of the decision that made it. Every engine's sequencer puts
+// it in order among what it reads, and every board applies what it lists of it.
+template <typename Emit>
+inline void emit_market_state_decision(Emit& emit, std::uint64_t decision, std::uint64_t request, char refusal, char action, char scope, std::string_view symbol, std::int32_t orderbook, std::uint64_t halt, char reason) {
+    ipc_ns::market_state_decision_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.market_decision.set(static_cast<std::remove_cvref_t<decltype(m.market_decision.get().value())>>(decision));
+    m.market_request.set(static_cast<std::remove_cvref_t<decltype(m.market_request.get().value())>>(request));
+    m.market_refusal.set(static_cast<std::remove_cvref_t<decltype(m.market_refusal.get().value())>>(refusal));
+    m.market_action.set(static_cast<std::remove_cvref_t<decltype(m.market_action.get().value())>>(action));
+    m.market_scope.set(static_cast<std::remove_cvref_t<decltype(m.market_scope.get().value())>>(scope));
+    m.symbol.set(symbol);
+    m.token.set(orderbook);
+    m.halt_id.set(static_cast<std::remove_cvref_t<decltype(m.halt_id.get().value())>>(halt));
+    m.halt_reason.set(static_cast<std::remove_cvref_t<decltype(m.halt_reason.get().value())>>(reason));
+    detail_ipc::emit_framed(emit, IpcType::MarketStateDecision, m);
+}
+
+// What a decision on the market state says, read off its frame: for the one who asked it, and for the trading day
+// reading its decisions back from the sequenced stream; the symbol is kept past the frame.
+struct MarketStateDecided {
+    std::uint64_t decision;
+    std::uint64_t request;
+    char          refusal;
+    std::uint64_t halt;
+    char          action;
+    char          scope;
+    std::string   symbol;
+    std::int32_t orderbook;
+    char          reason;
+};
+
+inline std::optional<MarketStateDecided> market_state_decided(std::string_view frame) {
+    if (frame.size() < 3 + sizeof(ipc_ns::market_state_decision_message) || frame[2] != IpcType::MarketStateDecision) return std::nullopt;
+    const auto* m = ipc_ns::market_state_decision_message::parse(const_cast<std::byte*>(reinterpret_cast<const std::byte*>(frame.data())) + 3);
+    return MarketStateDecided{ m->market_decision.get().value(), m->market_request.get().value(), static_cast<char>(m->market_refusal.get().value()), m->halt_id.get().value(),
+                               static_cast<char>(m->market_action.get().value()), static_cast<char>(m->market_scope.get().value()),
+                               std::string(m->symbol.get_trimmed().value()), m->token.get().value(), static_cast<char>(m->halt_reason.get().value()) };
+}
+
 // A stop released into the book, its trigger reached by the book's last trade: the order as it is released,
 // said before anything the release makes of it.
 template <typename Emit>
@@ -795,7 +951,7 @@ inline void emit_refused(Emit& emit, const matching::Order& order, Refusal reaso
     ipc_ns::order_refused_message m{};
     m.timestamp.set(send_time_nanos());
     m.order_id.set(order.id);
-    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Lifetime ? 'O' : reason == Refusal::Phase ? 'R' : reason == Refusal::Unopened ? 'B' : reason == Refusal::Locked ? 'A' : reason == Refusal::Type ? 'T' : reason == Refusal::Tick ? 'K' : reason == Refusal::Limit ? 'L' : reason == Refusal::Disclosing ? 'D' : reason == Refusal::Disclosure ? 'Q' : reason == Refusal::Stop ? 'S' : reason == Refusal::Trigger ? 'W' : reason == Refusal::TriggerTick ? 'I' : reason == Refusal::Reached ? 'P' : reason == Refusal::Untraded ? 'N' : reason == Refusal::Lot ? 'M' : reason == Refusal::UnderLot ? 'U' : reason == Refusal::DisclosedLot ? 'E' : reason == Refusal::DisclosedUnderLot ? 'F' : reason == Refusal::DisclosedImmediate ? 'C' : reason == Refusal::Band ? 'X' : reason == Refusal::Distance ? 'G' : reason == Refusal::SelfMatch ? 'J' : 'Y'));
+    m.refusal_reason.set(static_cast<std::remove_cvref_t<decltype(m.refusal_reason.get().value())>>(reason == Refusal::Lifetime ? 'O' : reason == Refusal::Phase ? 'R' : reason == Refusal::Unopened ? 'B' : reason == Refusal::Locked ? 'A' : reason == Refusal::Type ? 'T' : reason == Refusal::Halt ? 'H' : reason == Refusal::Tick ? 'K' : reason == Refusal::Limit ? 'L' : reason == Refusal::Disclosing ? 'D' : reason == Refusal::Disclosure ? 'Q' : reason == Refusal::Stop ? 'S' : reason == Refusal::Trigger ? 'W' : reason == Refusal::TriggerTick ? 'I' : reason == Refusal::Reached ? 'P' : reason == Refusal::Untraded ? 'N' : reason == Refusal::Lot ? 'M' : reason == Refusal::UnderLot ? 'U' : reason == Refusal::DisclosedLot ? 'E' : reason == Refusal::DisclosedUnderLot ? 'F' : reason == Refusal::DisclosedImmediate ? 'C' : reason == Refusal::Band ? 'X' : reason == Refusal::Distance ? 'G' : reason == Refusal::SelfMatch ? 'J' : 'Y'));
     detail_ipc::emit_framed(emit, IpcType::OrderRefused, m);
 }
 
@@ -806,6 +962,8 @@ inline char announced(matching::Announcement announcement) {
         case matching::Announcement::PreOpenEnded: return 'N';
         case matching::Announcement::StartOfMarketHours: return 'Q';
         case matching::Announcement::EndOfMarketHours: return 'M';
+        case matching::Announcement::Suspended: return 'V';
+        case matching::Announcement::Trading: return 'T';
     }
     return '?';
 }

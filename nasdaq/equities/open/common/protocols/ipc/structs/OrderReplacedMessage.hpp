@@ -13,6 +13,7 @@
 #include "../types/Arrival.hpp"
 #include "../types/OrderState.hpp"
 #include "../types/Showing.hpp"
+#include "../types/Attribution.hpp"
 
 namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
 

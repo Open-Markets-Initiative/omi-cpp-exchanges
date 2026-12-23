@@ -1,0 +1,1137 @@
+# The Cme Globex Complete venue across containers: one per component, one image, one network.
+#
+# Generated from the venue's own declaration — the services are its components, the ports are
+# the ones it serves on, and a link's host is the name of the service that reads it, which is
+# what Docker's resolver turns into wherever that container is. Nothing here knows an address.
+#
+#   docker compose -f compose.yaml up --build
+#   docker compose -f compose.yaml stop board64     # a tier fails
+#   docker compose -f compose.yaml down
+
+name: cme-distributed
+
+# What every component shares: the image, built once from the venue's own tree, and how it is
+# stopped. SIGINT rather than SIGKILL because a component asked to stop drains what it is
+# holding and says what it saw, and that is most of what a run is read from.
+x-component: &component
+    build:
+        context: ..
+        dockerfile: Dockerfile
+        additional_contexts:
+            protocols: ../../protocols
+    image: cme-venue:latest
+    init: true
+    # The image's own CMD is the single binary's; a service names its component instead.
+    command: []
+    stop_signal: SIGINT
+    stop_grace_period: 10s
+    networks: [venue]
+
+services:
+
+    # board64's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway64:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway64"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12010:12010"   # board64's order entry
+
+    # board54's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway54:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway54"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12011:12011"   # board54's order entry
+
+    # board50's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway50:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway50"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12012:12012"   # board50's order entry
+
+    # board82's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway82:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway82"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12013:12013"   # board82's order entry
+
+    # board52's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway52:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway52"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12014:12014"   # board52's order entry
+
+    # board56's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway56:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway56"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12015:12015"   # board56's order entry
+
+    # board58's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway58:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway58"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12016:12016"   # board58's order entry
+
+    # board60's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway60:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway60"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12017:12017"   # board60's order entry
+
+    # board61's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway61:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway61"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12018:12018"   # board61's order entry
+
+    # board62's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway62:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway62"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12019:12019"   # board62's order entry
+
+    # board68's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway68:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway68"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12020:12020"   # board68's order entry
+
+    # board70's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway70:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway70"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12021:12021"   # board70's order entry
+
+    # board71's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway71:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway71"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12022:12022"   # board71's order entry
+
+    # board72's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway72:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway72"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12023:12023"   # board72's order entry
+
+    # board74's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway74:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway74"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12024:12024"   # board74's order entry
+
+    # board76's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway76:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway76"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12025:12025"   # board76's order entry
+
+    # board78's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway78:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway78"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12026:12026"   # board78's order entry
+
+    # board80's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway80:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway80"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12027:12027"   # board80's order entry
+
+    # board84's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway84:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway84"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12028:12028"   # board84's order entry
+
+    # board88's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway88:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway88"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12029:12029"   # board88's order entry
+
+    # board90's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gateway90:
+        <<: *component
+        entrypoint: ["./cme_distributed_gateway90"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12030:12030"   # board90's order entry
+
+    # every engine's order entry: a gateway for each engine, each publishing a port of
+    # its own to the host, their orders meeting only in the engine's sequencer.
+    gatewayconvenience:
+        <<: *component
+        entrypoint: ["./cme_distributed_gatewayconvenience"]
+        labels:
+            cme.tier: "entry"
+        ports:
+            - "12031:12031"   # every engine's order entry
+
+    # Market Segment 64's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board64:
+        <<: *component
+        entrypoint: ["./cme_distributed_board64"]
+        labels:
+            cme.tier: "matching64"
+
+    # The sequencer of board64: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer64:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer64"]
+        labels:
+            cme.tier: "matching64"
+
+    # Market Segment 54's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board54:
+        <<: *component
+        entrypoint: ["./cme_distributed_board54"]
+        labels:
+            cme.tier: "matching54"
+
+    # The sequencer of board54: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer54:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer54"]
+        labels:
+            cme.tier: "matching54"
+
+    # Market Segment 50's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board50:
+        <<: *component
+        entrypoint: ["./cme_distributed_board50"]
+        labels:
+            cme.tier: "matching50"
+
+    # The sequencer of board50: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer50:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer50"]
+        labels:
+            cme.tier: "matching50"
+
+    # Market Segment 82's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board82:
+        <<: *component
+        entrypoint: ["./cme_distributed_board82"]
+        labels:
+            cme.tier: "matching82"
+
+    # The sequencer of board82: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer82:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer82"]
+        labels:
+            cme.tier: "matching82"
+
+    # Market Segment 52's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board52:
+        <<: *component
+        entrypoint: ["./cme_distributed_board52"]
+        labels:
+            cme.tier: "matching52"
+
+    # The sequencer of board52: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer52:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer52"]
+        labels:
+            cme.tier: "matching52"
+
+    # Market Segment 56's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board56:
+        <<: *component
+        entrypoint: ["./cme_distributed_board56"]
+        labels:
+            cme.tier: "matching56"
+
+    # The sequencer of board56: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer56:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer56"]
+        labels:
+            cme.tier: "matching56"
+
+    # Market Segment 58's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board58:
+        <<: *component
+        entrypoint: ["./cme_distributed_board58"]
+        labels:
+            cme.tier: "matching58"
+
+    # The sequencer of board58: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer58:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer58"]
+        labels:
+            cme.tier: "matching58"
+
+    # Market Segment 60's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board60:
+        <<: *component
+        entrypoint: ["./cme_distributed_board60"]
+        labels:
+            cme.tier: "matching60"
+
+    # The sequencer of board60: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer60:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer60"]
+        labels:
+            cme.tier: "matching60"
+
+    # Market Segment 61's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board61:
+        <<: *component
+        entrypoint: ["./cme_distributed_board61"]
+        labels:
+            cme.tier: "matching61"
+
+    # The sequencer of board61: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer61:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer61"]
+        labels:
+            cme.tier: "matching61"
+
+    # Market Segment 62's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board62:
+        <<: *component
+        entrypoint: ["./cme_distributed_board62"]
+        labels:
+            cme.tier: "matching62"
+
+    # The sequencer of board62: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer62:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer62"]
+        labels:
+            cme.tier: "matching62"
+
+    # Market Segment 68's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board68:
+        <<: *component
+        entrypoint: ["./cme_distributed_board68"]
+        labels:
+            cme.tier: "matching68"
+
+    # The sequencer of board68: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer68:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer68"]
+        labels:
+            cme.tier: "matching68"
+
+    # Market Segment 70's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board70:
+        <<: *component
+        entrypoint: ["./cme_distributed_board70"]
+        labels:
+            cme.tier: "matching70"
+
+    # The sequencer of board70: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer70:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer70"]
+        labels:
+            cme.tier: "matching70"
+
+    # Market Segment 71's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board71:
+        <<: *component
+        entrypoint: ["./cme_distributed_board71"]
+        labels:
+            cme.tier: "matching71"
+
+    # The sequencer of board71: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer71:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer71"]
+        labels:
+            cme.tier: "matching71"
+
+    # Market Segment 72's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board72:
+        <<: *component
+        entrypoint: ["./cme_distributed_board72"]
+        labels:
+            cme.tier: "matching72"
+
+    # The sequencer of board72: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer72:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer72"]
+        labels:
+            cme.tier: "matching72"
+
+    # Market Segment 74's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board74:
+        <<: *component
+        entrypoint: ["./cme_distributed_board74"]
+        labels:
+            cme.tier: "matching74"
+
+    # The sequencer of board74: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer74:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer74"]
+        labels:
+            cme.tier: "matching74"
+
+    # Market Segment 76's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board76:
+        <<: *component
+        entrypoint: ["./cme_distributed_board76"]
+        labels:
+            cme.tier: "matching76"
+
+    # The sequencer of board76: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer76:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer76"]
+        labels:
+            cme.tier: "matching76"
+
+    # Market Segment 78's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board78:
+        <<: *component
+        entrypoint: ["./cme_distributed_board78"]
+        labels:
+            cme.tier: "matching78"
+
+    # The sequencer of board78: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer78:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer78"]
+        labels:
+            cme.tier: "matching78"
+
+    # Market Segment 80's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board80:
+        <<: *component
+        entrypoint: ["./cme_distributed_board80"]
+        labels:
+            cme.tier: "matching80"
+
+    # The sequencer of board80: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer80:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer80"]
+        labels:
+            cme.tier: "matching80"
+
+    # Market Segment 84's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board84:
+        <<: *component
+        entrypoint: ["./cme_distributed_board84"]
+        labels:
+            cme.tier: "matching84"
+
+    # The sequencer of board84: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer84:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer84"]
+        labels:
+            cme.tier: "matching84"
+
+    # Market Segment 88's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board88:
+        <<: *component
+        entrypoint: ["./cme_distributed_board88"]
+        labels:
+            cme.tier: "matching88"
+
+    # The sequencer of board88: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer88:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer88"]
+        labels:
+            cme.tier: "matching88"
+
+    # Market Segment 90's books, on their own: each is a matching engine of its own, so one failing
+    # is not another's.
+    board90:
+        <<: *component
+        entrypoint: ["./cme_distributed_board90"]
+        labels:
+            cme.tier: "matching90"
+
+    # The sequencer of board90: everything bound for it, from every gateway and the day, put in
+    # one order and stamped. It sits beside its engine, and keeps no book.
+    sequencer90:
+        <<: *component
+        entrypoint: ["./cme_distributed_sequencer90"]
+        labels:
+            cme.tier: "matching90"
+
+    # The trading day: it asks the engine for each change of phase on the clock, and what the
+    # auction collecting would cross at. It keeps no book and serves no one outside.
+    scheduler:
+        <<: *component
+        entrypoint: ["./cme_distributed_scheduler"]
+        labels:
+            cme.tier: "scheduler"
+
+    # The Equity feed: engine events through its transforms and out as multicast on
+    # 239.255.32.10:24310, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    equity:
+        <<: *component
+        entrypoint: ["./cme_distributed_equity"]
+        labels:
+            cme.tier: "data"
+
+    # The EquityOptions feed: engine events through its transforms and out as multicast on
+    # 239.255.32.11:24311, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    equityoptions:
+        <<: *component
+        entrypoint: ["./cme_distributed_equityoptions"]
+        labels:
+            cme.tier: "data"
+
+    # The Rates feed: engine events through its transforms and out as multicast on
+    # 239.255.32.12:24312, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    rates:
+        <<: *component
+        entrypoint: ["./cme_distributed_rates"]
+        labels:
+            cme.tier: "data"
+
+    # The RateOptions feed: engine events through its transforms and out as multicast on
+    # 239.255.32.13:24313, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    rateoptions:
+        <<: *component
+        entrypoint: ["./cme_distributed_rateoptions"]
+        labels:
+            cme.tier: "data"
+
+    # The FxFutures feed: engine events through its transforms and out as multicast on
+    # 239.255.32.14:24314, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    fxfutures:
+        <<: *component
+        entrypoint: ["./cme_distributed_fxfutures"]
+        labels:
+            cme.tier: "data"
+
+    # The CommodityFutures feed: engine events through its transforms and out as multicast on
+    # 239.255.32.16:24316, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    commodityfutures:
+        <<: *component
+        entrypoint: ["./cme_distributed_commodityfutures"]
+        labels:
+            cme.tier: "data"
+
+    # The EquityFutures318 feed: engine events through its transforms and out as multicast on
+    # 239.255.32.18:24318, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    equityfutures318:
+        <<: *component
+        entrypoint: ["./cme_distributed_equityfutures318"]
+        labels:
+            cme.tier: "data"
+
+    # The EquityOptions319 feed: engine events through its transforms and out as multicast on
+    # 239.255.32.19:24319, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    equityoptions319:
+        <<: *component
+        entrypoint: ["./cme_distributed_equityoptions319"]
+        labels:
+            cme.tier: "data"
+
+    # The FxOptions feed: engine events through its transforms and out as multicast on
+    # 239.255.32.21:24321, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    fxoptions:
+        <<: *component
+        entrypoint: ["./cme_distributed_fxoptions"]
+        labels:
+            cme.tier: "data"
+
+    # The Channel324 feed: engine events through its transforms and out as multicast on
+    # 239.255.32.24:24324, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    channel324:
+        <<: *component
+        entrypoint: ["./cme_distributed_channel324"]
+        labels:
+            cme.tier: "data"
+
+    # The EventBasedContracts feed: engine events through its transforms and out as multicast on
+    # 239.255.32.29:24329, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    eventbasedcontracts:
+        <<: *component
+        entrypoint: ["./cme_distributed_eventbasedcontracts"]
+        labels:
+            cme.tier: "data"
+
+    # The EventContractsIi feed: engine events through its transforms and out as multicast on
+    # 239.255.32.33:24333, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    eventcontractsii:
+        <<: *component
+        entrypoint: ["./cme_distributed_eventcontractsii"]
+        labels:
+            cme.tier: "data"
+
+    # The CbotCommodityFutures feed: engine events through its transforms and out as multicast on
+    # 239.255.32.40:24340, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    cbotcommodityfutures:
+        <<: *component
+        entrypoint: ["./cme_distributed_cbotcommodityfutures"]
+        labels:
+            cme.tier: "data"
+
+    # The CbotCommodityOptions feed: engine events through its transforms and out as multicast on
+    # 239.255.32.41:24341, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    cbotcommodityoptions:
+        <<: *component
+        entrypoint: ["./cme_distributed_cbotcommodityoptions"]
+        labels:
+            cme.tier: "data"
+
+    # The CbotInterestRateFutures feed: engine events through its transforms and out as multicast on
+    # 239.255.32.44:24344, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    cbotinterestratefutures:
+        <<: *component
+        entrypoint: ["./cme_distributed_cbotinterestratefutures"]
+        labels:
+            cme.tier: "data"
+
+    # The CbotInterestRateOptions feed: engine events through its transforms and out as multicast on
+    # 239.255.32.45:24345, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    cbotinterestrateoptions:
+        <<: *component
+        entrypoint: ["./cme_distributed_cbotinterestrateoptions"]
+        labels:
+            cme.tier: "data"
+
+    # The CbotInterestRateFuturesIi feed: engine events through its transforms and out as multicast on
+    # 239.255.32.48:24348, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    cbotinterestratefuturesii:
+        <<: *component
+        entrypoint: ["./cme_distributed_cbotinterestratefuturesii"]
+        labels:
+            cme.tier: "data"
+
+    # The Channel352 feed: engine events through its transforms and out as multicast on
+    # 239.255.32.52:24352, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    channel352:
+        <<: *component
+        entrypoint: ["./cme_distributed_channel352"]
+        labels:
+            cme.tier: "data"
+
+    # The Channel353 feed: engine events through its transforms and out as multicast on
+    # 239.255.32.53:24353, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    channel353:
+        <<: *component
+        entrypoint: ["./cme_distributed_channel353"]
+        labels:
+            cme.tier: "data"
+
+    # The ComexOptions feed: engine events through its transforms and out as multicast on
+    # 239.255.32.61:24361, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    comexoptions:
+        <<: *component
+        entrypoint: ["./cme_distributed_comexoptions"]
+        labels:
+            cme.tier: "data"
+
+    # The NymexCrudeAndCrudeRefinedFutures feed: engine events through its transforms and out as multicast on
+    # 239.255.32.82:24382, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    nymexcrudeandcruderefinedfutures:
+        <<: *component
+        entrypoint: ["./cme_distributed_nymexcrudeandcruderefinedfutures"]
+        labels:
+            cme.tier: "data"
+
+    # The NymexCrudeAndCrudeRefinedOptions feed: engine events through its transforms and out as multicast on
+    # 239.255.32.83:24383, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    nymexcrudeandcruderefinedoptions:
+        <<: *component
+        entrypoint: ["./cme_distributed_nymexcrudeandcruderefinedoptions"]
+        labels:
+            cme.tier: "data"
+
+    # The NymexNatGasAndOtherNonCrudeEnergyFutures feed: engine events through its transforms and out as multicast on
+    # 239.255.32.86:24386, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    nymexnatgasandothernoncrudeenergyfutures:
+        <<: *component
+        entrypoint: ["./cme_distributed_nymexnatgasandothernoncrudeenergyfutures"]
+        labels:
+            cme.tier: "data"
+
+    # The BmdFutures feed: engine events through its transforms and out as multicast on
+    # 239.255.32.130:24430, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    bmdfutures:
+        <<: *component
+        entrypoint: ["./cme_distributed_bmdfutures"]
+        labels:
+            cme.tier: "data"
+
+    # The EquityOptions323 feed: engine events through its transforms and out as multicast on
+    # 239.255.32.23:24323, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    equityoptions323:
+        <<: *component
+        entrypoint: ["./cme_distributed_equityoptions323"]
+        labels:
+            cme.tier: "data"
+
+    # The CbotEquityIndexFutures feed: engine events through its transforms and out as multicast on
+    # 239.255.32.42:24342, which a bridged network does not carry between hosts — a client
+    # elsewhere takes the stream off the recovery tier instead.
+    cbotequityindexfutures:
+        <<: *component
+        entrypoint: ["./cme_distributed_cbotequityindexfutures"]
+        labels:
+            cme.tier: "data"
+
+    # A trader of the venue's own: MakerBasic64, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic64:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic64"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic64, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic64:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic64"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic54, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic54:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic54"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic54, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic54:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic54"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic50, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic50:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic50"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic50, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic50:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic50"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic82, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic82:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic82"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic82, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic82:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic82"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic52, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic52:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic52"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic52, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic52:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic52"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic56, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic56:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic56"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic56, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic56:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic56"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic58, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic58:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic58"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic58, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic58:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic58"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic60, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic60:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic60"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic60, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic60:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic60"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic62, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic62:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic62"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic62, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic62:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic62"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic68, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic68:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic68"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic68, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic68:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic68"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic70, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic70:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic70"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic70, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic70:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic70"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic72, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic72:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic72"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic72, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic72:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic72"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic74, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic74:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic74"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic74, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic74:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic74"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic76, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic76:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic76"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic76, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic76:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic76"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic78, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic78:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic78"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic78, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic78:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic78"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic80, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic80:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic80"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic80, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic80:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic80"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic84, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic84:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic84"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic84, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic84:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic84"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic88, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic88:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic88"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic88, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic88:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic88"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: MakerBasic90, a makerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    makerbasic90:
+        <<: *component
+        entrypoint: ["./cme_distributed_makerbasic90"]
+        labels:
+            cme.tier: "participants"
+
+    # A trader of the venue's own: TakerBasic90, a takerbasic. It reaches the gateway over a link
+    # like any other component, rather than dialling order entry as an outside firm would.
+    takerbasic90:
+        <<: *component
+        entrypoint: ["./cme_distributed_takerbasic90"]
+        labels:
+            cme.tier: "participants"
+
+networks:
+    # A network of their own, so the only thing a component can reach is another component.
+    venue:
+        driver: bridge

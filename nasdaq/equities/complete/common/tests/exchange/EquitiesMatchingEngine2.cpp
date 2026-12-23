@@ -1,5 +1,4 @@
-// The exchange tests of Hidden, EntryPriority, PostOnly, MinimumQuantity, Pegged, CrossOnly, as Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

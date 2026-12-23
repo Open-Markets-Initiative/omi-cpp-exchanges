@@ -40,30 +40,44 @@ struct Runner {
         const sim::RuntimeConfig& cfg = options.config;
 
         // The link, attached the way its name says.
+        sim::IpcRing from_operations_day("operations -> scheduler", sim::IpcRing::End::Reads);
         sim::IpcRing from_day("scheduler -> sequencer", sim::IpcRing::End::Writes);
+        sim::IpcRing from_day_operations("scheduler -> operations", sim::IpcRing::End::Writes);
 
         auto emit = [&](const char* b, std::size_t n) { sim::routes::carry<sim::routes::trading_day_inbound_sequencer>(from_day, b, n); };
-        sim::components::Day<decltype(emit)> day(emit);
+        // Market operations, answered each decision on the market state it asked.
+        auto answer = [&](const char* b, std::size_t n) { sim::routes::carry<sim::routes::trading_day_market_operations>(from_day_operations, b, n); };
+        sim::components::Day<decltype(emit), decltype(answer)> day(emit, answer);
         day.within(cfg.day_within);   // the seconds each change may be asked for at random past its time
         day.off(cfg.day_off);   // the changes the settings turn off for the run
         // From when its day started: kept the first time, so a venue started again carries its day on
         // rather than starting it over.
         day.serve(cfg.day_at, sim::restart::day_started(cfg.restart_day));
+        // The halts it decided before the venue stopped, read back from the sequenced stream its first engine's
+        // sequencer journals, so a lift asked now finds the halt the boards still hold.
+        const std::size_t read_back = sim::restart::read_journal(cfg.restart_journal, [&](std::string_view m) { day.recovered(m); });
+        std::printf("nse-scheduler: read back %zu sequenced message(s), %zu halt(s) open\n", read_back, day.open());
         std::printf("nse-scheduler: serving the day, %zu change(s)\n", day.due());
 
         // A pass with nothing due is a pass the day had nothing to ask; it waits a moment rather than spin.
         sim::Stopping stopping("nse-scheduler");
         auto finished = [&] {
-            return from_day.flushed();
+            return from_operations_day.finished(false)
+                && from_day.flushed()
+                && from_day_operations.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
-            const bool worked = day.step();
+            bool worked = day.step();
+            worked = from_operations_day.read([&](std::string_view message) { day.heard(message); }) || worked;
+            if (day.due() > 0 && day.asked() == day.due()) day.close();   // the halts still open lifted once its day has ended
             from_day.deliver();
+            from_day_operations.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 
         std::printf("nse-scheduler: stopped — asked %zu of %zu change(s)\n", day.asked(), day.due());
+        std::printf("nse-scheduler: decided %llu, %zu halt(s) open\n", static_cast<unsigned long long>(day.decided()), day.open());
 
         return 0;
     }

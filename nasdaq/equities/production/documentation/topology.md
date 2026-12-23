@@ -48,16 +48,19 @@ flowchart TD
     end
     outbound["outbound<br/><small>outbound sequencer</small>"]
     store["store<br/><small>instrument store</small>"]
+    exchangestate["exchangestate<br/><small>exchange state</small>"]
     operations["operations<br/><small>market operations</small>"]
     totalview["totalview<br/><small>feed</small>"]
     glimpse["glimpse<br/><small>replay</small>"]
     totalviewtcp["totalviewtcp<br/><small>gateway</small>"]
+    totalviewrerequest["totalviewrerequest<br/><small>replay</small>"]
     marketdata(["participants<br/><small>market data</small>"])
     participants <-->|Orders Ouch v5.0 Tcp| gateways1
     participants <-->|OrderEntry Fix v4.2 Tcp| gateways2
     totalview -->|TotalView Itch v5.0.2026 Udp| marketdata
     glimpse -->|TotalView Glimpse v5.0.2026 Tcp| marketdata
     totalviewtcp -->|TotalView Itch v5.0.2026 Tcp| marketdata
+    totalviewrerequest -->|Mold64Rerequest Udp v1.0 Tcp| marketdata
     supervisor <-->|Supervisor Ipc v2026 Tcp| operations
     gateways1 -->|CompleteOuchGatewayInboundSequencer Ipc v2026 ring| sequencers
     operations -->|CompleteMarketOperationsOutboundSequencer Ipc v2026 ring| outbound
@@ -71,5 +74,20 @@ flowchart TD
     outbound -->|CompleteOutboundSequencerTotalViewFeed Ipc v2026 ring| totalview
     totalview -->|TotalView Itch v5.0.2026 ring| glimpse
     totalview -->|TotalView Itch v5.0.2026 ring| totalviewtcp
+    totalview -->|TotalView Itch v5.0.2026 ring| totalviewrerequest
+    sequencers -->|CompleteInboundSequencerExchangeState Ipc v2026 ring| exchangestate
+    outbound -->|CompleteOutboundSequencerExchangeState Ipc v2026 ring| exchangestate
+    exchangestate -->|CompleteExchangeStateInboundSequencer Ipc v2026 ring| sequencers
     gateways2 <-->|Orders Ouch v5.0 Tcp| gateways1
 ```
+
+## Machines
+
+As `distributed/`, a process per component across machines, the tiers run on 2 machines. A tier is what fails together inside a
+machine, and a machine what fails together as a whole: a hot standby and a recovery service run on a machine apart from
+the one they stand in for. The machines are drawn in `distributed/ReadMe.md` and `distributed/topology.dot`.
+
+| Machine | Holds | Tiers |
+|---------|-------|-------|
+| primary | the venue's | entry, matching, operations, data |
+| backup | the venue's | standby, recovery |

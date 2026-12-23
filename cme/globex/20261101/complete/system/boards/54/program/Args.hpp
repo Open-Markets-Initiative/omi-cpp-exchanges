@@ -1,0 +1,15 @@
+#pragma once
+
+// Generated Cme Globex Complete market segment 54, the exchange's matching engine for its market — one component, one process.
+// 
+// Its command line, read into program::Options (Settings.hpp).
+
+#include "Settings.hpp"
+
+namespace program {
+
+inline Options args(int, char**) {
+    return {};
+}
+
+}  // namespace program

@@ -3,7 +3,7 @@
 # Nasdaq Stock Market Production Simulator
 
 Generated exchange simulator for Nasdaq Stock Market Production: the order-entry gateways it names, each admitting the clients naming it, a price-time matching engine running the trading day,
-a market data feed publisher, the replay services a client logs into (Glimpse, TotalViewTcp),
+a market data feed publisher, the replay services a client logs into (Glimpse, TotalViewTcp, TotalViewRerequest),
 and traders that exercise the exchange end to end. Every link between two components carries
 framed Ipc messages, each link those of its own route's Ipc: the gateway owns the client sockets, the engine owns the
 book, and each feed owns its market data.

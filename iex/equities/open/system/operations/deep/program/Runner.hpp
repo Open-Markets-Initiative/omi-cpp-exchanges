@@ -217,6 +217,22 @@ struct Runner {
                 if (w.ends_event.get().value() != 0) { deep_event_ended(); }   // the engine's event ends: what Deep holds of it goes out
                 deep.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // Deep keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                const auto deep_booked_1 = deep_book.order_execute(static_cast<sim::deep::book::OrderId>(y.order_id.get().value()), static_cast<sim::deep::book::Quantity>(y.quantity.get().value()));
+                deep_book.top(sim::deep::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (deep_booked_1.reported && deep_booked_1.order_side == sim::deep::book::Side::Bid) {
+                    auto deep_level_reduced_buy = sim::to_deep_level_reduced_buy(y, deep_booked_1);
+                    deep_hold(std::string("0") + std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.symbol), sizeof deep_level_reduced_buy.fields.symbol) + std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.price), sizeof deep_level_reduced_buy.fields.price), std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.symbol), sizeof deep_level_reduced_buy.fields.symbol), deep_level_reduced_buy);
+                }
+                if (deep_booked_1.reported && deep_booked_1.order_side == sim::deep::book::Side::Ask) {
+                    auto deep_level_reduced_sell = sim::to_deep_level_reduced_sell(y, deep_booked_1);
+                    deep_hold(std::string("1") + std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.symbol), sizeof deep_level_reduced_sell.fields.symbol) + std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.price), sizeof deep_level_reduced_sell.fields.price), std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.symbol), sizeof deep_level_reduced_sell.fields.symbol), deep_level_reduced_sell);
+                }
+                if (y.ends_event.get().value() != 0) { deep_event_ended(); }   // the engine's event ends: what Deep holds of it goes out
+                deep.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::instrument_message& l) { deep_listed.on_instrument(l); });
 

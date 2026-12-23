@@ -32,6 +32,7 @@ COPY --from=build /build/iex_distributed_gatewaytakerbasic ./
 COPY --from=build /build/iex_distributed_engine ./
 COPY --from=build /build/iex_distributed_sequencer ./
 COPY --from=build /build/iex_distributed_store ./
+COPY --from=build /build/iex_distributed_exchangestate ./
 COPY --from=build /build/iex_distributed_operations ./
 COPY --from=build /build/iex_distributed_listing ./
 COPY --from=build /build/iex_distributed_tops ./

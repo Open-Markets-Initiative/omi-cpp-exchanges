@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <stdexcept>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
@@ -65,7 +66,13 @@ class Engine {
         void operator()(std::uint64_t replaced, const matching::Order& order) const { sim::emit_replaced(self->emit_, replaced, order, Traded[book], self->session(book)); }
     };
 
-    using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnEliminated, OnAccepted, OnReplaced>;
+    struct OnReduced {
+        Engine*     self;
+        std::size_t book;
+        void operator()(const matching::Order& order, std::uint64_t taken) const { sim::emit_reduced(self->emit_, order, taken, Traded[book], self->session(book)); }
+    };
+
+    using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnEliminated, OnAccepted, OnReplaced, OnReduced>;
 
     // The books, one for each instrument the engine trades and in the venue's order, and the
     // routing between them: an order goes to the book of the instrument it names, and a cancel
@@ -96,7 +103,7 @@ class Engine {
         // A book for each instrument, each callback knowing which book it is.
         template <std::size_t... At>
         static std::array<Book, sizeof...(At)> made(Engine* self, std::index_sequence<At...>) {
-            return { Book(OnTrade{ self, At }, OnRested{ self, At }, OnCanceled{ self, At }, OnEliminated{ self, At }, OnAccepted{ self, At }, OnReplaced{ self, At })... };
+            return { Book(OnTrade{ self, At }, OnRested{ self, At }, OnCanceled{ self, At }, OnEliminated{ self, At }, OnAccepted{ self, At }, OnReplaced{ self, At }, OnReduced{ self, At })... };
         }
 
         Book* find(std::string_view instrument) {
@@ -145,7 +152,7 @@ class Engine {
         std::size_t book;
         // Each board announces in an Announcement of its own.
         template <typename Announcement>
-        void operator()(Announcement announcement) const { sim::emit_announced(self->emit_, announcement, self->server_.phase_reason(), Traded[book]); }
+        void operator()(Announcement announcement) const { sim::emit_announced(self->emit_, announcement, self->server_.phase_reason(), Traded[book]); if constexpr (requires { decltype(announcement)::StartOfMessages; }) { if (announcement == decltype(announcement)::StartOfMessages) { self->restrict_kept(book); } } if constexpr (requires { decltype(announcement)::EndOfSystemHours; }) { if (announcement == decltype(announcement)::EndOfSystemHours) { self->keep_restrictions(book); } } }
     };
 
     struct OnCrossed {
@@ -249,6 +256,21 @@ class Engine {
             return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.open(); }) { return day.open(); } else { return false; } });
         }
 
+        bool halt(Board board) {
+            bool moved = false;
+            switch (board) {
+                case Board::IexListed: for (auto& day : iexlisted_) moved = day.halt() || moved; break;
+                case Board::NonIexListed: for (auto& day : noniexlisted_) moved = day.halt() || moved; break;
+                default: break;
+            }
+            return moved;
+        }
+
+        bool halt(Board board, std::string_view instrument) {
+            const std::size_t book = find(instrument);
+            return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.halt(); }) { return day.halt(); } else { return false; } });
+        }
+
         bool openinglockout(Board board) {
             bool moved = false;
             switch (board) {
@@ -276,21 +298,6 @@ class Engine {
         bool operationalhalt(Board board, std::string_view instrument) {
             const std::size_t book = find(instrument);
             return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.operationalhalt(); }) { return day.operationalhalt(); } else { return false; } });
-        }
-
-        bool halt(Board board) {
-            bool moved = false;
-            switch (board) {
-                case Board::IexListed: for (auto& day : iexlisted_) moved = day.halt() || moved; break;
-                case Board::NonIexListed: for (auto& day : noniexlisted_) moved = day.halt() || moved; break;
-                default: break;
-            }
-            return moved;
-        }
-
-        bool halt(Board board, std::string_view instrument) {
-            const std::size_t book = find(instrument);
-            return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.halt(); }) { return day.halt(); } else { return false; } });
         }
 
         bool preclose(Board board) {
@@ -366,20 +373,6 @@ class Engine {
             return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.close(); }) { return day.close(); } else { return false; } });
         }
 
-        bool closinglockout(Board board) {
-            bool moved = false;
-            switch (board) {
-                case Board::IexListed: for (auto& day : iexlisted_) moved = day.closinglockout() || moved; break;
-                default: break;
-            }
-            return moved;
-        }
-
-        bool closinglockout(Board board, std::string_view instrument) {
-            const std::size_t book = find(instrument);
-            return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.closinglockout(); }) { return day.closinglockout(); } else { return false; } });
-        }
-
         bool end(Board board) {
             bool moved = false;
             switch (board) {
@@ -399,6 +392,20 @@ class Engine {
         bool end(Board board, std::string_view instrument) {
             const std::size_t book = find(instrument);
             return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.end(); }) { return day.end(); } else { return false; } });
+        }
+
+        bool closinglockout(Board board) {
+            bool moved = false;
+            switch (board) {
+                case Board::IexListed: for (auto& day : iexlisted_) moved = day.closinglockout() || moved; break;
+                default: break;
+            }
+            return moved;
+        }
+
+        bool closinglockout(Board board, std::string_view instrument) {
+            const std::size_t book = find(instrument);
+            return book < Traded.size() && board_of_book_[book] == board && with(book, [](auto& day) { if constexpr (requires { day.closinglockout(); }) { return day.closinglockout(); } else { return false; } });
         }
 
         void indicate() {
@@ -421,10 +428,10 @@ class Engine {
         // The market session the day of a book is in, as the Ipc codes it: the value its board's chart marks with each phase.
         std::int64_t session(std::size_t book) const {
             switch (book) {
-                case 0: switch (iexlisted_[0].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::OperationallyHalted: return 'R'; case matching::iexlisted::Phase::Halted: return 'R'; case matching::iexlisted::Phase::HaltAccepting: return 'R'; case matching::iexlisted::Phase::Paused: return 'R'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
-                case 1: switch (iexlisted_[1].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::OperationallyHalted: return 'R'; case matching::iexlisted::Phase::Halted: return 'R'; case matching::iexlisted::Phase::HaltAccepting: return 'R'; case matching::iexlisted::Phase::Paused: return 'R'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
-                case 2: switch (noniexlisted_[0].phase()) { case matching::noniexlisted::Phase::Closed: return 'C'; case matching::noniexlisted::Phase::PreMarket: return 'P'; case matching::noniexlisted::Phase::Continuous: return 'R'; case matching::noniexlisted::Phase::OperationallyHalted: return 'R'; case matching::noniexlisted::Phase::Halted: return 'R'; case matching::noniexlisted::Phase::PostMarket: return 'A'; } break;
-                case 3: switch (iexlisted_[2].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::OperationallyHalted: return 'R'; case matching::iexlisted::Phase::Halted: return 'R'; case matching::iexlisted::Phase::HaltAccepting: return 'R'; case matching::iexlisted::Phase::Paused: return 'R'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
+                case 0: switch (iexlisted_[0].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::OperationallyHalted: return 'H'; case matching::iexlisted::Phase::Halted: return 'H'; case matching::iexlisted::Phase::HaltAccepting: return 'H'; case matching::iexlisted::Phase::PreOpenHalted: return 'X'; case matching::iexlisted::Phase::ClosingHalted: return 'H'; case matching::iexlisted::Phase::ClosingHaltAccepting: return 'H'; case matching::iexlisted::Phase::PostMarketHalted: return 'X'; case matching::iexlisted::Phase::Paused: return 'H'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
+                case 1: switch (iexlisted_[1].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::OperationallyHalted: return 'H'; case matching::iexlisted::Phase::Halted: return 'H'; case matching::iexlisted::Phase::HaltAccepting: return 'H'; case matching::iexlisted::Phase::PreOpenHalted: return 'X'; case matching::iexlisted::Phase::ClosingHalted: return 'H'; case matching::iexlisted::Phase::ClosingHaltAccepting: return 'H'; case matching::iexlisted::Phase::PostMarketHalted: return 'X'; case matching::iexlisted::Phase::Paused: return 'H'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
+                case 2: switch (noniexlisted_[0].phase()) { case matching::noniexlisted::Phase::Closed: return 'C'; case matching::noniexlisted::Phase::PreMarket: return 'P'; case matching::noniexlisted::Phase::Continuous: return 'R'; case matching::noniexlisted::Phase::OperationallyHalted: return 'H'; case matching::noniexlisted::Phase::Halted: return 'H'; case matching::noniexlisted::Phase::PreOpenHalted: return 'X'; case matching::noniexlisted::Phase::OpeningDeferred: return 'H'; case matching::noniexlisted::Phase::PostMarketHalted: return 'X'; case matching::noniexlisted::Phase::PostMarket: return 'A'; } break;
+                case 3: switch (iexlisted_[2].phase()) { case matching::iexlisted::Phase::Closed: return 'C'; case matching::iexlisted::Phase::PreMarket: return 'P'; case matching::iexlisted::Phase::OpeningLockIn: return 'P'; case matching::iexlisted::Phase::OpeningLockOut: return 'P'; case matching::iexlisted::Phase::Continuous: return 'R'; case matching::iexlisted::Phase::OperationallyHalted: return 'H'; case matching::iexlisted::Phase::Halted: return 'H'; case matching::iexlisted::Phase::HaltAccepting: return 'H'; case matching::iexlisted::Phase::PreOpenHalted: return 'X'; case matching::iexlisted::Phase::ClosingHalted: return 'H'; case matching::iexlisted::Phase::ClosingHaltAccepting: return 'H'; case matching::iexlisted::Phase::PostMarketHalted: return 'X'; case matching::iexlisted::Phase::Paused: return 'H'; case matching::iexlisted::Phase::ClosingAuction: return 'R'; case matching::iexlisted::Phase::ClosingLockOut: return 'R'; case matching::iexlisted::Phase::PostMarket: return 'A'; } break;
                 default: break;
             }
             return 'C';
@@ -476,7 +483,7 @@ public:
     // thread to back off.
     template <typename Inbound>
     bool step(Inbound& inbound) {
-        return inbound.read([this](std::string_view message) { emit_.begin(); emit_.time = sim::time_of(message); server_.on_message(message); listed(message); if (server_.book_asked()) told(server_.book_sequence()); if (const auto asked = server_.break_asked()) broke(asked->first, asked->second); emit_.ended(); });
+        return inbound.read([this](std::string_view message) { emit_.begin(); emit_.time = sim::time_of(message); server_.on_message(message); listed(message); if (server_.book_asked()) told(server_.book_sequence()); if (const auto asked = server_.break_asked()) broke(asked->first, asked->second); if (std::string taken = server_.exchange_state_taken(); !taken.empty()) { took_exchange_state(taken); } emit_.ended(); });
     }
 
     // A book, for a test that puts an order in without going through a link: the venue's first
@@ -523,6 +530,115 @@ public:
     }
 
     ~Engine() { if (dump_ != nullptr) std::fclose(dump_); }
+
+    // A book's system hours have ended: counted, and as the last of the engine's books whose day started today ends, the
+    // securities put under the short sale price test today are said to the exchange state, which keeps the test in effect
+    // through the next trading day. Said once a day; a book ending again says nothing more, and one whose day never started
+    // holds nothing up.
+    void keep_restrictions(std::size_t book) {
+        if (exchange_state_ended_.empty()) {
+            exchange_state_ended_.assign(4, false);
+        }
+        if (book >= exchange_state_ended_.size() || exchange_state_ended_[book]) {
+            return;
+        }
+        exchange_state_ended_[book] = true;
+        if (++exchange_state_ends_ < exchange_state_starts_) {
+            return;
+        }
+        say_exchange_state();
+    }
+
+    // What the engine says to the exchange state, each frame counted and summed as it is said.
+    struct Counting {
+        Engine* self;
+        void operator()(const char* frame, std::size_t size) const { self->counted(frame, size); }
+    };
+
+    void counted(const char* frame, std::size_t size) {
+        said_sum_ = sim::exchange_state::summed(said_sum_, std::string_view(frame, size));
+        ++said_count_;
+        emit_(frame, size);
+    }
+
+    // The securities put under the test today, said to the exchange state under the engine's own name: a start, a
+    // restriction for each, and an end counting them with their checksum.
+    void say_exchange_state() {
+        static constexpr std::string_view part = "engine";
+        said_count_ = 0;
+        said_sum_ = sim::exchange_state::basis;
+        if (!sim::exchange_state::emit_start(emit_, exchange_state_date_, part)) {
+            throw std::runtime_error("the engine's part engine is longer than the exchange state's Exchange State Part holds");
+        }
+        Counting counting{ this };
+        for (std::size_t book = 0; book < restricted_today_.size(); ++book) {
+            if (restricted_today_[book]) {
+                sim::exchange_state::emit_restriction(counting, sim::exchange_state::Restriction{ std::string(Traded[book]), std::string(part) });
+            }
+        }
+        sim::exchange_state::emit_end(emit_, exchange_state_date_, part, said_count_, said_sum_);
+        std::printf("EXCHANGE STATE said: %u restrictions as %.*s's\n", said_count_, static_cast<int>(part.size()), part.data());
+    }
+
+    // The book an instrument is traded in; past the last where the engine trades none of it.
+    static std::size_t restricted_book(std::string_view instrument) {
+        for (std::size_t at = 0; at < 4; ++at) {
+            if (Traded[at] == instrument) {
+                return at;
+            }
+        }
+        return 4;
+    }
+
+    // A message of the exchange state, as the day starts: its start begins what is taken back, each restriction waits for its
+    // book's messages to start, and its end is held to what it counted.
+    void took_exchange_state(const std::string& frame) {
+        const char kind = sim::exchange_state::kind_of(frame);
+        if (kind == sim::IpcType::ExchangeStateStart) {
+            const auto start = sim::exchange_state::start_of(frame);
+            exchange_state_date_ = start ? start->date : 0;
+            taken_count_ = 0;
+            taken_sum_ = sim::exchange_state::basis;
+            return;
+        }
+        if (kind == sim::IpcType::ExchangeStateEnd) {
+            const auto end = sim::exchange_state::end_of(frame);
+            if (!end || end->count != taken_count_ || end->checksum != taken_sum_) {
+                throw std::runtime_error("the exchange state said " + std::to_string(taken_count_) + " messages, and its end counts " + std::to_string(end ? end->count : 0) + " or its checksum differs: refused");
+            }
+            std::printf("EXCHANGE STATE %u restrictions taken back for %u\n", taken_count_, exchange_state_date_);
+            return;
+        }
+        ++taken_count_;
+        taken_sum_ = sim::exchange_state::summed(taken_sum_, frame);
+        if (kind == sim::IpcType::ExchangeStateRestriction) {
+            if (const auto kept = sim::exchange_state::restriction_of(frame)) {
+                if (const std::size_t book = restricted_book(kept->instrument); book < restricted_kept_.size()) {
+                    restricted_kept_[book] = true;
+                }
+            }
+        }
+    }
+
+    // A book's messages have started: a security the day before kept under the short sale price test is under it today, said
+    // in a Price Test of the reason Continued - after the day's directory and its spin. One the day started under it already
+    // is said nothing more.
+    void restrict_kept(std::size_t book) {
+        if (book < exchange_state_started_.size() && !exchange_state_started_[book]) {
+            exchange_state_started_[book] = true;   // a book whose day started today, which the day's end waits for
+            ++exchange_state_starts_;
+        }
+        if (book >= restricted_kept_.size() || !restricted_kept_[book]) {
+            return;
+        }
+        restricted_kept_[book] = false;
+        auto& held = books_[book];
+        if (held.restricted()) {
+            return;
+        }
+        held.restricted(true);
+        sim::emit_price_test(emit_, 'C', Traded[book]);
+    }
 
     // An instrument the venue's store said, put in order before anything about it and taken by the Ipc server as
     // any message is, for its place in that order: one of its books, said on as it came to the gateways and the
@@ -688,9 +804,10 @@ private:
     void tested(std::int64_t price, std::size_t book) {
         static constexpr std::array<std::int64_t, 4> triggers{ 900000000LL, 90000000LL, 0LL, 9000000000LL };
         auto& traded = books_[book];
-        if (traded.restricted() || price * 10000 > triggers[book]) return;
+        if (traded.restricted() || !traded.price_testing() || price * 10000 > triggers[book]) return;
         traded.restricted(true);
-        sim::emit_price_test(emit_, Traded[book]);
+                restricted_today_[book] = true;   // kept through the next trading day
+        sim::emit_price_test(emit_, 'T', Traded[book]);
     }
 
     Evented                     emit_;
@@ -707,12 +824,24 @@ private:
         int shown = 1;
         if constexpr (requires { order.shown; }) shown = order.shown ? 1 : 0;
         unsigned long long showing = shown ? static_cast<unsigned long long>(order.qty) : 0;
+        if (shown) showing = static_cast<unsigned long long>(matching::showing(order));   // a reserve order shows its floor's worth
         std::fprintf(dump_, "%llu,%zu,%c,%c,%lld,%llu,%llu,%d,%llu\n", static_cast<unsigned long long>(sequence), book, where,
                      order.side == matching::Side::Buy ? 'B' : 'S', static_cast<long long>(order.price),
                      static_cast<unsigned long long>(order.qty), static_cast<unsigned long long>(order.id), shown, showing);
     }
 
     std::FILE* dump_ = nullptr;   // the file its book is also written to, where its settings name one
+    std::vector<bool> restricted_today_ = std::vector<bool>(4, false);   // the books put under the short sale price test today
+    std::vector<bool> restricted_kept_ = std::vector<bool>(4, false);    // the books the day before kept under it, until their messages start
+    std::uint32_t exchange_state_date_ = 0;             // the business date the exchange state said as the day started; 0 where it said none
+    std::vector<bool> exchange_state_started_ = std::vector<bool>(4, false);   // which books' messages have started today
+    std::size_t exchange_state_starts_ = 0;             // and how many
+    std::vector<bool> exchange_state_ended_;            // which books' system hours have ended today
+    std::size_t exchange_state_ends_ = 0;               // and how many
+    std::uint32_t said_count_ = 0;                      // what it has said to the exchange state today, and its checksum
+    std::uint64_t said_sum_ = sim::exchange_state::basis;
+    std::uint32_t taken_count_ = 0;                     // what the exchange state being taken back has said so far, and its checksum
+    std::uint64_t taken_sum_ = sim::exchange_state::basis;
 };
 
 }

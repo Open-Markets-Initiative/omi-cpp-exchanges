@@ -27,6 +27,7 @@ digraph iex {
         engine [label = "engine\nmatching IexListed, NonIexListed"];
         sequencer [label = "sequencer\nsequencer, scheduler"];
         store [label = "store\ninstrument store"];
+        exchangestate [label = "exchangestate\nexchange state"];
     }
     subgraph cluster_operations {
         label = "operations";
@@ -88,4 +89,7 @@ digraph iex {
     deep -> deepgapfill [label = "Deep IexTp v1.08 Tcp"];
     tops -> topsgapfill [label = "Tops IexTp v1.66 Tcp"];
     deepplus -> deepplusgapfill [label = "DeepPlus IexTp v1.05 Tcp"];
+    sequencer -> exchangestate [label = "MatchingEngine Ipc v2026 Tcp"];
+    engine -> exchangestate [label = "MatchingEngine Ipc v2026 Tcp"];
+    exchangestate -> sequencer [label = "MatchingEngine Ipc v2026 Tcp"];
 }

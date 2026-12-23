@@ -8,3 +8,5 @@
 #include "types/Sequence.hpp"
 #include "types/ExecutionId.hpp"
 #include "types/BreakReason.hpp"
+#include "types/OrderId.hpp"
+#include "types/Token.hpp"

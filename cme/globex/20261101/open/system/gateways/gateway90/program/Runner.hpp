@@ -1,0 +1,150 @@
+#pragma once
+
+// Generated Cme Globex Open order-entry gateway — one component, one process.
+// 
+// The sessions it serves and the orders it admits are the same ones the single binary
+// serves; only its links differ, and those are rings in shared memory that the venue's launcher created.
+
+#include "protocols/orderentry/Gateway.hpp"
+#include "protocols/ipc/IpcBus.hpp"
+#include "run/SharedRing.hpp"
+#include "net/Network.hpp"
+#include "SimulatorConfiguration.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <memory>
+#include <string_view>
+#include <thread>
+
+#include "Settings.hpp"
+
+namespace program {
+
+// Interrupted by the launcher stopping the venue; the handler only asks.
+inline std::atomic<bool> running{true};
+inline void on_interrupt(int) { running.store(false, std::memory_order_release); }
+
+// Called by main.cpp before anything else: a signal only asks the run to stop.
+inline void stop_on_signals() {
+    // A client hanging up must not kill the venue.
+    std::signal(SIGPIPE, SIG_IGN);
+    std::signal(SIGINT, on_interrupt);
+    std::signal(SIGTERM, on_interrupt);
+}
+
+// The gateway's run, from its options: main.cpp says what it throws.
+struct Runner {
+    const Options options;
+
+    int run() const {
+        const sim::RuntimeConfig& cfg = options.config;
+
+        // The links, attached the way their names say.
+        sim::IpcRing to_clients90_gateway90("board90 -> gateway90", sim::IpcRing::End::Reads);
+        sim::MessageRing from_makerbasic90("makerbasic90 -> gateway90", sim::MessageRing::End::Reads);
+        sim::MessageRing from_takerbasic90("takerbasic90 -> gateway90", sim::MessageRing::End::Reads);
+        sim::IpcRing to_sequencer90_gateway90("gateway90 -> sequencer90", sim::IpcRing::End::Writes);
+        sim::MessageRing to_makerbasic90("gateway90 -> makerbasic90", sim::MessageRing::End::Writes);
+        sim::MessageRing to_takerbasic90("gateway90 -> takerbasic90", sim::MessageRing::End::Writes);
+
+        std::atomic<std::uint64_t> ipc_msgs{0};
+
+        // board90's gateway: each client's session reaches the engine as framed Ipc messages.
+        auto gateway90_emit = [&](const char* b, std::size_t n) {
+            ipc_msgs.fetch_add(1, std::memory_order_relaxed);
+            switch (sim::segment_of(std::string_view(b, n))) {
+                case 20: sim::write_blocking(to_sequencer90_gateway90, b, n); break;
+                default: std::printf("UNROUTED: an order for an instrument of another segment than this gateway's\n"); break;
+            }
+        };
+        sim::orderentry::Gateway<decltype(gateway90_emit)> gateway90(gateway90_emit, 21, 22);
+        gateway90.allow("TST", "TESTR");
+        gateway90.allow("M90", "MAKER");
+        gateway90.allow("T90", "TAKER");
+        // The market segments it reaches: an order for an instrument of another it answers itself.
+        gateway90.reach(20);
+
+        // The engine events the gateway answers, on the gateway's own thread.
+        sim::IpcEventServer gateway90_events(
+            [&](const sim::ipc_ns::trade_message& t) { gateway90.on_event(t); },
+            [](const sim::ipc_ns::order_rested_message&) {},
+            [&](const sim::ipc_ns::order_canceled_message& c) { gateway90.on_event(c); },
+            [&](const sim::ipc_ns::order_accepted_message& a) { gateway90.on_event(a); },
+            [&](const sim::ipc_ns::order_eliminated_message& e) { gateway90.on_event(e); },
+            [&](const sim::ipc_ns::order_refused_message& j) { gateway90.on_event(j); });
+
+        // A session per trader process, against the link that carries it. To the gateway a
+        // trader on a link is what a client on a socket is: somewhere to write bytes.
+        auto makerbasic90_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_makerbasic90, b, n); };
+        std::size_t makerbasic90_client = gateway90.connect(makerbasic90_reply);
+        auto takerbasic90_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_takerbasic90, b, n); };
+        std::size_t takerbasic90_client = gateway90.connect(takerbasic90_reply);
+
+        // Order entry over Tcp: a session per socket, opened as each client arrives.
+        net::TcpServer order_entry(cfg.order_entry.host, cfg.gateway90_port);
+        std::map<int, std::size_t> sessions;
+
+        std::printf("cme-gateway90: order entry on %s:%u, 2 trader(s) on rings\n",
+                    cfg.order_entry.host.c_str(), (unsigned)cfg.gateway90_port);
+
+        // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("cme-gateway90");
+        auto finished = [&] {
+            return to_clients90_gateway90.finished(false)
+                && from_makerbasic90.finished(false)
+                && from_takerbasic90.finished(false)
+                && to_sequencer90_gateway90.flushed()
+                && to_makerbasic90.flushed()
+                && to_takerbasic90.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
+            bool worked = false;
+            worked = to_clients90_gateway90.read([&](std::string_view message) { gateway90_events.on_message(message); }) || worked;
+            worked = from_makerbasic90.read([&](std::string_view bytes) { gateway90.on_bytes(makerbasic90_client, bytes.data(), bytes.size()); }) || worked;
+            worked = from_takerbasic90.read([&](std::string_view bytes) { gateway90.on_bytes(takerbasic90_client, bytes.data(), bytes.size()); }) || worked;
+            worked = order_entry.poll([&](int fd, std::string_view bytes) {
+                gateway90.on_bytes(sessions.at(fd), bytes.data(), bytes.size());
+            }, [&](int fd) {
+                if (const auto gone = sessions.find(fd); gone != sessions.end()) {
+                    gateway90.disconnect(gone->second);
+                    sessions.erase(gone);
+                }
+            }, [&](int fd) { sessions.emplace(fd, gateway90.connect([&order_entry, fd](const char* b, std::size_t n) { order_entry.send(fd, b, n); })); }) || worked;
+            gateway90.tick();
+            if (gateway90.ended(makerbasic90_client)) {
+                gateway90.disconnect(makerbasic90_client);
+                makerbasic90_client = gateway90.connect(makerbasic90_reply);
+                worked = true;
+            }
+            if (gateway90.ended(takerbasic90_client)) {
+                gateway90.disconnect(takerbasic90_client);
+                takerbasic90_client = gateway90.connect(takerbasic90_reply);
+                worked = true;
+            }
+            for (auto session = sessions.begin(); session != sessions.end(); ) {
+                if (!gateway90.ended(session->second)) { ++session; continue; }
+                order_entry.close(session->first);
+                gateway90.disconnect(session->second);
+                session = sessions.erase(session);
+                worked = true;
+            }
+            to_sequencer90_gateway90.deliver();
+            to_makerbasic90.deliver();
+            to_takerbasic90.deliver();
+            if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
+        }
+
+        std::printf("cme-gateway90: stopped — %llu to the engine, %zu open order(s)\n",
+                    (unsigned long long)ipc_msgs.load(), gateway90.open_orders());
+
+        return 0;
+    }
+};
+
+}  // namespace program

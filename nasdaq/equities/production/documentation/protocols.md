@@ -9,5 +9,6 @@
 | Market Data (TotalView) | [Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026](../../protocols/external/totalview-itch/v5.0.2026) |
 | Snapshot of TotalView (Glimpse) | [Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026](../../protocols/external/totalview-glimpse/v5.0.2026) |
 | Stream of TotalView (TotalViewTcp) | [Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026](../../protocols/external/totalview-itch/v5.0.2026) |
+| Retransmission of TotalView (TotalViewRerequest) | [Nasdaq.Common.Mold64Rerequest.Udp.v1.0](../../protocols/external/mold64rerequest-udp/v1.0) |
 
 The venue's protocols directory, written once for every simulator of the venue: [protocols](../../protocols/ReadMe.md).

@@ -14,13 +14,13 @@
 namespace matching::noniexlisted {
 
 // The phases the chart states. The day starts in the first of them.
-enum class Phase : std::uint8_t { Closed, PreMarket, Continuous, OperationallyHalted, Halted, PostMarket };
+enum class Phase : std::uint8_t { Closed, PreMarket, Continuous, OperationallyHalted, Halted, PreOpenHalted, OpeningDeferred, PostMarketHalted, PostMarket };
 // Why a phase refuses an order, where the chart says: each word its refusals give.
 enum class Reason : std::uint8_t { Tick, Lifetime, Cross, Type, Halt };
 
 // What the venue announces as its phases change. The owner publishes each
 // through every feed it serves, as that feed's own markings say it.
-enum class Announcement : std::uint8_t { StartOfMessages, StartOfSystemHours, StartOfMarketHours, OperationallyHalted, Halted, EndOfMarketHours, OperationallyResumed, Resumed, EndOfSystemHours, EndOfMessages };
+enum class Announcement : std::uint8_t { StartOfMessages, StartOfSystemHours, StartOfMarketHours, Halted, OperationallyHalted, EndOfMarketHours, OperationallyResumed, Resumed, EndOfSystemHours, EndOfMessages };
 
 // The trading day. An order is given to the phase the venue is in, which
 // crosses it, takes it out of the book, or refuses it, as the chart says.
@@ -57,13 +57,14 @@ public:
     void band(std::int64_t floor, std::int64_t ceiling) { floor_ = floor; ceiling_ = ceiling; }
 
     // Is an auction collecting? An owner publishes the indicative price while one is.
-    bool collecting() const { return phase_ == Phase::PreMarket; }
+    bool collecting() const { return phase_ == Phase::PreMarket || phase_ == Phase::OpeningDeferred; }
 
     // What the auction being collected for would cross at now, told to the owner with which
     // auction it is; nothing while none is collecting.
     void indicate() {
         switch (phase_) {
-            case Phase::PreMarket: on_indicated_(Cross::Opening, engine_.indicative(reference_, floor_, ceiling_)); return;
+            case Phase::PreMarket: on_indicated_(Cross::Opening, engine_.indicative(Cross::Opening, reference_, floor_, ceiling_)); return;
+            case Phase::OpeningDeferred: on_indicated_(Cross::Opening, engine_.indicative(Cross::Opening, reference_, floor_, ceiling_)); return;
             default: return;
         }
     }
@@ -75,6 +76,9 @@ public:
             case Phase::Continuous: if (order.only != Cross::None) { on_refused_(order, Reason::Cross); return; } if (order.only != Cross::None && order.instruction != matching::Instruction::Unrouted) { on_refused_(order, Reason::Lifetime); return; } if (order.only != Cross::None) { alone(order); return; } if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if ((order.lifetime == matching::Lifetime::Timed ? order.expires : std::numeric_limits<std::int64_t>::max()) <= now_) { on_refused_(order, Reason::Lifetime); return; } if ((order.lifetime == matching::Lifetime::Timed && date_of(order.expires) != date_of(now_))) { on_refused_(order, Reason::Lifetime); return; } if (order.peg == matching::Peg::Near && order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.peg == matching::Peg::Near && order.lifetime == matching::Lifetime::Whole) { on_refused_(order, Reason::Lifetime); return; } if (order.instruction != matching::Instruction::Unrouted && order.instruction != matching::Instruction::Routed && !(order.price != market(order.side) && order.peg == matching::Peg::None)) { on_refused_(order, Reason::Type); return; } if (order.instruction != matching::Instruction::Unrouted && order.lifetime == matching::Lifetime::Whole) { on_refused_(order, Reason::Lifetime); return; } if (order.instruction == matching::Instruction::Sweep && order.lifetime != matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.instruction == matching::Instruction::TradeAt && order.lifetime != matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.instruction == matching::Instruction::Discretionary && order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if ((order.peg != matching::Peg::None)) { engine_.on_new_order(order); return; } if ((order.price != market(order.side) && order.peg == matching::Peg::None)) { engine_.on_new_order(order); return; } if (order.lifetime == matching::Lifetime::Extended) { on_refused_(order, Reason::Lifetime); return; } if (order.lifetime == matching::Lifetime::Hours) { on_refused_(order, Reason::Lifetime); return; } if (order.lifetime == matching::Lifetime::Timed) { on_refused_(order, Reason::Lifetime); return; } engine_.on_new_order(order); return;
             case Phase::OperationallyHalted: on_refused_(order, Reason::Halt); return;
             case Phase::Halted: on_refused_(order, Reason::Halt); return;
+            case Phase::PreOpenHalted: on_refused_(order, Reason::Halt); return;
+            case Phase::OpeningDeferred: on_refused_(order, Reason::Halt); return;
+            case Phase::PostMarketHalted: on_refused_(order, Reason::Halt); return;
             case Phase::PostMarket: if (order.only != Cross::None) { on_refused_(order, Reason::Cross); return; } if (order.only != Cross::None && order.instruction != matching::Instruction::Unrouted) { on_refused_(order, Reason::Lifetime); return; } if (order.only != Cross::None) { alone(order); return; } if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if ((order.lifetime == matching::Lifetime::Timed ? order.expires : std::numeric_limits<std::int64_t>::max()) <= now_) { on_refused_(order, Reason::Lifetime); return; } if ((order.lifetime == matching::Lifetime::Timed && date_of(order.expires) != date_of(now_))) { on_refused_(order, Reason::Lifetime); return; } if (order.peg == matching::Peg::Near && order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.peg == matching::Peg::Near && order.lifetime == matching::Lifetime::Whole) { on_refused_(order, Reason::Lifetime); return; } if (order.instruction != matching::Instruction::Unrouted && order.instruction != matching::Instruction::Routed && !(order.price != market(order.side) && order.peg == matching::Peg::None)) { on_refused_(order, Reason::Type); return; } if (order.instruction != matching::Instruction::Unrouted && order.lifetime == matching::Lifetime::Whole) { on_refused_(order, Reason::Lifetime); return; } if (order.instruction == matching::Instruction::Sweep && order.lifetime != matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.instruction == matching::Instruction::TradeAt && order.lifetime != matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.instruction == matching::Instruction::Discretionary && order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.instruction == matching::Instruction::Discretionary) { on_refused_(order, Reason::Type); return; } if ((order.peg != matching::Peg::None)) { on_refused_(order, Reason::Type); return; } if ((order.price == market(order.side) && order.peg == matching::Peg::None)) { on_refused_(order, Reason::Type); return; } if (order.lifetime == matching::Lifetime::Session) { on_refused_(order, Reason::Lifetime); return; } engine_.on_new_order(order); return;
         }
     }
@@ -88,6 +92,9 @@ public:
             case Phase::Continuous: return engine_.on_cancel(id);
             case Phase::OperationallyHalted: return engine_.on_cancel(id);
             case Phase::Halted: return engine_.on_cancel(id);
+            case Phase::PreOpenHalted: return engine_.on_cancel(id);
+            case Phase::OpeningDeferred: return engine_.on_cancel(id);
+            case Phase::PostMarketHalted: return engine_.on_cancel(id);
             case Phase::PostMarket: return engine_.on_cancel(id);
         }
         return false;
@@ -107,11 +114,14 @@ public:
     void on_replace(Order order, [[maybe_unused]] std::uint64_t replaced) {
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
-            case Phase::PreMarket: if (engine_.lower(replaced, replaced, order.price, order.qty, order)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } order.expires = engine_.expires_replaced(); if (engine_.replaced_waiting() && order.only != Cross::None) { order.shown = false; engine_.rewait(order); return; } engine_.hold(order); engine_.replaced(order); return;
-            case Phase::Continuous: if (engine_.lower(replaced, replaced, order.price, order.qty, order)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } order.expires = engine_.expires_replaced(); if (engine_.replaced_waiting() && order.only != Cross::None) { order.shown = false; engine_.rewait(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
+            case Phase::PreMarket: if (engine_.lower(replaced, replaced, order.price, order.qty, order)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } order.expires = engine_.expires_replaced(); order.min_method = engine_.min_method_replaced(); if (engine_.replaced_waiting() && order.only != Cross::None) { order.shown = false; engine_.rewait(order); return; } engine_.hold(order); engine_.replaced(order); return;
+            case Phase::Continuous: if (engine_.lower(replaced, replaced, order.price, order.qty, order)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } order.expires = engine_.expires_replaced(); order.min_method = engine_.min_method_replaced(); if (engine_.replaced_waiting() && order.only != Cross::None) { order.shown = false; engine_.rewait(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
             case Phase::OperationallyHalted: on_refused_(order, Reason::Halt); return;
             case Phase::Halted: on_refused_(order, Reason::Halt); return;
-            case Phase::PostMarket: if (order.lifetime == matching::Lifetime::Session) { on_refused_(order, Reason::Lifetime); return; } if (engine_.lower(replaced, replaced, order.price, order.qty, order)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } order.expires = engine_.expires_replaced(); if (engine_.replaced_waiting() && order.only != Cross::None) { order.shown = false; engine_.rewait(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
+            case Phase::PreOpenHalted: on_refused_(order, Reason::Halt); return;
+            case Phase::OpeningDeferred: on_refused_(order, Reason::Halt); return;
+            case Phase::PostMarketHalted: on_refused_(order, Reason::Halt); return;
+            case Phase::PostMarket: if (order.lifetime == matching::Lifetime::Session) { on_refused_(order, Reason::Lifetime); return; } if (engine_.lower(replaced, replaced, order.price, order.qty, order)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } order.expires = engine_.expires_replaced(); order.min_method = engine_.min_method_replaced(); if (engine_.replaced_waiting() && order.only != Cross::None) { order.shown = false; engine_.rewait(order); return; } engine_.on_new_order(order); engine_.replaced(order); return;
         }
     }
 
@@ -126,7 +136,7 @@ public:
         return false;
     }
 
-    // Open: PreMarket to Continuous
+    // Open: PreMarket to Continuous, PreOpenHalted to OpeningDeferred
     bool open() {
         if (moved(Phase::PreMarket, Phase::Continuous)) {
             engine_.band_start(now_);   // the price bands from now, the next trade the first reference
@@ -134,6 +144,29 @@ public:
             engine_.ended(Cross::Opening);
             engine_.eliminate_market();
             on_announced_(Announcement::StartOfMarketHours);
+            return true;
+        }
+        if (moved(Phase::PreOpenHalted, Phase::OpeningDeferred)) {
+            on_announced_(Announcement::StartOfMarketHours);
+            engine_.join(Cross::Opening);   // what waits for its cross joins it as it collects
+            return true;
+        }
+        return false;
+    }
+
+    // Halt: PreMarket to PreOpenHalted, Continuous to Halted, PostMarket to PostMarketHalted
+    bool halt() {
+        if (moved(Phase::PreMarket, Phase::PreOpenHalted)) {
+            on_announced_(Announcement::Halted);
+            return true;
+        }
+        if (moved(Phase::Continuous, Phase::Halted)) {
+            engine_.band_stop();   // and none from now
+            on_announced_(Announcement::Halted);
+            return true;
+        }
+        if (moved(Phase::PostMarket, Phase::PostMarketHalted)) {
+            on_announced_(Announcement::Halted);
             return true;
         }
         return false;
@@ -148,17 +181,7 @@ public:
         return false;
     }
 
-    // Halt: Continuous to Halted
-    bool halt() {
-        if (moved(Phase::Continuous, Phase::Halted)) {
-            engine_.band_stop();   // and none from now
-            on_announced_(Announcement::Halted);
-            return true;
-        }
-        return false;
-    }
-
-    // Close: Continuous to PostMarket, Halted to PostMarket
+    // Close: Continuous to PostMarket, Halted to PostMarket, OpeningDeferred to PostMarket
     bool close() {
         if (moved(Phase::Continuous, Phase::PostMarket)) {
             engine_.band_stop();   // and none from now
@@ -170,6 +193,13 @@ public:
         }
         if (moved(Phase::Halted, Phase::PostMarket)) {
             engine_.band_stop();   // and none from now
+            engine_.expire(matching::Lifetime::Session);
+            engine_.expire_pegged();
+            engine_.expire_instructed(matching::Instruction::Discretionary);
+            on_announced_(Announcement::EndOfMarketHours);
+            return true;
+        }
+        if (moved(Phase::OpeningDeferred, Phase::PostMarket)) {
             engine_.expire(matching::Lifetime::Session);
             engine_.expire_pegged();
             engine_.expire_instructed(matching::Instruction::Discretionary);
@@ -188,18 +218,43 @@ public:
         return false;
     }
 
-    // Resume: Halted to Continuous
+    // Resume: Halted to Continuous, PreOpenHalted to PreMarket, OpeningDeferred to Continuous, PostMarketHalted to PostMarket
     bool resume() {
         if (moved(Phase::Halted, Phase::Continuous)) {
             engine_.band_start(now_);   // the price bands from now, the next trade the first reference
             on_announced_(Announcement::Resumed);
             return true;
         }
+        if (moved(Phase::PreOpenHalted, Phase::PreMarket)) {
+            on_announced_(Announcement::Resumed);
+            engine_.join(Cross::Opening);   // what waits for its cross joins it as it collects
+            return true;
+        }
+        if (moved(Phase::OpeningDeferred, Phase::Continuous)) {
+            engine_.band_start(now_);   // the price bands from now, the next trade the first reference
+            crossed(Cross::Opening, engine_.uncross(Cross::Opening, reference_, floor_, ceiling_));
+            engine_.ended(Cross::Opening);
+            engine_.eliminate_market();
+            on_announced_(Announcement::Resumed);
+            return true;
+        }
+        if (moved(Phase::PostMarketHalted, Phase::PostMarket)) {
+            on_announced_(Announcement::Resumed);
+            return true;
+        }
         return false;
     }
 
-    // End: PostMarket to Closed
+    // End: PostMarketHalted to Closed, PostMarket to Closed
     bool end() {
+        if (moved(Phase::PostMarketHalted, Phase::Closed)) {
+            engine_.expire(matching::Lifetime::Extended);
+            engine_.expire(matching::Lifetime::Hours);
+            engine_.expire(matching::Lifetime::Timed);
+            on_announced_(Announcement::EndOfSystemHours);
+            on_announced_(Announcement::EndOfMessages);
+            return true;
+        }
         if (moved(Phase::PostMarket, Phase::Closed)) {
             engine_.expire(matching::Lifetime::Extended);
             engine_.expire(matching::Lifetime::Hours);
@@ -239,6 +294,7 @@ private:
     bool collects(Cross cross) const {
         switch (phase_) {
             case Phase::PreMarket: return cross == Cross::Opening;
+            case Phase::OpeningDeferred: return cross == Cross::Opening;
             default: return false;
         }
     }

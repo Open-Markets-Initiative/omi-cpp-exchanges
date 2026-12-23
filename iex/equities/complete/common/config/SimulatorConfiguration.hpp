@@ -55,6 +55,9 @@ struct RuntimeConfig {
     Endpoint to_deepgapfill_link;
     Endpoint to_topsgapfill_link;
     Endpoint to_deepplusgapfill_link;
+    Endpoint to_exchangestate_sequencer_link;
+    Endpoint to_exchangestate_engine_link;
+    Endpoint from_exchangestate_link;
     Endpoint to_makerbasic_link;
     Endpoint from_makerbasic_link;
     Endpoint to_takerbasic_link;
@@ -74,6 +77,9 @@ struct RuntimeConfig {
     int price_band_window_seconds;   // the seconds the reference is the mean of the book's trades over: 300 at the venue, shortened with this day
     int price_band_hold_seconds;   // the least seconds a reference stands before it moves: 30 at the venue, shortened with this day
     int price_band_limit_state_seconds;   // the seconds a Limit State lasts before trading is paused: 15 at the venue, shortened with this day
+    // The exchange state: the directory it keeps each trading day's exchange state in, none where empty, and the day it takes back, YYYYMMDD; empty for the previous trading day.
+    std::string exchange_state_directory;
+    std::string exchange_state_from;
     // The instruments the venue's store lists: the file it loads, and on each board the symbols it selects, in order.
     std::string instruments_file;
     std::array<std::string, 2> instruments_select;
@@ -297,14 +303,20 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("link-to_topsgapfill.port", po::value<unsigned short>(&c.to_topsgapfill_link.port)->default_value(19015))
         ("link-to_deepplusgapfill.host", po::value<std::string>(&c.to_deepplusgapfill_link.host)->default_value("deepplusgapfill"))
         ("link-to_deepplusgapfill.port", po::value<unsigned short>(&c.to_deepplusgapfill_link.port)->default_value(19016))
+        ("link-to_exchangestate_sequencer.host", po::value<std::string>(&c.to_exchangestate_sequencer_link.host)->default_value("exchangestate"))
+        ("link-to_exchangestate_sequencer.port", po::value<unsigned short>(&c.to_exchangestate_sequencer_link.port)->default_value(19017))
+        ("link-to_exchangestate_engine.host", po::value<std::string>(&c.to_exchangestate_engine_link.host)->default_value("exchangestate"))
+        ("link-to_exchangestate_engine.port", po::value<unsigned short>(&c.to_exchangestate_engine_link.port)->default_value(19018))
+        ("link-from_exchangestate.host", po::value<std::string>(&c.from_exchangestate_link.host)->default_value("sequencer"))
+        ("link-from_exchangestate.port", po::value<unsigned short>(&c.from_exchangestate_link.port)->default_value(19019))
         ("link-to_makerbasic.host", po::value<std::string>(&c.to_makerbasic_link.host)->default_value("makerbasic"))
-        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19017))
+        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19020))
         ("link-from_makerbasic.host", po::value<std::string>(&c.from_makerbasic_link.host)->default_value("gatewaymakerbasic"))
-        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19018))
+        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19021))
         ("link-to_takerbasic.host", po::value<std::string>(&c.to_takerbasic_link.host)->default_value("takerbasic"))
-        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19019))
+        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19022))
         ("link-from_takerbasic.host", po::value<std::string>(&c.from_takerbasic_link.host)->default_value("gatewaytakerbasic"))
-        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19020))
+        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19023))
         ("schedule.preopen", po::value<std::string>(&c.day_given[0])->default_value("0"))
         ("schedule.iexlisted.openinglockin", po::value<std::string>(&c.day_given[1])->default_value("27"))
         ("schedule.iexlisted.openinglockout", po::value<std::string>(&c.day_given[2])->default_value("29"))
@@ -328,6 +340,8 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("price-bands.hold-seconds", po::value<int>(&c.price_band_hold_seconds)->default_value(1))
         ("price-bands.limit-state-seconds", po::value<int>(&c.price_band_limit_state_seconds)->default_value(1))
         ("clock.tick-milliseconds", po::value<int>(&c.clock_tick_milliseconds)->default_value(1000))
+        ("exchange-state.directory", po::value<std::string>(&c.exchange_state_directory)->default_value("exchange-state"))
+        ("exchange-state.from", po::value<std::string>(&c.exchange_state_from)->default_value(""))
         ("instruments.file", po::value<std::string>(&c.instruments_file)->default_value("../../instruments/Iex.IexEquities.ini"))
         ("instruments.iexlisted", po::value<std::string>(&c.instruments_select[0])->default_value("ZEXIT ZIEXT ZXIET"))
         ("instruments.noniexlisted", po::value<std::string>(&c.instruments_select[1])->default_value("ZJZZT"))

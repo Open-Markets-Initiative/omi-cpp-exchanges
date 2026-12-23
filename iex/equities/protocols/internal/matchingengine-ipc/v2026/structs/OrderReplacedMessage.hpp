@@ -8,6 +8,7 @@
 #include "../types/Side.hpp"
 #include "../types/Price.hpp"
 #include "../types/Quantity.hpp"
+#include "../types/OpenQuantity.hpp"
 #include "../types/Display.hpp"
 #include "../types/Arrival.hpp"
 #include "../types/EndsEvent.hpp"
@@ -28,6 +29,7 @@ struct order_replaced_message {
     ipc_matchingengine::side side;
     ipc_matchingengine::price price;
     ipc_matchingengine::quantity quantity;
+    ipc_matchingengine::open_quantity open_quantity;
     ipc_matchingengine::display display;
     ipc_matchingengine::arrival arrival;
     ipc_matchingengine::ends_event ends_event;
@@ -52,11 +54,12 @@ static_assert(offsetof(order_replaced_message, symbol) == 24, "unexpected offset
 static_assert(offsetof(order_replaced_message, side) == 32, "unexpected offset of order_replaced_message::side");
 static_assert(offsetof(order_replaced_message, price) == 33, "unexpected offset of order_replaced_message::price");
 static_assert(offsetof(order_replaced_message, quantity) == 41, "unexpected offset of order_replaced_message::quantity");
-static_assert(offsetof(order_replaced_message, display) == 45, "unexpected offset of order_replaced_message::display");
-static_assert(offsetof(order_replaced_message, arrival) == 46, "unexpected offset of order_replaced_message::arrival");
-static_assert(offsetof(order_replaced_message, ends_event) == 47, "unexpected offset of order_replaced_message::ends_event");
-static_assert(offsetof(order_replaced_message, market_session) == 48, "unexpected offset of order_replaced_message::market_session");
-static_assert(sizeof(order_replaced_message) == 49, "unexpected sizeof order_replaced_message");
+static_assert(offsetof(order_replaced_message, open_quantity) == 45, "unexpected offset of order_replaced_message::open_quantity");
+static_assert(offsetof(order_replaced_message, display) == 49, "unexpected offset of order_replaced_message::display");
+static_assert(offsetof(order_replaced_message, arrival) == 50, "unexpected offset of order_replaced_message::arrival");
+static_assert(offsetof(order_replaced_message, ends_event) == 51, "unexpected offset of order_replaced_message::ends_event");
+static_assert(offsetof(order_replaced_message, market_session) == 52, "unexpected offset of order_replaced_message::market_session");
+static_assert(sizeof(order_replaced_message) == 53, "unexpected sizeof order_replaced_message");
 
 #pragma pack(pop)
 }

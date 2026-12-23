@@ -1,5 +1,4 @@
-// The exchange tests of fix_expired, fix_canceled, fix_cancel_refused_phase, fix_order_rejected, fix_new_order, as Odx.OdxSecurityToken.SecurityToken.MatchingEngine.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Odx.OdxSecurityToken.SecurityToken.MatchingEngine.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

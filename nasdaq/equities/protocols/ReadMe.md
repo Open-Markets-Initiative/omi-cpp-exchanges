@@ -9,6 +9,7 @@ sides of its sessions, its Ipc bus and transforms, its feeds' publishers - stays
 
 | Protocol | Encoding | Version | Model |
 | --- | --- | --- | --- |
+| [Mold64Rerequest](external/mold64rerequest-udp) | Udp | [v1.0](external/mold64rerequest-udp/v1.0) | Nasdaq.Common.Mold64Rerequest.Udp.v1.0 |
 | [OrderEntry](external/orderentry-fix) | Fix | [v4.2](external/orderentry-fix/v4.2) | Nasdaq.NsmEquities.OrderEntry.Fix.v4.2 |
 | [Orders](external/orders-ouch) | Ouch | [v5.0](external/orders-ouch/v5.0) | Nasdaq.NsmEquities.Orders.Ouch.v5.0 |
 | [TotalView](external/totalview-glimpse) | Glimpse | [v5.0.2026](external/totalview-glimpse/v5.0.2026) | Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026 |
@@ -22,14 +23,18 @@ sides of its sessions, its Ipc bus and transforms, its feeds' publishers - stays
 | [BasicMatchingEngineOuchGateway](internal/basicmatchingengineouchgateway-ipc) | Ipc | [v2026](internal/basicmatchingengineouchgateway-ipc/v2026) | Nasdaq.NsmEquities.BasicMatchingEngineOuchGateway.Ipc.v2026 |
 | [BasicMatchingEngineTotalViewFeed](internal/basicmatchingenginetotalviewfeed-ipc) | Ipc | [v2026](internal/basicmatchingenginetotalviewfeed-ipc/v2026) | Nasdaq.NsmEquities.BasicMatchingEngineTotalViewFeed.Ipc.v2026 |
 | [BasicOuchGatewayInboundSequencer](internal/basicouchgatewayinboundsequencer-ipc) | Ipc | [v2026](internal/basicouchgatewayinboundsequencer-ipc/v2026) | Nasdaq.NsmEquities.BasicOuchGatewayInboundSequencer.Ipc.v2026 |
+| [CompleteExchangeStateInboundSequencer](internal/completeexchangestateinboundsequencer-ipc) | Ipc | [v2026](internal/completeexchangestateinboundsequencer-ipc/v2026) | Nasdaq.NsmEquities.CompleteExchangeStateInboundSequencer.Ipc.v2026 |
+| [CompleteInboundSequencerExchangeState](internal/completeinboundsequencerexchangestate-ipc) | Ipc | [v2026](internal/completeinboundsequencerexchangestate-ipc/v2026) | Nasdaq.NsmEquities.CompleteInboundSequencerExchangeState.Ipc.v2026 |
 | [CompleteInboundSequencerMatchingEngine](internal/completeinboundsequencermatchingengine-ipc) | Ipc | [v2026](internal/completeinboundsequencermatchingengine-ipc/v2026) | Nasdaq.NsmEquities.CompleteInboundSequencerMatchingEngine.Ipc.v2026 |
 | [CompleteInstrumentsStoreInboundSequencer](internal/completeinstrumentsstoreinboundsequencer-ipc) | Ipc | [v2026](internal/completeinstrumentsstoreinboundsequencer-ipc/v2026) | Nasdaq.NsmEquities.CompleteInstrumentsStoreInboundSequencer.Ipc.v2026 |
 | [CompleteMarketOperationsInboundSequencer](internal/completemarketoperationsinboundsequencer-ipc) | Ipc | [v2026](internal/completemarketoperationsinboundsequencer-ipc/v2026) | Nasdaq.NsmEquities.CompleteMarketOperationsInboundSequencer.Ipc.v2026 |
 | [CompleteMarketOperationsOutboundSequencer](internal/completemarketoperationsoutboundsequencer-ipc) | Ipc | [v2026](internal/completemarketoperationsoutboundsequencer-ipc/v2026) | Nasdaq.NsmEquities.CompleteMarketOperationsOutboundSequencer.Ipc.v2026 |
+| [CompleteMatchingEngineExchangeState](internal/completematchingengineexchangestate-ipc) | Ipc | [v2026](internal/completematchingengineexchangestate-ipc/v2026) | Nasdaq.NsmEquities.CompleteMatchingEngineExchangeState.Ipc.v2026 |
 | [CompleteMatchingEngineOuchGateway](internal/completematchingengineouchgateway-ipc) | Ipc | [v2026](internal/completematchingengineouchgateway-ipc/v2026) | Nasdaq.NsmEquities.CompleteMatchingEngineOuchGateway.Ipc.v2026 |
 | [CompleteMatchingEngineOutboundSequencer](internal/completematchingengineoutboundsequencer-ipc) | Ipc | [v2026](internal/completematchingengineoutboundsequencer-ipc/v2026) | Nasdaq.NsmEquities.CompleteMatchingEngineOutboundSequencer.Ipc.v2026 |
 | [CompleteMatchingEngineTotalViewFeed](internal/completematchingenginetotalviewfeed-ipc) | Ipc | [v2026](internal/completematchingenginetotalviewfeed-ipc/v2026) | Nasdaq.NsmEquities.CompleteMatchingEngineTotalViewFeed.Ipc.v2026 |
 | [CompleteOuchGatewayInboundSequencer](internal/completeouchgatewayinboundsequencer-ipc) | Ipc | [v2026](internal/completeouchgatewayinboundsequencer-ipc/v2026) | Nasdaq.NsmEquities.CompleteOuchGatewayInboundSequencer.Ipc.v2026 |
+| [CompleteOutboundSequencerExchangeState](internal/completeoutboundsequencerexchangestate-ipc) | Ipc | [v2026](internal/completeoutboundsequencerexchangestate-ipc/v2026) | Nasdaq.NsmEquities.CompleteOutboundSequencerExchangeState.Ipc.v2026 |
 | [CompleteOutboundSequencerInboundSequencer](internal/completeoutboundsequencerinboundsequencer-ipc) | Ipc | [v2026](internal/completeoutboundsequencerinboundsequencer-ipc/v2026) | Nasdaq.NsmEquities.CompleteOutboundSequencerInboundSequencer.Ipc.v2026 |
 | [CompleteOutboundSequencerOuchGateway](internal/completeoutboundsequencerouchgateway-ipc) | Ipc | [v2026](internal/completeoutboundsequencerouchgateway-ipc/v2026) | Nasdaq.NsmEquities.CompleteOutboundSequencerOuchGateway.Ipc.v2026 |
 | [CompleteOutboundSequencerTotalViewFeed](internal/completeoutboundsequencertotalviewfeed-ipc) | Ipc | [v2026](internal/completeoutboundsequencertotalviewfeed-ipc/v2026) | Nasdaq.NsmEquities.CompleteOutboundSequencerTotalViewFeed.Ipc.v2026 |

@@ -1,0 +1,49 @@
+// Nse Futures and Options Production — the venue's components and the links between them.
+//
+// Generated from the exchange's own declaration, so it cannot disagree with what was
+// built. Render it with:  dot -Tsvg topology.dot -o topology.svg
+
+digraph nse {
+    rankdir = LR;
+    graph [fontname = "Helvetica", bgcolor = "transparent", splines = true];
+    node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
+    edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
+
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
+    supervisor [label = "supervisor", shape = note, fillcolor = "#fdf6e3"];
+
+    // The components, each its own process in the separated versions and its own thread in the single binary.
+    gateway [label = "gateway\norder entry"];
+    gatewaynnfdirect [label = "gatewaynnfdirect\norder entry"];
+    engine [label = "engine\nmatching"];
+    sequencer [label = "sequencer\nsequencer"];
+    operations [label = "operations\nmarket operations"];
+    scheduler [label = "scheduler\ntrading day"];
+    mtbt [label = "mtbt\nfeed"];
+    recovery [label = "recovery\nreplay"];
+    snapshot [label = "snapshot\nreplay"];
+
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gateway [label = "OrderEntry Nnf v9.50 Tcp", dir = both];
+    participants -> gatewaynnfdirect [label = "OrderEntry NnfDirect v9.50 Tcp", dir = both];
+    mtbt -> marketdata [label = "Mtbt Tbt v7.1 Udp"];
+    recovery -> marketdata [label = "Recovery Tbt v7.1 Tcp"];
+    snapshot -> marketdata [label = "Snapshot Tbt v7.1 Tcp"];
+    supervisor -> operations [label = "Supervisor Ipc v2026 Tcp", dir = both];
+
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gateway -> sequencer [label = "NnfGatewayInboundSequencer Ipc v2026 ring"];
+    gatewaynnfdirect -> sequencer [label = "NnfDirectGatewayInboundSequencer Ipc v2026 ring"];
+    scheduler -> sequencer [label = "TradingDayInboundSequencer Ipc v2026 ring"];
+    operations -> sequencer [label = "MarketOperationsInboundSequencer Ipc v2026 ring"];
+    operations -> scheduler [label = "MarketOperationsTradingDay Ipc v2026 ring"];
+    scheduler -> operations [label = "TradingDayMarketOperations Ipc v2026 ring"];
+    sequencer -> engine [label = "InboundSequencerMatchingEngine Ipc v2026 ring"];
+    engine -> gateway [label = "MatchingEngineNnfGateway Ipc v2026 ring"];
+    engine -> gatewaynnfdirect [label = "MatchingEngineNnfDirectGateway Ipc v2026 ring"];
+    engine -> mtbt [label = "MatchingEngineMtbtFeed Ipc v2026 ring"];
+    mtbt -> recovery [label = "Mtbt Tbt v7.1 ring"];
+    mtbt -> snapshot [label = "Mtbt Tbt v7.1 ring"];
+}

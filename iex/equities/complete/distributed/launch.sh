@@ -68,7 +68,7 @@ down() {
     # launcher ended here would leave running every component it had not come to yet.
     trap '' INT TERM
 
-    for index in 6 5 4 17 16 3 2 1 0 9 15 12 8 13 11 7 14 10; do
+    for index in 7 6 4 18 17 5 3 2 1 0 10 16 13 9 14 12 8 15 11; do
         [ "$index" -lt "${#pids[@]}" ] || continue   # asked to stop before it was started
         pid="${pids[$index]}"
         name="${names[$index]}"
@@ -102,6 +102,7 @@ start gatewaytakerbasic "$@"
 start engine "$@"
 start sequencer "$@"
 start store "$@"
+start exchangestate "$@"
 start operations "$@"
 start listing "$@"
 start tops "$@"
@@ -116,7 +117,7 @@ start deepplusgapfill "$@"
 start makerbasic "$@"
 start takerbasic "$@"
 
-echo "launch: 18 components up — Ctrl-C to stop"
+echo "launch: 19 components up — Ctrl-C to stop"
 
 while :; do
     # A component that dies on its own takes the venue with it: a venue missing one of its parts

@@ -27,14 +27,17 @@ namespace sim::components {
 // Each request is framed as the venue's Ipc frames a message: a two-byte little-endian length of the bytes after it,
 // then a one-character type. A Break Trade ('B') names a match - its number as the venue told its
 // fills - and a reason, one of break_reasons; it is asked of the venue and answered Asked ('A'), naming the match.
+// A Withdraw Orders ('w') withdraws resting orders - one order, an orderbook's or a firm's - and each is answered Asked naming no match.
+// A Market State ('H') asks the trading day a halt, or the lift of one, and is answered once it decides:
+// Decided ('D') naming the halt, or Refused - a security it lists none of, a lift of no halt open.
 // Anything else is answered Refused ('R'), naming the match where it could be read and why: a type no
 // request ('U'), a reason the venue breaks for none of ('R'), a length not its type's ('M'). The engine says the
 // Trade Broken, or refuses a number it gave no match. One supervisor at a time, a new one replacing the last; nothing
 // here waits. It listens on every interface, as a link does: on a container network the supervisor is elsewhere.
-template <typename Emit>
+template <typename Emit, typename AskDay>
 class Operations {
 public:
-    explicit Operations(Emit emit) : emit_(std::move(emit)) {}
+    Operations(Emit emit, AskDay ask_day) : emit_(std::move(emit)), ask_day_(std::move(ask_day)) {}
 
     ~Operations() {
         if (supervisor_ >= 0) ::close(supervisor_);
@@ -115,9 +118,84 @@ private:
     static constexpr char unknown_request = 'U';
     static constexpr char unknown_reason  = 'R';
     static constexpr char malformed       = 'M';
+    // Text a request holds - a security's symbol, a reason - without the spaces it is padded with; none where blank.
+    static std::string_view stated(std::string_view text) {
+        while (!text.empty() && (text.back() == ' ' || text.back() == '\0')) text.remove_suffix(1);
+        return text;
+    }
+    static constexpr char withdraw_orders = 'w';
+    static constexpr std::size_t withdraw_orders_size = 12;   // after its type: the order, the orderbook
+
+    // An exchange's own withdrawal of resting orders: the order, the orderbook and the firm it names - each none where 0
+    // or blank - asked of the venue, and answered Asked naming no match. The engine says each order it withdraws.
+    void withdraw(std::string_view body) {
+        if (body.size() != withdraw_orders_size) { refuse(0, malformed); return; }
+        std::uint64_t order = 0;
+        for (std::size_t at = 0; at < 8; ++at) order |= static_cast<std::uint64_t>(static_cast<unsigned char>(body[at])) << (8 * at);
+        std::uint32_t instrument = 0;
+        for (std::size_t at = 0; at < 4; ++at) instrument |= static_cast<std::uint32_t>(static_cast<unsigned char>(body[8 + at])) << (8 * at);
+        sim::emit_withdraw_orders(emit_, order, static_cast<std::int32_t>(instrument));
+        ++asked_;
+        answer(asked_type, 0, nullptr);
+    }
+
+    // A firm as a request writes it, without the spaces it is padded with.
+    static std::string_view trimmed(std::string_view text) {
+        while (!text.empty() && (text.back() == ' ' || text.back() == '\0')) text.remove_suffix(1);
+        return text;
+    }
+    static constexpr char market_state = 'H';
+    static constexpr char decided_type = 'D';
+    static constexpr std::size_t market_state_size = 31;   // after its type: the action, the scope, the symbol, the orderbook, the halt, the reason
+    static constexpr char unknown_security = 'S';
+    static constexpr char unknown_halt     = 'H';
+
+    // The codes a Market State may say, each the venue's Ipc's: its actions, its scopes, its reasons.
+    static constexpr std::string_view market_actions = "HL";
+    static constexpr std::string_view market_scopes  = "SO";
+    static constexpr std::string_view halt_reasons   = "UIO-";
+
+    // How the trading day says a request was made, or why not.
+    static constexpr char made              = '-';
+    static constexpr char decided_unknown_security = 'S';
+
+    // A supervisor's Market State: a halt, or the lift of one, of a security or of one orderbook, asked of the trading day
+    // as the venue's Market State Request, numbered here; answered once the trading day decides it. A code the protocol
+    // lists none of is refused, Malformed, and nothing asked.
+    void market(std::string_view body) {
+        if (body.size() != market_state_size) { refuse(0, malformed); return; }
+        const char action = body[0];
+        const char scope  = body[1];
+        const char reason = body[30];
+        if (market_actions.find(action) == std::string_view::npos || market_scopes.find(scope) == std::string_view::npos
+            || halt_reasons.find(reason) == std::string_view::npos) { refuse(0, malformed); return; }
+        std::uint32_t orderbook = 0;
+        for (std::size_t at = 0; at < 4; ++at) orderbook |= static_cast<std::uint32_t>(static_cast<unsigned char>(body[18 + at])) << (8 * at);
+        std::uint64_t halt = 0;
+        for (std::size_t at = 0; at < 8; ++at) halt |= static_cast<std::uint64_t>(static_cast<unsigned char>(body[22 + at])) << (8 * at);
+        sim::emit_market_state_request(ask_day_, ++requested_, action, scope, stated(body.substr(2, 16)), orderbook, halt, reason);
+    }
+
+public:
+    // The trading day's answer, read off its link: a decision on a request this asked, answered to the supervisor -
+    // Decided, naming the halt it made or ended, or Refused saying why. A decision of the day's own asked nothing here.
+    void decided(std::string_view frame) {
+        const auto decision = sim::market_state_decided(frame);
+        if (!decision || decision->request == 0) return;
+        if (decision->refusal == made) {
+            ++asked_;
+            answer(decided_type, decision->halt, nullptr);
+            return;
+        }
+        refuse(0, decision->refusal == decided_unknown_security ? unknown_security : unknown_halt);
+    }
+
+private:
 
     // One request the supervisor sent, by its type and the bytes after it: asked of the venue, or refused.
     void request(char type, std::string_view body) {
+        if (type == withdraw_orders) { withdraw(body); return; }
+        if (type == market_state) { market(body); return; }
         if (type != break_trade) { refuse(0, unknown_request); return; }
         if (body.size() != break_trade_size) { refuse(0, malformed); return; }
         std::uint64_t match = 0;
@@ -147,6 +225,8 @@ private:
     }
 
     Emit        emit_;
+    AskDay      ask_day_;       // the trading day, asked a change of the market state
+    std::uint64_t requested_ = 0;   // the number of the last Market State asked of it
     int         listener_   = -1;   // the supervisor's port, where the settings give one
     int         supervisor_ = -1;   // the supervisor connected, or none
     std::string heard_;             // what it sent of a request not yet whole

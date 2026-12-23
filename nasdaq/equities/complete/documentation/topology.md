@@ -48,6 +48,7 @@ flowchart TD
     end
     outbound["outbound<br/><small>outbound sequencer</small>"]
     store["store<br/><small>instrument store</small>"]
+    exchangestate["exchangestate<br/><small>exchange state</small>"]
     operations["operations<br/><small>market operations</small>"]
     totalview["totalview<br/><small>feed</small>"]
     glimpse["glimpse<br/><small>replay</small>"]
@@ -71,5 +72,8 @@ flowchart TD
     outbound -->|CompleteOutboundSequencerTotalViewFeed Ipc v2026 ring| totalview
     totalview -->|TotalView Itch v5.0.2026 ring| glimpse
     totalview -->|TotalView Itch v5.0.2026 ring| totalviewtcp
+    sequencers -->|CompleteInboundSequencerExchangeState Ipc v2026 ring| exchangestate
+    outbound -->|CompleteOutboundSequencerExchangeState Ipc v2026 ring| exchangestate
+    exchangestate -->|CompleteExchangeStateInboundSequencer Ipc v2026 ring| sequencers
     gateways2 <-->|Orders Ouch v5.0 Tcp| gateways1
 ```

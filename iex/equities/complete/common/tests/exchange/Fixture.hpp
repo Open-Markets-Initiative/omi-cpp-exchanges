@@ -16,6 +16,7 @@
 #include "external/orderentry-fix/v3.12/FixText.hpp"
 #include "external/deep-iextp/v1.08/messages/application/TradeReportMessage.hpp"
 #include "external/deep-iextp/v1.08/messages/application/AuctionInformationMessage.hpp"
+#include "external/tops-iextp/v1.66/messages/application/QuoteUpdateMessage.hpp"
 #include "external/tops-iextp/v1.66/messages/application/TradeReportMessage.hpp"
 #include "external/deepplus-iextp/v1.05/messages/application/OrderExecutedMessage.hpp"
 

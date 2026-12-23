@@ -19,17 +19,25 @@ struct phase_change {
         entry_close = 'X',
         order_matching = 'M',
         open = 'O',
+        closing_range_half_hour = 'G',
+        closing_range_window = 'W',
+        last_half_hour = 'F',
+        closing_range = 'B',
         halt = 'H',
         resume = 'R',
         close = 'C',
         end = 'E'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 10> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 14> from_string_map = {{
         {"Close", enum_type::close},
+        {"Closing Range", enum_type::closing_range},
+        {"Closing Range Half Hour", enum_type::closing_range_half_hour},
+        {"Closing Range Window", enum_type::closing_range_window},
         {"End", enum_type::end},
         {"Entry Close", enum_type::entry_close},
         {"Halt", enum_type::halt},
+        {"Last Half Hour", enum_type::last_half_hour},
         {"Limit Only", enum_type::limit_only},
         {"Open", enum_type::open},
         {"Order Matching", enum_type::order_matching},
@@ -46,6 +54,10 @@ struct phase_change {
             case enum_type::entry_close: return "Entry Close";
             case enum_type::order_matching: return "Order Matching";
             case enum_type::open: return "Open";
+            case enum_type::closing_range_half_hour: return "Closing Range Half Hour";
+            case enum_type::closing_range_window: return "Closing Range Window";
+            case enum_type::last_half_hour: return "Last Half Hour";
+            case enum_type::closing_range: return "Closing Range";
             case enum_type::halt: return "Halt";
             case enum_type::resume: return "Resume";
             case enum_type::close: return "Close";

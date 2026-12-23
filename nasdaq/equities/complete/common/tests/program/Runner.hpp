@@ -2386,12 +2386,16 @@ struct Runner {
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Live/Replaced, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Live/Away, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Live/Moved, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Live/MovedAttributed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Live/Added, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Live/AddedAttributed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Live/Unshown, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Dead/Replaced, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Dead/Away, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Dead/Moved, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Dead/MovedAttributed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Dead/Added, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Dead/AddedAttributed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Rested/Dead/Unshown, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Replaced/Executed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Replaced/Hidden, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
@@ -2408,11 +2412,21 @@ struct Runner {
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Moved/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Moved/ExtendedClose, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Moved/ReplacedTraded, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/MovedAttributed/Executed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/MovedAttributed/Hidden, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/MovedAttributed/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/MovedAttributed/ExtendedClose, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/MovedAttributed/ReplacedTraded, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Added/Executed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Added/Hidden, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Added/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Added/ExtendedClose, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Added/ReplacedTraded, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/AddedAttributed/Executed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/AddedAttributed/Hidden, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/AddedAttributed/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/AddedAttributed/ExtendedClose, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/AddedAttributed/ReplacedTraded, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Unshown/Executed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Unshown/Hidden, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Live/Unshown/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
@@ -2433,11 +2447,21 @@ struct Runner {
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Moved/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Moved/ExtendedClose, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Moved/ReplacedTraded, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/MovedAttributed/Executed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/MovedAttributed/Hidden, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/MovedAttributed/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/MovedAttributed/ExtendedClose, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/MovedAttributed/ReplacedTraded, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Added/Executed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Added/Hidden, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Added/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Added/ExtendedClose, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Added/ReplacedTraded, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/AddedAttributed/Executed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/AddedAttributed/Hidden, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/AddedAttributed/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/AddedAttributed/ExtendedClose, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
+// Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/AddedAttributed/ReplacedTraded, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Unshown/Executed, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Unshown/Hidden, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
 // Not taken: OuchReplaceOrder/Admitted/Replaced/Traded/Dead/Unshown/DiscretionTaken, Admit:Admitted is one of the hop's outcomes stating no condition, and not the one the order the client enters takes.
@@ -2466,22 +2490,30 @@ struct Runner {
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Replaced/Replaced, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Replaced/Away, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Replaced/Moved, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Replaced/MovedAttributed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Replaced/Added, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Replaced/AddedAttributed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Replaced/Unshown, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Dead/Replaced, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Dead/Away, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Dead/Moved, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Dead/MovedAttributed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Dead/Added, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Dead/AddedAttributed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Live/Dead/Unshown, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Replaced/Replaced, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Replaced/Away, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Replaced/Moved, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Replaced/MovedAttributed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Replaced/Added, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Replaced/AddedAttributed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Replaced/Unshown, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Dead/Replaced, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Dead/Away, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Dead/Moved, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Dead/MovedAttributed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Dead/Added, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Dead/AddedAttributed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Rested/Dead/Dead/Unshown, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Replaced/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Replaced/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
@@ -2513,6 +2545,16 @@ struct Runner {
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Moved/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Moved/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Moved/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Partial/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Partial/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Filled/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Filled/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/MovedAttributed/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Added/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Added/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Added/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
@@ -2523,6 +2565,16 @@ struct Runner {
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Added/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Added/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Added/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Partial/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Partial/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Filled/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Filled/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/AddedAttributed/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Unshown/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Unshown/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Replaced/Unshown/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
@@ -2563,6 +2615,16 @@ struct Runner {
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Moved/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Moved/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Moved/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Partial/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Partial/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Filled/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Filled/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/MovedAttributed/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Added/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Added/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Added/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
@@ -2573,6 +2635,16 @@ struct Runner {
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Added/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Added/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Added/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Partial/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Partial/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Filled/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Filled/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/AddedAttributed/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Unshown/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Unshown/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Live/Dead/Unshown/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
@@ -2613,6 +2685,16 @@ struct Runner {
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Moved/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Moved/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Moved/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Partial/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Partial/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Filled/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Filled/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/MovedAttributed/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Added/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Added/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Added/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
@@ -2623,6 +2705,16 @@ struct Runner {
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Added/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Added/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Added/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Partial/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Partial/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Filled/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Filled/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/AddedAttributed/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Unshown/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Unshown/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Replaced/Unshown/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
@@ -2663,6 +2755,16 @@ struct Runner {
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Moved/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Moved/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Moved/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Partial/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Partial/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Filled/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Filled/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/MovedAttributed/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Added/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Added/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Added/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
@@ -2673,6 +2775,16 @@ struct Runner {
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Added/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Added/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Added/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Partial/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Partial/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Filled/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Filled/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Filled/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Filled/ExtendedClose, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
+// Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/AddedAttributed/Filled/ReplacedTraded, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Unshown/Partial/Executed, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Unshown/Partial/Hidden, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
 // Not taken: FixReplace/Admitted/Admitted/Replaced/Traded/Dead/Dead/Unshown/Partial/DiscretionTaken, it enters on Nasdaq.NsmEquities.OrderEntry.Fix.v4.2, which is not the venue's first order entry, Ouch.
@@ -2756,10 +2868,14 @@ struct Runner {
 // Not taken: Uncross/Crossed/Offset/Partial/Unshown, it enters on an event of the venue's, not at its edge.
 // Not taken: Uncross/Crossed/Offset/Filled/Crossed, it enters on an event of the venue's, not at its edge.
 // Not taken: Uncross/Crossed/Offset/Filled/Unshown, it enters on an event of the venue's, not at its edge.
-// Not taken: Uncross/Crossed/PriceTested/Partial/Crossed, it enters on an event of the venue's, not at its edge.
-// Not taken: Uncross/Crossed/PriceTested/Partial/Unshown, it enters on an event of the venue's, not at its edge.
-// Not taken: Uncross/Crossed/PriceTested/Filled/Crossed, it enters on an event of the venue's, not at its edge.
-// Not taken: Uncross/Crossed/PriceTested/Filled/Unshown, it enters on an event of the venue's, not at its edge.
+// Not taken: Uncross/Crossed/PriceTested/Partial/Crossed/Restricted, it enters on an event of the venue's, not at its edge.
+// Not taken: Uncross/Crossed/PriceTested/Partial/Crossed/Continued, it enters on an event of the venue's, not at its edge.
+// Not taken: Uncross/Crossed/PriceTested/Partial/Unshown/Restricted, it enters on an event of the venue's, not at its edge.
+// Not taken: Uncross/Crossed/PriceTested/Partial/Unshown/Continued, it enters on an event of the venue's, not at its edge.
+// Not taken: Uncross/Crossed/PriceTested/Filled/Crossed/Restricted, it enters on an event of the venue's, not at its edge.
+// Not taken: Uncross/Crossed/PriceTested/Filled/Crossed/Continued, it enters on an event of the venue's, not at its edge.
+// Not taken: Uncross/Crossed/PriceTested/Filled/Unshown/Restricted, it enters on an event of the venue's, not at its edge.
+// Not taken: Uncross/Crossed/PriceTested/Filled/Unshown/Continued, it enters on an event of the venue's, not at its edge.
 // Not taken: Uncross/Crossed/Whole/Partial/Crossed, it enters on an event of the venue's, not at its edge.
 // Not taken: Uncross/Crossed/Whole/Partial/Unshown, it enters on an event of the venue's, not at its edge.
 // Not taken: Uncross/Crossed/Whole/Filled/Crossed, it enters on an event of the venue's, not at its edge.
@@ -2892,4 +3008,6 @@ struct Runner {
 // Not taken: AdjustSchedule/Refused/UnknownChange, it enters on Nasdaq.NsmEquities.Supervisor.Ipc.v2026, which is not the venue's first order entry, Ouch.
 // Not taken: AdjustSchedule/Refused/Malformed, it enters on Nasdaq.NsmEquities.Supervisor.Ipc.v2026, which is not the venue's first order entry, Ouch.
 // Not taken: ListInstrument, it enters on an event of the venue's, not at its edge.
+// Not taken: KeepRestriction, it enters on an event of the venue's, not at its edge.
+// Not taken: ContinueRestriction, it enters on an event of the venue's, not at its edge.
 

@@ -220,6 +220,29 @@ inline char port_default(char stated, char standing, std::string_view username, 
     return declared.front();
 }
 
+// The firm a client's port is tied to, as the venue declares its participants: none where it declares none.
+inline std::string_view port_firm(std::string_view username) {
+    if (username == "MAKER1") return "MKR1";
+    if (username == "TAKER1") return "TKR1";
+    if (username == "ASKER1") return "ASK1";
+    if (username == "MAKER2") return "MKR2";
+    if (username == "TAKER2") return "TKR2";
+    if (username == "FIXMKR") return "FIXM";
+    if (username == "FIXTKR") return "FIXT";
+    if (username == "DEFLT1") return "DFL1";
+    if (username == "DEFLT2") return "DFL2";
+    return {};
+}
+
+// An option of text an order carries, its bytes as text; what one carrying none, or a blank, is read as where not.
+inline std::string carried_text(const std::string& options, std::uint8_t tag, std::size_t size, std::string_view absent) {
+    const auto held = option(reinterpret_cast<const std::byte*>(options.data()), reinterpret_cast<const std::byte*>(options.data()) + options.size(), tag, size);
+    std::string text;
+    if (held) { for (std::size_t at = size; at > 0; --at) text.push_back(static_cast<char>((*held >> (8 * (at - 1))) & 0xff)); }
+    if (text.find_first_not_of(' ') == std::string::npos) text = std::string(absent.substr(0, size));
+    return text;
+}
+
 // An order the gateway admitted: its id, the client's reference to it, the shares still open,
 // and the Account that owns it - its port's, whichever connection entered it.
 struct Order {
@@ -296,7 +319,7 @@ inline ipc_ns::new_order_message to_ouch_enter_order(const protocol::enter_order
     out.self_match_strategy.set(static_cast<value_of<decltype(out.self_match_strategy)>>([](char value) { switch (value) { case 'Y': return 'D'; case 'D': return 'D'; case 'O': return 'O'; case 'W': return 'W'; case 'R': return 'R'; case 'y': return 'D'; case 'd': return 'D'; case 'o': return 'O'; case 'w': return 'W'; case 'r': return 'R'; case 'Z': return 'D'; case 'E': return 'D'; case 'P': return 'O'; case 'X': return 'W'; case 'S': return 'R'; case '0': return 'D'; case '1': return 'D'; case '2': return 'O'; case '4': return 'W'; case '5': return 'R'; case '*': return 'N'; default: return value; } }(static_cast<char>(port_default(static_cast<char>(option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 29, 1).value_or(static_cast<std::uint64_t>('\0'))), '*', order.port, "Strategy")))));
     out.self_match_level.set(static_cast<value_of<decltype(out.self_match_level)>>([](char value) { switch (value) { case 'Y': return 'F'; case 'D': return 'F'; case 'O': return 'F'; case 'W': return 'F'; case 'R': return 'F'; case 'y': return 'O'; case 'd': return 'O'; case 'o': return 'O'; case 'w': return 'O'; case 'r': return 'O'; case 'Z': return 'A'; case 'E': return 'A'; case 'P': return 'A'; case 'X': return 'A'; case 'S': return 'A'; case '0': return 'M'; case '1': return 'M'; case '2': return 'M'; case '4': return 'M'; case '5': return 'M'; case '*': return 'N'; default: return value; } }(static_cast<char>(port_default(static_cast<char>(option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 29, 1).value_or(static_cast<std::uint64_t>('\0'))), '*', order.port, "Strategy")))));
     out.aiq_strategy.set(static_cast<value_of<decltype(out.aiq_strategy)>>(static_cast<char>(port_default(static_cast<char>(option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 29, 1).value_or(static_cast<std::uint64_t>('\0'))), '*', order.port, "Strategy"))));
-    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::optional<std::uint64_t> held = option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 30, 2); mix(held ? std::to_string(*held) : std::string{}); } return key == 0 ? 1 : key; }()));
+    out.self_match_group.set(static_cast<value_of<decltype(out.self_match_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::optional<std::uint64_t> held = option(m.tail_begin(), m.tail_begin() + arrived(m, m.fields.appendage_length.get().value()), 30, 2); mix(std::to_string(held.value_or(8224ull))); } return key == 0 ? 1 : key; }()));
     out.self_match_mpid.set(static_cast<value_of<decltype(out.self_match_mpid)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Mpid"); if (text.empty()) return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.self_match_organization.set(static_cast<value_of<decltype(out.self_match_organization)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Organization"); if (text.empty()) return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.self_match_affiliate.set(static_cast<value_of<decltype(out.self_match_affiliate)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const std::string_view text = port_self_match(order.port, "Affiliate"); if (text.empty()) return 0; mix(text); } return key == 0 ? 1 : key; }()));
@@ -2201,7 +2224,8 @@ private:
             rejects_opening = rejecting_opening(username);   // its port's choice for a late order for the Opening Cross beyond its reference prices
             const auto refused = gateway.login(username, password);
             if (!refused) { risk = &gateway.risks_[std::string(username)]; risk->username = std::string(username); risk->controls = controls; }   // what the gateway holds of the client, kept the day across its connections
-            if (!refused) firm = std::string(username);   // no firm is registered for an account: its username stands in for one
+            if (!refused) firm = std::string(port_firm(username));   // the firm its port is tied to
+            if (!refused && firm.empty()) firm = std::string(username);   // none declared: its username stands in for one
             return refused;
         }
         void message(std::string_view packet) { gateway.message(index, packet); }
@@ -2438,7 +2462,7 @@ private:
                 else last = static_cast<std::uint64_t>(m.fields.user_ref_num.get().value());
                 respond(to_ouch_mass_canceled(m, Order{ 0, static_cast<std::uint64_t>(m.fields.user_ref_num.get().value()), 0, account_ }), echoed(appendage(m, packet), { 27, 24, 28 }, { 28 }));
                 std::vector<std::uint64_t> taken;   // found first: an order the engine answers at once may close as it is handed over
-                for (const auto& [id, order] : orders_) if ((std::string_view(m.fields.symbol.get().value()).find_first_not_of(' ') == std::string_view::npos || std::string_view(m.fields.symbol.get().value()) == std::string_view(order.entered.symbol.get().value())) && (!option(m.tail_begin(), m.tail_begin() + appendage(m, packet).size(), 27, 1) || static_cast<char>(*option(m.tail_begin(), m.tail_begin() + appendage(m, packet).size(), 27, 1)) == static_cast<char>(order.entered.side.get().value())) && (!option(m.tail_begin(), m.tail_begin() + appendage(m, packet).size(), 24, 2) || *option(m.tail_begin(), m.tail_begin() + appendage(m, packet).size(), 24, 2) == option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 24, 2).value_or(0))) taken.push_back(id);
+                for (const auto& [id, order] : orders_) if ((std::string_view(m.fields.symbol.get().value()).find_first_not_of(' ') == std::string_view::npos || std::string_view(m.fields.symbol.get().value()) == std::string_view(order.entered.symbol.get().value())) && (std::string_view(m.fields.firm.get().value()).find_first_not_of(' ') == std::string_view::npos || std::string_view(m.fields.firm.get().value()) == carried_text(order.options, 2, 4, order.firm)) && (!option(m.tail_begin(), m.tail_begin() + appendage(m, packet).size(), 27, 1) || static_cast<char>(*option(m.tail_begin(), m.tail_begin() + appendage(m, packet).size(), 27, 1)) == static_cast<char>(order.entered.side.get().value())) && (!option(m.tail_begin(), m.tail_begin() + appendage(m, packet).size(), 24, 2) || *option(m.tail_begin(), m.tail_begin() + appendage(m, packet).size(), 24, 2) == option(reinterpret_cast<const std::byte*>(order.options.data()), reinterpret_cast<const std::byte*>(order.options.data()) + order.options.size(), 24, 2).value_or(0))) taken.push_back(id);
                 for (const auto id : taken) {
                     const auto held = orders_.find(id);
                     if (held == orders_.end()) continue;

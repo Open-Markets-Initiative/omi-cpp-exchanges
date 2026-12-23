@@ -260,6 +260,19 @@ struct Runner {
                 }
                 deepplus.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // DeepPlus keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                const auto deepplus_booked_1 = deepplus_book.order_execute(static_cast<sim::deepplus::book::OrderId>(y.order_id.get().value()), static_cast<sim::deepplus::book::Quantity>(y.quantity.get().value()));
+                deepplus_book.top(sim::deepplus::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (static_cast<char>(y.display.get().value()) == 'Y' && deepplus_booked_1.reported) {
+                    auto deepplus_order_reduced = sim::to_deepplus_order_reduced(y, deepplus_numbers, deepplus_booked_1);
+                    deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                    sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                    sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                }
+                deepplus.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::trade_broken_message& x) {
                 // trade_broken_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
@@ -279,13 +292,24 @@ struct Runner {
             },
             [&](const sim::ipc_ns::price_test_message& r) {
                 // price_test_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
-                auto deepplus_short_sale_price_test_triggered = sim::to_deepplus_short_sale_price_test_triggered(r);
-                deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
-                sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
-                sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                    auto deepplus_short_sale_price_test_triggered = sim::to_deepplus_short_sale_price_test_triggered(r);
+                    deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                    sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                    sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                }
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                    auto deepplus_short_sale_price_test_continued = sim::to_deepplus_short_sale_price_test_continued(r);
+                    deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_continued), sizeof deepplus_short_sale_price_test_continued);
+                    sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_continued), sizeof deepplus_short_sale_price_test_continued);
+                    sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_continued), sizeof deepplus_short_sale_price_test_continued);
+                }
                 deepplus.flush();
             },
-            [&](const sim::ipc_ns::instrument_message& l) { deepplus_listed.on_instrument(l); });
+            [&](const sim::ipc_ns::instrument_message& l) { deepplus_listed.on_instrument(l); },
+            [](const sim::ipc_ns::exchange_state_start_message&) {},
+            [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+            [](const sim::ipc_ns::exchange_state_end_message&) {});
 
         std::printf("iex-deepplus: publishing to %s:%u\n", cfg.deepplus_feed.host.c_str(), (unsigned)cfg.deepplus_feed.port);
 

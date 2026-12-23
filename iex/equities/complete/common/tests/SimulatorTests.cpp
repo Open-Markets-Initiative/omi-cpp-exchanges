@@ -56,6 +56,7 @@
 #include "internal/matchingengine-ipc/v2026/structs/CancelOrderMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/OrderRestedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderReducedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/TradeMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/BreakTradeMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/AdjustScheduleMessage.hpp"
@@ -74,6 +75,10 @@
 #include "internal/matchingengine-ipc/v2026/structs/OrderReplacedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/ClockMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/InstrumentMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ExchangeStateAskedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ExchangeStateStartMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ExchangeStateRestrictionMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/ExchangeStateEndMessage.hpp"
 #include "protocols/ipc/IpcBus.hpp"
 
 using namespace iexequities::order_entry;
@@ -237,6 +242,11 @@ namespace {
 // A field written as its type holds it.
 template <typename Field, typename Value>
 void started_put(Field& field, Value value) { field.set(static_cast<std::remove_cvref_t<decltype(field.get().value())>>(value)); }
+// What a connection is sent, appended as it is written.
+struct started_received {
+    std::string* into;
+    void operator()(const char* bytes, std::size_t length) const { into->append(bytes, length); }
+};
 }
 
 // DeepSnap: one message of each kind its snapshot keeps the latest of - security_directory_message, system_event_message, trading_status_message, security_event_message, operational_halt_status_message, short_sale_price_test_status_message, official_price_message, retail_liquidity_indicator_message -
@@ -325,6 +335,31 @@ BOOST_AUTO_TEST_CASE(VerifyDeepSnapRefusesWhatItDoesNotServe) {
     refused(ask(service.stream(), service.seen() + 1, true), 'R');
 }
 
+// DeepSnap: a request sent while the one before it is served is refused 'E', and the one before served still.
+BOOST_AUTO_TEST_CASE(VerifyDeepSnapRefusesARequestWhileAnotherIsServed) {
+    std::string received;
+    sim::replay::deepsnap::Server<started_received> service("");
+    { const ::iex::iexequities::deep::iextp::v1_08::security_directory_message message{}; service.on_message(reinterpret_cast<const char*>(&message), sizeof message); }
+    const auto session = service.connect(started_received{ &received });
+    ::iex::iexequities::deep::snap::v1_6::snapshot_request_message asking{};
+    started_put(asking.fields.session_id, service.stream());
+    // Two requests in one read: the second arrives while the first is served.
+    std::string twice(reinterpret_cast<const char*>(&asking), sizeof asking);
+    twice += twice;
+    service.on_bytes(session, twice.data(), twice.size());
+    service.pump();
+    service.disconnect(session);
+
+    BOOST_REQUIRE_GT(received.size(), 2u);
+    BOOST_CHECK_EQUAL(received[2], 'e');
+    const auto& r = *::iex::iexequities::deep::snap::v1_6::error_response_message::parse(reinterpret_cast<const std::byte*>(received.data()));
+    BOOST_CHECK_EQUAL(static_cast<long long>(r.fields.reject_reason_code.get().value()), static_cast<long long>('E'));
+    const std::size_t refused = std::size_t(static_cast<std::size_t>(::iex::iexequities::deep::snap::v1_6::message_header::parse(reinterpret_cast<const std::byte*>(received.data()))->message_length.get().value()) + 2);
+    // The first served: its Start next.
+    BOOST_REQUIRE_GT(received.size(), refused + 2u);
+    BOOST_CHECK_EQUAL(received[refused + 2], 's');
+}
+
 // TopsSnap: one message of each kind its snapshot keeps the latest of - security_directory_message, system_event_message, trading_status_message, operational_halt_status_message, short_sale_price_test_status_message, official_price_message, quote_update_message, retail_liquidity_indicator_message -
 // served as a Start saying every byte of the response, each message whole in a Data, and an End saying the last.
 BOOST_AUTO_TEST_CASE(VerifyTopsSnapServesStartDataEnd) {
@@ -411,6 +446,31 @@ BOOST_AUTO_TEST_CASE(VerifyTopsSnapRefusesWhatItDoesNotServe) {
     refused(ask(service.stream(), service.seen() + 1, true), 'R');
 }
 
+// TopsSnap: a request sent while the one before it is served is refused 'E', and the one before served still.
+BOOST_AUTO_TEST_CASE(VerifyTopsSnapRefusesARequestWhileAnotherIsServed) {
+    std::string received;
+    sim::replay::topssnap::Server<started_received> service("");
+    { const ::iex::iexequities::tops::iextp::v1_66::security_directory_message message{}; service.on_message(reinterpret_cast<const char*>(&message), sizeof message); }
+    const auto session = service.connect(started_received{ &received });
+    ::iex::iexequities::tops::snap::v1_6::snapshot_request_message asking{};
+    started_put(asking.fields.session_id, service.stream());
+    // Two requests in one read: the second arrives while the first is served.
+    std::string twice(reinterpret_cast<const char*>(&asking), sizeof asking);
+    twice += twice;
+    service.on_bytes(session, twice.data(), twice.size());
+    service.pump();
+    service.disconnect(session);
+
+    BOOST_REQUIRE_GT(received.size(), 2u);
+    BOOST_CHECK_EQUAL(received[2], 'e');
+    const auto& r = *::iex::iexequities::tops::snap::v1_6::error_response_message::parse(reinterpret_cast<const std::byte*>(received.data()));
+    BOOST_CHECK_EQUAL(static_cast<long long>(r.fields.reject_reason_code.get().value()), static_cast<long long>('E'));
+    const std::size_t refused = std::size_t(static_cast<std::size_t>(::iex::iexequities::tops::snap::v1_6::message_header::parse(reinterpret_cast<const std::byte*>(received.data()))->message_length.get().value()) + 2);
+    // The first served: its Start next.
+    BOOST_REQUIRE_GT(received.size(), refused + 2u);
+    BOOST_CHECK_EQUAL(received[refused + 2], 's');
+}
+
 // DeepPlusSnap: one message of each kind its snapshot keeps the latest of - security_directory_message, system_event_message, trading_status_message, security_event_message, operational_halt_status_message, short_sale_price_test_status_message, retail_liquidity_indicator_message -
 // served as a Start saying every byte of the response, each message whole in a Data, and an End saying the last.
 BOOST_AUTO_TEST_CASE(VerifyDeepPlusSnapServesStartDataEnd) {
@@ -494,6 +554,31 @@ BOOST_AUTO_TEST_CASE(VerifyDeepPlusSnapRefusesWhatItDoesNotServe) {
     refused(ask(service.stream(), 0, false), 'U');
     refused(ask(service.stream() + 1, 0, true), 'S');
     refused(ask(service.stream(), service.seen() + 1, true), 'R');
+}
+
+// DeepPlusSnap: a request sent while the one before it is served is refused 'E', and the one before served still.
+BOOST_AUTO_TEST_CASE(VerifyDeepPlusSnapRefusesARequestWhileAnotherIsServed) {
+    std::string received;
+    sim::replay::deepplussnap::Server<started_received> service("");
+    { const ::iex::iexequities::deepplus::iextp::v1_05::security_directory_message message{}; service.on_message(reinterpret_cast<const char*>(&message), sizeof message); }
+    const auto session = service.connect(started_received{ &received });
+    ::iex::iexequities::deepplus::snap::v1_06::snapshot_request_message asking{};
+    started_put(asking.fields.session_id, service.stream());
+    // Two requests in one read: the second arrives while the first is served.
+    std::string twice(reinterpret_cast<const char*>(&asking), sizeof asking);
+    twice += twice;
+    service.on_bytes(session, twice.data(), twice.size());
+    service.pump();
+    service.disconnect(session);
+
+    BOOST_REQUIRE_GT(received.size(), 2u);
+    BOOST_CHECK_EQUAL(received[2], 'e');
+    const auto& r = *::iex::iexequities::deepplus::snap::v1_06::error_response_message::parse(reinterpret_cast<const std::byte*>(received.data()));
+    BOOST_CHECK_EQUAL(static_cast<long long>(r.fields.reject_reason_code.get().value()), static_cast<long long>('E'));
+    const std::size_t refused = std::size_t(static_cast<std::size_t>(::iex::iexequities::deepplus::snap::v1_06::message_header::parse(reinterpret_cast<const std::byte*>(received.data()))->message_length.get().value()) + 2);
+    // The first served: its Start next.
+    BOOST_REQUIRE_GT(received.size(), refused + 2u);
+    BOOST_CHECK_EQUAL(received[refused + 2], 's');
 }
 
 // --- Retransmissions: the runs of a feed's messages a client asks for, sent again in the feed's packets ---
@@ -1034,7 +1119,7 @@ BOOST_AUTO_TEST_CASE(VerifyDeepPlusGapFillClosesWhenNothingIsAsked) {
 }
 
 // An operator's Halt for T1 of every day is asked about as the schedule asks about its own: after 0 s, then every 1 s;
-// its Resume of every day asks no more.
+// its End of every day asks no more.
 BOOST_AUTO_TEST_CASE(VerifyOperatorChangeIsAskedAboutAsScheduled) {
     std::size_t asked = 0;   // the Imbalance Requests the schedule has put in order
     auto emit = [&](const char* b, std::size_t n) { if (n > 2 && b[2] == static_cast<char>(sim::IpcType::ImbalanceRequest)) ++asked; };
@@ -1057,7 +1142,7 @@ BOOST_AUTO_TEST_CASE(VerifyOperatorChangeIsAskedAboutAsScheduled) {
     BOOST_CHECK_EQUAL(until(1100), 2 * each);
     BOOST_CHECK_EQUAL(until(2100), 3 * each);
 
-    day.make(sim::requested(sim::PhaseChange::Resume), "", "");
+    day.make(sim::requested(sim::PhaseChange::End), "", "");
     BOOST_CHECK_EQUAL(until(5100), 3 * each);   // asked no more
 }
 
@@ -1224,6 +1309,13 @@ BOOST_AUTO_TEST_CASE(ipc_order_canceled_message_compiles_and_parses) {
     BOOST_CHECK(sizeof m > 0u);
 }
 
+BOOST_AUTO_TEST_CASE(ipc_order_reduced_message_compiles_and_parses) {
+    ipc_ns::order_reduced_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::order_reduced_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
 BOOST_AUTO_TEST_CASE(ipc_trade_message_compiles_and_parses) {
     ipc_ns::trade_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
@@ -1347,6 +1439,34 @@ BOOST_AUTO_TEST_CASE(ipc_instrument_message_compiles_and_parses) {
     ipc_ns::instrument_message m{};
     auto* buffer = reinterpret_cast<std::byte*>(&m);
     BOOST_CHECK(ipc_ns::instrument_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_exchange_state_asked_message_compiles_and_parses) {
+    ipc_ns::exchange_state_asked_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::exchange_state_asked_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_exchange_state_start_message_compiles_and_parses) {
+    ipc_ns::exchange_state_start_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::exchange_state_start_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_exchange_state_restriction_message_compiles_and_parses) {
+    ipc_ns::exchange_state_restriction_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::exchange_state_restriction_message::parse(buffer) == &m);
+    BOOST_CHECK(sizeof m > 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ipc_exchange_state_end_message_compiles_and_parses) {
+    ipc_ns::exchange_state_end_message m{};
+    auto* buffer = reinterpret_cast<std::byte*>(&m);
+    BOOST_CHECK(ipc_ns::exchange_state_end_message::parse(buffer) == &m);
     BOOST_CHECK(sizeof m > 0u);
 }
 

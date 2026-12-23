@@ -70,6 +70,11 @@ struct Runner {
         gatewaynnfdirect.allow("10014", "suspend1");
         gatewaynnfdirect.allow("10015", "client01");
         gatewaynnfdirect.allow("10016", "debar001");
+        gatewaynnfdirect.allow("10021", "corpmgr1");
+        gatewaynnfdirect.allow("10022", "branch01");
+        gatewaynnfdirect.allow("10023", "dealer01");
+        gatewaynnfdirect.allow("10024", "dealer02");
+        gatewaynnfdirect.allow("10031", "openval1");
         // The boxes it admits: what each signs on with, and the keys its connection is sealed with.
         gatewaynnfdirect.allow_box(1001u, "12345", "SESSKEY1", "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "a0a1a2a3a4a5a6a7", 1LL, "b0b1b2b3b4b5b6b7b8b9babb");
         // Served, it numbers orders from those it keeps: the book a venue started again carries on

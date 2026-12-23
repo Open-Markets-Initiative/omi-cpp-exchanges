@@ -20,6 +20,7 @@ digraph iex {
     engine [label = "engine\nmatching IexListed, NonIexListed"];
     sequencer [label = "sequencer\nsequencer, scheduler"];
     store [label = "store\ninstrument store"];
+    exchangestate [label = "exchangestate\nexchange state"];
     operations [label = "operations\nmarket operations"];
     listing [label = "listing\nlisting market"];
     tops [label = "tops\nfeed"];
@@ -64,4 +65,7 @@ digraph iex {
     deep -> deepgapfill [label = "Deep IexTp v1.08 ring"];
     tops -> topsgapfill [label = "Tops IexTp v1.66 ring"];
     deepplus -> deepplusgapfill [label = "DeepPlus IexTp v1.05 ring"];
+    sequencer -> exchangestate [label = "MatchingEngine Ipc v2026 ring"];
+    engine -> exchangestate [label = "MatchingEngine Ipc v2026 ring"];
+    exchangestate -> sequencer [label = "MatchingEngine Ipc v2026 ring"];
 }

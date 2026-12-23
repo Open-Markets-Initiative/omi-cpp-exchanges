@@ -92,14 +92,17 @@ public:
     // The instrument store's link is the first it is handed, and it reads that link alone until it has put
     // every instrument the store lists for its engine in order - as many as each of them says, none known
     // before the first: nothing else reaches the engine before them, whichever component came up first.
-    template <typename Listed, typename... Inbound>
-    bool step(Listed& listed, Inbound&... inbound) {
+    template <typename Listed, typename ExchangeStateLink, typename... Inbound>
+    bool step(Listed& listed, ExchangeStateLink& exchange_state, Inbound&... inbound) {
         if (listing_ == 0 || listed_ < listing_) {
             if (!take(listed)) return false;
             ++listed_;
             return true;
         }
-        return each(listed, inbound...);
+        if (!exchange_state_in_) {
+            return take(exchange_state);
+        }
+        return each(listed, exchange_state, inbound...);
     }
 
     // Every link in turn, once every instrument is in order.
@@ -151,7 +154,14 @@ private:
             schedule_.make(made->change, made->reason, made->instrument);
             making_ = false;
         }
+        if (exchange_state_in_ && sim::exchange_state::is_exchange_state(message)) {
+            std::printf("EXCHANGE STATE said again after one was in: left out\n");
+            return;
+        }
         frame_.assign(message.data(), message.size());
+        if (frame_.size() > 2 && frame_[2] == IpcType::ExchangeStateEnd) {
+            exchange_state_in_ = true;
+        }
         if (frame_.size() >= 3 + sizeof(ipc_ns::instrument_message) && frame_[2] == IpcType::Instrument) {
             listing_ = static_cast<std::size_t>(ipc_ns::instrument_message::parse(reinterpret_cast<std::byte*>(frame_.data()) + 3)->listed.get().value());
         }
@@ -170,6 +180,7 @@ private:
     std::uint64_t sequence_ = 0;   // the last place it gave
     std::size_t   listing_ = 0;    // the instruments the store lists for its engine, as its messages say: none known before the first
     std::size_t   listed_ = 0;     // how many of them it has put in order
+    bool          exchange_state_in_ = false;   // the exchange state's end is in order: what it carried is in
     Scheduling    schedule_;       // the venue's schedule, put in order as it comes due
     Asks          asks_;           // what the startup run asks of it, made on the next pass
     std::function<void()> start_;  // a served schedule's start, made once every instrument is in order

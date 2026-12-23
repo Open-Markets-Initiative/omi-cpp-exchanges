@@ -1,0 +1,411 @@
+// Cme Globex Complete — the venue's components and the links between them.
+//
+// Generated from the exchange's own declaration, so it cannot disagree with what was
+// built. Render it with:  dot -Tsvg topology.dot -o topology.svg
+
+digraph cme {
+    rankdir = LR;
+    graph [fontname = "Helvetica", bgcolor = "transparent", splines = true, newrank = true];
+    node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
+    edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
+
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
+
+    // The components, each its own process in the separated versions and its own thread in the single binary.
+    subgraph cluster_entry {
+        label = "entry";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        gateway64 [label = "gateway64\norder entry"];
+        gateway54 [label = "gateway54\norder entry"];
+        gateway50 [label = "gateway50\norder entry"];
+        gateway82 [label = "gateway82\norder entry"];
+        gateway52 [label = "gateway52\norder entry"];
+        gateway56 [label = "gateway56\norder entry"];
+        gateway58 [label = "gateway58\norder entry"];
+        gateway60 [label = "gateway60\norder entry"];
+        gateway61 [label = "gateway61\norder entry"];
+        gateway62 [label = "gateway62\norder entry"];
+        gateway68 [label = "gateway68\norder entry"];
+        gateway70 [label = "gateway70\norder entry"];
+        gateway71 [label = "gateway71\norder entry"];
+        gateway72 [label = "gateway72\norder entry"];
+        gateway74 [label = "gateway74\norder entry"];
+        gateway76 [label = "gateway76\norder entry"];
+        gateway78 [label = "gateway78\norder entry"];
+        gateway80 [label = "gateway80\norder entry"];
+        gateway84 [label = "gateway84\norder entry"];
+        gateway88 [label = "gateway88\norder entry"];
+        gateway90 [label = "gateway90\norder entry"];
+        gatewayconvenience [label = "gatewayconvenience\norder entry"];
+    }
+    subgraph cluster_matching64 {
+        label = "matching64";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board64 [label = "Market Segment 64\nmatching"];
+        sequencer64 [label = "64\nSequencer"];
+    }
+    subgraph cluster_matching54 {
+        label = "matching54";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board54 [label = "Market Segment 54\nmatching"];
+        sequencer54 [label = "54\nSequencer"];
+    }
+    subgraph cluster_matching50 {
+        label = "matching50";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board50 [label = "Market Segment 50\nmatching"];
+        sequencer50 [label = "50\nSequencer"];
+    }
+    subgraph cluster_matching82 {
+        label = "matching82";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board82 [label = "Market Segment 82\nmatching"];
+        sequencer82 [label = "82\nSequencer"];
+    }
+    subgraph cluster_matching52 {
+        label = "matching52";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board52 [label = "Market Segment 52\nmatching"];
+        sequencer52 [label = "52\nSequencer"];
+    }
+    subgraph cluster_matching56 {
+        label = "matching56";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board56 [label = "Market Segment 56\nmatching"];
+        sequencer56 [label = "56\nSequencer"];
+    }
+    subgraph cluster_matching58 {
+        label = "matching58";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board58 [label = "Market Segment 58\nmatching"];
+        sequencer58 [label = "58\nSequencer"];
+    }
+    subgraph cluster_matching60 {
+        label = "matching60";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board60 [label = "Market Segment 60\nmatching"];
+        sequencer60 [label = "60\nSequencer"];
+    }
+    subgraph cluster_matching61 {
+        label = "matching61";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board61 [label = "Market Segment 61\nmatching"];
+        sequencer61 [label = "61\nSequencer"];
+    }
+    subgraph cluster_matching62 {
+        label = "matching62";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board62 [label = "Market Segment 62\nmatching"];
+        sequencer62 [label = "62\nSequencer"];
+    }
+    subgraph cluster_matching68 {
+        label = "matching68";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board68 [label = "Market Segment 68\nmatching"];
+        sequencer68 [label = "68\nSequencer"];
+    }
+    subgraph cluster_matching70 {
+        label = "matching70";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board70 [label = "Market Segment 70\nmatching"];
+        sequencer70 [label = "70\nSequencer"];
+    }
+    subgraph cluster_matching71 {
+        label = "matching71";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board71 [label = "Market Segment 71\nmatching"];
+        sequencer71 [label = "71\nSequencer"];
+    }
+    subgraph cluster_matching72 {
+        label = "matching72";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board72 [label = "Market Segment 72\nmatching"];
+        sequencer72 [label = "72\nSequencer"];
+    }
+    subgraph cluster_matching74 {
+        label = "matching74";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board74 [label = "Market Segment 74\nmatching"];
+        sequencer74 [label = "74\nSequencer"];
+    }
+    subgraph cluster_matching76 {
+        label = "matching76";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board76 [label = "Market Segment 76\nmatching"];
+        sequencer76 [label = "76\nSequencer"];
+    }
+    subgraph cluster_matching78 {
+        label = "matching78";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board78 [label = "Market Segment 78\nmatching"];
+        sequencer78 [label = "78\nSequencer"];
+    }
+    subgraph cluster_matching80 {
+        label = "matching80";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board80 [label = "Market Segment 80\nmatching"];
+        sequencer80 [label = "80\nSequencer"];
+    }
+    subgraph cluster_matching84 {
+        label = "matching84";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board84 [label = "Market Segment 84\nmatching"];
+        sequencer84 [label = "84\nSequencer"];
+    }
+    subgraph cluster_matching88 {
+        label = "matching88";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board88 [label = "Market Segment 88\nmatching"];
+        sequencer88 [label = "88\nSequencer"];
+    }
+    subgraph cluster_matching90 {
+        label = "matching90";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        board90 [label = "Market Segment 90\nmatching"];
+        sequencer90 [label = "90\nSequencer"];
+    }
+    subgraph cluster_scheduler {
+        label = "scheduler";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        scheduler [label = "scheduler\ntrading day"];
+    }
+    subgraph cluster_data {
+        label = "data";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        equity [label = "equity\nfeed"];
+        equityoptions [label = "equityoptions\nfeed"];
+        rates [label = "rates\nfeed"];
+        rateoptions [label = "rateoptions\nfeed"];
+        fxfutures [label = "fxfutures\nfeed"];
+        commodityfutures [label = "commodityfutures\nfeed"];
+        equityfutures318 [label = "equityfutures318\nfeed"];
+        equityoptions319 [label = "equityoptions319\nfeed"];
+        fxoptions [label = "fxoptions\nfeed"];
+        channel324 [label = "channel324\nfeed"];
+        eventbasedcontracts [label = "eventbasedcontracts\nfeed"];
+        eventcontractsii [label = "eventcontractsii\nfeed"];
+        cbotcommodityfutures [label = "cbotcommodityfutures\nfeed"];
+        cbotcommodityoptions [label = "cbotcommodityoptions\nfeed"];
+        cbotinterestratefutures [label = "cbotinterestratefutures\nfeed"];
+        cbotinterestrateoptions [label = "cbotinterestrateoptions\nfeed"];
+        cbotinterestratefuturesii [label = "cbotinterestratefuturesii\nfeed"];
+        channel352 [label = "channel352\nfeed"];
+        channel353 [label = "channel353\nfeed"];
+        comexoptions [label = "comexoptions\nfeed"];
+        nymexcrudeandcruderefinedfutures [label = "nymexcrudeandcruderefinedfutures\nfeed"];
+        nymexcrudeandcruderefinedoptions [label = "nymexcrudeandcruderefinedoptions\nfeed"];
+        nymexnatgasandothernoncrudeenergyfutures [label = "nymexnatgasandothernoncrudeenergyfutures\nfeed"];
+        bmdfutures [label = "bmdfutures\nfeed"];
+        equityoptions323 [label = "equityoptions323\nfeed"];
+        cbotequityindexfutures [label = "cbotequityindexfutures\nfeed"];
+    }
+
+    // The boards, one layer, whichever machines they are on.
+    { rank = same; board64; board54; board50; board82; board52; board56; board58; board60; board61; board62; board68; board70; board71; board72; board74; board76; board78; board80; board84; board88; board90; }
+
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gateway64 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway54 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway50 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway82 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway52 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway56 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway58 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway60 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway61 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway62 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway68 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway70 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway71 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway72 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway74 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway76 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway78 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway80 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway84 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway88 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gateway90 [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    participants -> gatewayconvenience [label = "iLink3 Sbe v8.9 Tcp", dir = both];
+    equity -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    equityoptions -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    rates -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    rateoptions -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    fxfutures -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    commodityfutures -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    equityfutures318 -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    equityoptions319 -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    fxoptions -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    channel324 -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    eventbasedcontracts -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    eventcontractsii -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    cbotcommodityfutures -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    cbotcommodityoptions -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    cbotinterestratefutures -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    cbotinterestrateoptions -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    cbotinterestratefuturesii -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    channel352 -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    channel353 -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    comexoptions -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    nymexcrudeandcruderefinedfutures -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    nymexcrudeandcruderefinedoptions -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    nymexnatgasandothernoncrudeenergyfutures -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    bmdfutures -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    equityoptions323 -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+    cbotequityindexfutures -> marketdata [label = "Mdp3 Sbe v1.13 Udp"];
+
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gateway64 -> sequencer64 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway54 -> sequencer54 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway50 -> sequencer50 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway82 -> sequencer82 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway52 -> sequencer52 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway56 -> sequencer56 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway58 -> sequencer58 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway60 -> sequencer60 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway61 -> sequencer61 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway62 -> sequencer62 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway68 -> sequencer68 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway70 -> sequencer70 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway71 -> sequencer71 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway72 -> sequencer72 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway74 -> sequencer74 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway76 -> sequencer76 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway78 -> sequencer78 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway80 -> sequencer80 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway84 -> sequencer84 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway88 -> sequencer88 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gateway90 -> sequencer90 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer64 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer54 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer50 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer82 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer52 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer56 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer58 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer60 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer61 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer62 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer68 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer70 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer71 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer72 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer74 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer76 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer78 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer80 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer84 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer88 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    gatewayconvenience -> sequencer90 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer64 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer54 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer50 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer82 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer52 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer56 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer58 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer60 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer61 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer62 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer68 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer70 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer71 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer72 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer74 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer76 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer78 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer80 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer84 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer88 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    scheduler -> sequencer90 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer64 -> board64 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer54 -> board54 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer50 -> board50 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer82 -> board82 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer52 -> board52 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer56 -> board56 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer58 -> board58 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer60 -> board60 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer61 -> board61 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer62 -> board62 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer68 -> board68 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer70 -> board70 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer71 -> board71 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer72 -> board72 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer74 -> board74 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer76 -> board76 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer78 -> board78 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer80 -> board80 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer84 -> board84 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer88 -> board88 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    sequencer90 -> board90 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board64 -> gateway64 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board64 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board54 -> gateway54 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board54 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board50 -> gateway50 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board50 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board82 -> gateway82 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board82 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board52 -> gateway52 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board52 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board56 -> gateway56 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board56 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board58 -> gateway58 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board58 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board60 -> gateway60 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board60 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board61 -> gateway61 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board61 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board62 -> gateway62 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board62 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board68 -> gateway68 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board68 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board70 -> gateway70 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board70 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board71 -> gateway71 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board71 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board72 -> gateway72 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board72 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board74 -> gateway74 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board74 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board76 -> gateway76 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board76 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board78 -> gateway78 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board78 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board80 -> gateway80 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board80 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board84 -> gateway84 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board84 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board88 -> gateway88 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board88 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board90 -> gateway90 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board90 -> gatewayconvenience [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board64 -> equity [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board54 -> equityoptions [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board82 -> rates [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board50 -> rateoptions [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board88 -> fxfutures [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board70 -> commodityfutures [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board68 -> equityfutures318 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board72 -> equityoptions319 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board52 -> fxoptions [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board62 -> channel324 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board74 -> eventbasedcontracts [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board90 -> eventcontractsii [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board70 -> cbotcommodityfutures [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board60 -> cbotcommodityoptions [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board84 -> cbotinterestratefutures [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board58 -> cbotinterestrateoptions [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board82 -> cbotinterestratefuturesii [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board71 -> channel352 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board61 -> channel353 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board76 -> comexoptions [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board80 -> nymexcrudeandcruderefinedfutures [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board56 -> nymexcrudeandcruderefinedoptions [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board78 -> nymexnatgasandothernoncrudeenergyfutures [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board60 -> bmdfutures [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board54 -> equityoptions323 [label = "MatchingEngine Ipc v1.0 Tcp"];
+    board68 -> cbotequityindexfutures [label = "MatchingEngine Ipc v1.0 Tcp"];
+}

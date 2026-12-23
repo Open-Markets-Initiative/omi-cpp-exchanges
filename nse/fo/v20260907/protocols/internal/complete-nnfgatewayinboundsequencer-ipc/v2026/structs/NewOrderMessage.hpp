@@ -13,6 +13,8 @@
 #include "../types/TriggerPrice.hpp"
 #include "../types/OwnerGroup.hpp"
 #include "../types/SelfMatchAction.hpp"
+#include "../types/Client.hpp"
+#include "../types/Member.hpp"
 
 namespace nseindia::nsefo::complete::v20260907::nnfgatewayinboundsequencer::ipc::v2026 {
 
@@ -34,6 +36,8 @@ struct new_order_message {
     ipc_complete_v20260907_nnfgatewayinboundsequencer::trigger_price trigger_price;
     ipc_complete_v20260907_nnfgatewayinboundsequencer::owner_group owner_group;
     ipc_complete_v20260907_nnfgatewayinboundsequencer::self_match_action self_match_action;
+    ipc_complete_v20260907_nnfgatewayinboundsequencer::client client;
+    ipc_complete_v20260907_nnfgatewayinboundsequencer::member member;
 
     // parse method
     static new_order_message* parse(std::byte* buffer) {
@@ -59,7 +63,9 @@ static_assert(offsetof(new_order_message, disclosed_quantity) == 42, "unexpected
 static_assert(offsetof(new_order_message, trigger_price) == 50, "unexpected offset of new_order_message::trigger_price");
 static_assert(offsetof(new_order_message, owner_group) == 58, "unexpected offset of new_order_message::owner_group");
 static_assert(offsetof(new_order_message, self_match_action) == 66, "unexpected offset of new_order_message::self_match_action");
-static_assert(sizeof(new_order_message) == 67, "unexpected sizeof new_order_message");
+static_assert(offsetof(new_order_message, client) == 67, "unexpected offset of new_order_message::client");
+static_assert(offsetof(new_order_message, member) == 77, "unexpected offset of new_order_message::member");
+static_assert(sizeof(new_order_message) == 82, "unexpected sizeof new_order_message");
 
 #pragma pack(pop)
 }

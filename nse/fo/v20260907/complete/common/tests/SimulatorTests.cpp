@@ -156,6 +156,7 @@ BOOST_AUTO_TEST_CASE(VerifyRecoveryServesTheRunAskedFor) {
     auto ask = [&](std::uint64_t stream, std::uint64_t from, std::uint64_t to, bool other) {
         watcher watched;
         std::string sent;
+        std::this_thread::sleep_for(std::chrono::milliseconds(11));   // past the least time between two connections
         auto keep = [&](const char* b, std::size_t n) { sent.assign(b, n); };
         sim::replay::recovery::mtbtrecovery::Client<decltype(keep), watcher> reader(keep, watched);
         const auto session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
@@ -201,6 +202,7 @@ BOOST_AUTO_TEST_CASE(VerifyRecoveryServesTheRunAskedFor) {
     refused(ask(service.stream(), 2, 4, true));   // a request of another kind
 
     // A connection that asks nothing is let go once 1 second(s) have passed, answered nothing.
+    std::this_thread::sleep_for(std::chrono::milliseconds(11));   // past the least time between two connections
     const auto silent = service.connect([](const char*, std::size_t) {});
     service.tick();
     BOOST_CHECK(!service.ended(silent));
@@ -233,6 +235,35 @@ BOOST_AUTO_TEST_CASE(VerifyRecoveryClientTellsNothingOfAMalformedFrame) {
     reader.on_bytes(unread.data(), unread.size());
     ::alarm(0);
     BOOST_CHECK_EQUAL(watched.told, 0);
+}
+
+// Recovery: a connection past the service's limits is let go, answered nothing.
+BOOST_AUTO_TEST_CASE(VerifyRecoveryLetsGoAConnectionPastItsLimits) {
+    sim::replay::recovery::Server<std::function<void(const char*, std::size_t)>> service("1");
+    std::vector<std::size_t> open;
+    // Two connections opened less than 10 ms apart: the second is let go.
+    open.push_back(service.connect([](const char*, std::size_t) {}));
+    const auto soon = service.connect([](const char*, std::size_t) {});
+    BOOST_CHECK(!service.ended(open.back()));
+    BOOST_CHECK(service.ended(soon));
+    service.disconnect(soon);
+    // 13 open at once are taken; one more is let go, and taken once one of them has gone.
+    while (open.size() < 13) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(11));
+        open.push_back(service.connect([](const char*, std::size_t) {}));
+        BOOST_CHECK(!service.ended(open.back()));
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(11));
+    const auto past = service.connect([](const char*, std::size_t) {});
+    BOOST_CHECK(service.ended(past));
+    service.disconnect(past);
+    service.disconnect(open.back());
+    open.pop_back();
+    std::this_thread::sleep_for(std::chrono::milliseconds(11));
+    const auto again = service.connect([](const char*, std::size_t) {});
+    BOOST_CHECK(!service.ended(again));
+    open.push_back(again);
+    for (const auto client : open) service.disconnect(client);
 }
 
 // Snapshot: the book as the Mtbt feed left it - three orders rested, one restated, one cancelled, one traded against - served as of
@@ -305,6 +336,13 @@ BOOST_AUTO_TEST_CASE(VerifySnapshotServesTheBookAsTheFeedLeftIt) {
     BOOST_CHECK_EQUAL(served.orders[3].first, 50u);
     BOOST_CHECK_EQUAL(served.orders[1].second, 10010);
     BOOST_CHECK_EQUAL(served.orders[3].second, 10000);
+
+    // An order rested after the picture was taken: asked again within 30 seconds, the service serves the picture it took.
+    rest(9, 10);
+    const auto again = ask(service.stream());
+    BOOST_CHECK_EQUAL(again.as_of, 6u);
+    BOOST_CHECK_EQUAL(again.records, 2u);
+    BOOST_CHECK(again.orders.count(9) == 0);
 
     // Another stream: refused, 'E', and nothing served.
     const auto other = ask(service.stream() + 1);
@@ -850,6 +888,133 @@ BOOST_AUTO_TEST_CASE(VerifyCancelIsAnsweredByTheNumberTheVenueGaveItsOrder) {
     BOOST_CHECK_EQUAL(gateway.open_orders(), 0u);
 }
 
+// 10021's control ActsFor lists 10023: 10023's order, named by its number, is refused to 10001, which
+// acts for no one, as another user's order is, and is cancelled for 10021, its owner told and 10021 told nothing more.
+BOOST_AUTO_TEST_CASE(VerifyAUserActsOnTheOrdersOfTheUsersItActsForAlone) {
+    std::vector<std::string> sent;
+    std::function<void(const char*, std::size_t)> to_engine;
+    auto emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<decltype(emit)> gateway(emit);
+    gateway.allow("10023", "dealer01");
+    gateway.allow("10021", "corpmgr1");
+    gateway.allow("10001", "maker001");
+
+    sim::IpcEventServer events(
+        [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
+        [](const sim::ipc_ns::order_rested_message&) {},
+        [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
+        [&](const sim::ipc_ns::order_accepted_message& a) { gateway.on_event(a); },
+        [](const sim::ipc_ns::order_eliminated_message&) {},
+        [](const sim::ipc_ns::order_refused_message&) {},
+        [](const sim::ipc_ns::phase_announced_message&) {},
+        [](const sim::ipc_ns::cross_completed_message&) {},
+        [](const sim::ipc_ns::imbalance_indicated_message&) {},
+        [](const sim::ipc_ns::order_replaced_message&) {},
+        [](const sim::ipc_ns::cancel_refused_message&) {},
+        [](const sim::ipc_ns::trade_broken_message&) {},
+        [](const sim::ipc_ns::order_triggered_message&) {},
+        [](const sim::ipc_ns::order_published_message&) {});
+    auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
+    matching::MatchingEngine engine(
+        [&](const matching::Trade& t)  { sim::emit_trade(event_emit, t); },
+        [&](const matching::Order& o) { sim::emit_rested(event_emit, o); },
+        [&](const matching::Order& o) { sim::emit_canceled(event_emit, o); },
+        [&](const matching::Order& o) { sim::emit_eliminated(event_emit, o); },
+        [&](const matching::Order& o) { sim::emit_accepted(event_emit, o); });
+    sim::IpcEngineServer ipc_server(engine);
+    to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
+
+    const auto client = gateway.connect([&](const char* b, std::size_t n) { sent.emplace_back(b, n); });
+    const auto whole = [](const auto& packet) {
+        return std::string(reinterpret_cast<const char*>(&packet), packet.header.message_length.get().value());
+    };
+    // Each answer is a whole packet: its server header, then the message the model lays out.
+    const auto answer = [&](std::size_t at) { return reinterpret_cast<const std::byte*>(sent.at(at).data()); };
+
+    // Login, presenting what this protocol's own login carries.
+    entry::sign_on_request_in_message login{};
+    login.fields.user_id.set(static_cast<std::remove_cvref_t<decltype(login.fields.user_id.get().value())>>(10023));
+    login.fields.password.set("dealer01");
+    gateway.on_bytes(client, whole(login).data(), whole(login).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 1u);
+    // The first answer is the login admitted, read by the code the model selects it on.
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->transaction_code.get().value()), static_cast<std::uint64_t>(2301));
+    // Accepted and refused ride the same packet here, so the status is what says it was admitted.
+    BOOST_REQUIRE_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->error_code.get().value_or(decltype(entry::message_header::parse(answer(0))->error_code)::null_value)), 0u);
+
+    std::vector<std::string> other_sent;
+    const auto other_client = gateway.connect([&](const char* b, std::size_t n) { other_sent.emplace_back(b, n); });
+    // Each answer is a whole packet: its server header, then the message the model lays out.
+    const auto other_answer = [&](std::size_t at) { return reinterpret_cast<const std::byte*>(other_sent.at(at).data()); };
+
+    // Login, presenting what this protocol's own login carries.
+    entry::sign_on_request_in_message other_login{};
+    other_login.fields.user_id.set(static_cast<std::remove_cvref_t<decltype(other_login.fields.user_id.get().value())>>(10001));
+    other_login.fields.password.set("maker001");
+    gateway.on_bytes(other_client, whole(other_login).data(), whole(other_login).size());
+    BOOST_REQUIRE_EQUAL(other_sent.size(), 1u);
+    // The first answer is the login admitted, read by the code the model selects it on.
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(other_answer(0))->transaction_code.get().value()), static_cast<std::uint64_t>(2301));
+    // Accepted and refused ride the same packet here, so the status is what says it was admitted.
+    BOOST_REQUIRE_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(other_answer(0))->error_code.get().value_or(decltype(entry::message_header::parse(other_answer(0))->error_code)::null_value)), 0u);
+
+    std::vector<std::string> acting_sent;
+    const auto acting_client = gateway.connect([&](const char* b, std::size_t n) { acting_sent.emplace_back(b, n); });
+    // Each answer is a whole packet: its server header, then the message the model lays out.
+    const auto acting_answer = [&](std::size_t at) { return reinterpret_cast<const std::byte*>(acting_sent.at(at).data()); };
+
+    // Login, presenting what this protocol's own login carries.
+    entry::sign_on_request_in_message acting_login{};
+    acting_login.fields.user_id.set(static_cast<std::remove_cvref_t<decltype(acting_login.fields.user_id.get().value())>>(10021));
+    acting_login.fields.password.set("corpmgr1");
+    gateway.on_bytes(acting_client, whole(acting_login).data(), whole(acting_login).size());
+    BOOST_REQUIRE_EQUAL(acting_sent.size(), 1u);
+    // The first answer is the login admitted, read by the code the model selects it on.
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(acting_answer(0))->transaction_code.get().value()), static_cast<std::uint64_t>(2301));
+    // Accepted and refused ride the same packet here, so the status is what says it was admitted.
+    BOOST_REQUIRE_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(acting_answer(0))->error_code.get().value_or(decltype(entry::message_header::parse(acting_answer(0))->error_code)::null_value)), 0u);
+
+    // An order the gateway admits, answered once the engine has it
+    entry::order_entry_request_message order{};
+    order.fields.order_entry_body.pan.set("TESTU0012Z");
+    order.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+    order.fields.order_entry_body.order_number.set(7);
+    order.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+    order.fields.order_entry_body.volume.set(300);
+    order.fields.order_entry_body.price.set(6350880);
+    order.fields.order_entry_body.token_no.set(sim::instrument_id);
+    order.fields.order_entry_body.st_order_flags.set_ioc(false);
+    gateway.on_bytes(client, whole(order).data(), whole(order).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 2u);
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
+    // The number the order was confirmed with, read from the confirmation itself.
+    const auto given = entry::order_confirmation_message::parse(answer(1))->fields.order_entry_body.order_number.get().value();
+
+    // 10001, acting for no one: refused, 10023 hears nothing, and its order stands.
+    entry::order_cancellation_request_message guessed{};
+    guessed.fields.order_entry_body.order_number.set(given);
+    guessed.fields.order_entry_body.last_activity_reference.set(static_cast<std::remove_cvref_t<decltype(guessed.fields.order_entry_body.last_activity_reference.get().value())>>(last_activity(sent, static_cast<std::uint64_t>(given))));
+    gateway.on_bytes(other_client, whole(guessed).data(), whole(guessed).size());
+    BOOST_REQUIRE_EQUAL(other_sent.size(), 2u);
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(other_answer(1))->transaction_code.get().value()), static_cast<std::uint64_t>(2072));
+    const auto* guess_refused = entry::order_response_message::parse(other_answer(1));
+    BOOST_CHECK_EQUAL(static_cast<std::int64_t>(guess_refused->header.transaction_code.get().value()), std::int64_t{2072});
+    BOOST_CHECK_EQUAL(static_cast<std::int64_t>(guess_refused->header.error_code.get().value_or(decltype(guess_refused->header.error_code)::null_value)), std::int64_t{16014});
+    BOOST_CHECK_EQUAL(sent.size(), 2u);
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
+
+    // 10021, acting for 10023: the order is cancelled, 10023 is told, and 10021 is told nothing more.
+    entry::order_cancellation_request_message acted{};
+    acted.fields.order_entry_body.order_number.set(given);
+    acted.fields.order_entry_body.last_activity_reference.set(static_cast<std::remove_cvref_t<decltype(acted.fields.order_entry_body.last_activity_reference.get().value())>>(last_activity(sent, static_cast<std::uint64_t>(given))));
+    gateway.on_bytes(acting_client, whole(acted).data(), whole(acted).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 3u);
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(2))->transaction_code.get().value()), static_cast<std::uint64_t>(2075));
+    const auto* gone = entry::order_cancellation_confirmation_order_entry_body::parse(answer(2));
+    BOOST_CHECK_EQUAL(acting_sent.size(), 1u);
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 0u);
+}
+
 // The day walked to its end refuses an order, and the client is told it is canceled.
 BOOST_AUTO_TEST_CASE(VerifyRefusedOrderIsCanceledClosed) {
     std::vector<std::string> sent;
@@ -886,6 +1051,10 @@ BOOST_AUTO_TEST_CASE(VerifyRefusedOrderIsCanceledClosed) {
     BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::EntryClose));
     BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::OrderMatching));
     BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::Open));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::ClosingRangeHalfHour));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::ClosingRangeWindow));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::LastHalfHour));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::ClosingRange));
     BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::Close));
 
     const auto client = gateway.connect([&](const char* b, std::size_t n) { sent.emplace_back(b, n); });
@@ -2793,6 +2962,10 @@ BOOST_AUTO_TEST_CASE(VerifyOrdersStillRestingAreCancelledAsTheDayEnds) {
     BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
 
     // Then every change up to Close, which takes it out of the book (nnf_batch_cancel).
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::ClosingRangeHalfHour));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::ClosingRangeWindow));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::LastHalfHour));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::ClosingRange));
     BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::Close));
     BOOST_REQUIRE_EQUAL(sent.size(), 3u);
     const auto* gone = entry::order_response_message::parse(answer(2));
@@ -4515,6 +4688,370 @@ BOOST_AUTO_TEST_CASE(VerifyUserOrderValueLimitRefusesTheOrdersOfItsOwnClientAlon
         BOOST_REQUIRE_EQUAL(sent.size(), 2u);
         BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
     }
+}
+
+// UserOpenValueLimit (nnf_user_buy_value_limit): a buy of 30 at 6350880 is taken under 10031's limit; a second like it would leave more
+// open than the limit, and is refused by nnf_user_buy_value_rejection, reaching no engine. Entered by a client declared with no control, both are taken.
+BOOST_AUTO_TEST_CASE(VerifyAClientPastItsOpenValueLimitIsRefusedTheOrderAlone) {
+    {   // declared with it
+        std::vector<std::string> sent;
+        std::function<void(const char*, std::size_t)> to_engine;
+        auto emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+        sim::orderentry::Gateway<decltype(emit)> gateway(emit);
+        gateway.allow("10031", "openval1");
+
+        sim::IpcEventServer events(
+            [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
+            [](const sim::ipc_ns::order_rested_message&) {},
+            [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
+            [&](const sim::ipc_ns::order_accepted_message& a) { gateway.on_event(a); },
+            [&](const sim::ipc_ns::order_eliminated_message& e) { gateway.on_event(e); },
+            [&](const sim::ipc_ns::order_refused_message& j) { gateway.on_event(j); },
+            [&](const sim::ipc_ns::phase_announced_message& s) { gateway.on_event(s); },
+            [](const sim::ipc_ns::cross_completed_message&) {},
+            [](const sim::ipc_ns::imbalance_indicated_message&) {},
+            [&](const sim::ipc_ns::order_replaced_message& w) { gateway.on_event(w); },
+            [&](const sim::ipc_ns::cancel_refused_message& k) { gateway.on_event(k); },
+            [&](const sim::ipc_ns::trade_broken_message& x) { gateway.on_event(x); },
+            [&](const sim::ipc_ns::order_triggered_message& g) { gateway.on_event(g); },
+            [](const sim::ipc_ns::order_published_message&) {});
+        auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
+        std::atomic<std::uint64_t> trades{0};
+        sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
+        sim::IpcEngineServer ipc_server(engine.day());
+        to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
+
+        // Every change the day is declared with up to the phase that crosses an order as it arrives, each one made.
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::PreOpen));
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::LimitOnly));
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::EntryClose));
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::OrderMatching));
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::Open));
+        const auto client = gateway.connect([&](const char* b, std::size_t n) { sent.emplace_back(b, n); });
+        const auto whole = [](const auto& packet) {
+            return std::string(reinterpret_cast<const char*>(&packet), packet.header.message_length.get().value());
+        };
+        // Each answer is a whole packet: its server header, then the message the model lays out.
+        const auto answer = [&](std::size_t at) { return reinterpret_cast<const std::byte*>(sent.at(at).data()); };
+
+        // Login, presenting what this protocol's own login carries.
+        entry::sign_on_request_in_message login{};
+        login.fields.user_id.set(static_cast<std::remove_cvref_t<decltype(login.fields.user_id.get().value())>>(10031));
+        login.fields.password.set("openval1");
+        gateway.on_bytes(client, whole(login).data(), whole(login).size());
+        BOOST_REQUIRE_EQUAL(sent.size(), 1u);
+        // The first answer is the login admitted, read by the code the model selects it on.
+        BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->transaction_code.get().value()), static_cast<std::uint64_t>(2301));
+        // Accepted and refused ride the same packet here, so the status is what says it was admitted.
+        BOOST_REQUIRE_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->error_code.get().value_or(decltype(entry::message_header::parse(answer(0))->error_code)::null_value)), 0u);
+
+        // An order the gateway admits, answered once the engine has it
+        entry::order_entry_request_message order{};
+        order.fields.order_entry_body.pan.set("TESTU0014Z");
+        order.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+        order.fields.order_entry_body.order_number.set(7);
+        order.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+        order.fields.order_entry_body.volume.set(30);
+        order.fields.order_entry_body.price.set(6350880);
+        order.fields.order_entry_body.token_no.set(sim::instrument_id);
+        order.fields.order_entry_body.st_order_flags.set_ioc(false);
+        gateway.on_bytes(client, whole(order).data(), whole(order).size());
+        BOOST_REQUIRE_EQUAL(sent.size(), 2u);
+        BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
+        // An order the gateway admits, answered once the engine has it
+        entry::order_entry_request_message second{};
+        second.fields.order_entry_body.pan.set("TESTU0014Z");
+        second.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(second.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+        second.fields.order_entry_body.order_number.set(8);
+        second.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(second.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+        second.fields.order_entry_body.volume.set(30);
+        second.fields.order_entry_body.price.set(6350880);
+        second.fields.order_entry_body.token_no.set(sim::instrument_id);
+        second.fields.order_entry_body.st_order_flags.set_ioc(false);
+        gateway.on_bytes(client, whole(second).data(), whole(second).size());
+        BOOST_REQUIRE_EQUAL(sent.size(), 3u);
+        BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(2))->transaction_code.get().value()), static_cast<std::uint64_t>(2231));
+        const auto* rejected = entry::order_response_message::parse(answer(2));
+        BOOST_CHECK_EQUAL(static_cast<std::int64_t>(rejected->header.transaction_code.get().value()), std::int64_t{2231});
+        BOOST_CHECK_EQUAL(static_cast<std::int64_t>(rejected->header.error_code.get().value_or(decltype(rejected->header.error_code)::null_value)), std::int64_t{16444});
+        BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
+    }
+    {   // declared with none
+        std::vector<std::string> sent;
+        std::function<void(const char*, std::size_t)> to_engine;
+        auto emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+        sim::orderentry::Gateway<decltype(emit)> gateway(emit);
+        gateway.allow("10001", "maker001");
+
+        sim::IpcEventServer events(
+            [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
+            [](const sim::ipc_ns::order_rested_message&) {},
+            [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
+            [&](const sim::ipc_ns::order_accepted_message& a) { gateway.on_event(a); },
+            [&](const sim::ipc_ns::order_eliminated_message& e) { gateway.on_event(e); },
+            [&](const sim::ipc_ns::order_refused_message& j) { gateway.on_event(j); },
+            [&](const sim::ipc_ns::phase_announced_message& s) { gateway.on_event(s); },
+            [](const sim::ipc_ns::cross_completed_message&) {},
+            [](const sim::ipc_ns::imbalance_indicated_message&) {},
+            [&](const sim::ipc_ns::order_replaced_message& w) { gateway.on_event(w); },
+            [&](const sim::ipc_ns::cancel_refused_message& k) { gateway.on_event(k); },
+            [&](const sim::ipc_ns::trade_broken_message& x) { gateway.on_event(x); },
+            [&](const sim::ipc_ns::order_triggered_message& g) { gateway.on_event(g); },
+            [](const sim::ipc_ns::order_published_message&) {});
+        auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
+        std::atomic<std::uint64_t> trades{0};
+        sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
+        sim::IpcEngineServer ipc_server(engine.day());
+        to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
+
+        // Every change the day is declared with up to the phase that crosses an order as it arrives, each one made.
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::PreOpen));
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::LimitOnly));
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::EntryClose));
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::OrderMatching));
+        BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::Open));
+        const auto client = gateway.connect([&](const char* b, std::size_t n) { sent.emplace_back(b, n); });
+        const auto whole = [](const auto& packet) {
+            return std::string(reinterpret_cast<const char*>(&packet), packet.header.message_length.get().value());
+        };
+        // Each answer is a whole packet: its server header, then the message the model lays out.
+        const auto answer = [&](std::size_t at) { return reinterpret_cast<const std::byte*>(sent.at(at).data()); };
+
+        // Login, presenting what this protocol's own login carries.
+        entry::sign_on_request_in_message login{};
+        login.fields.user_id.set(static_cast<std::remove_cvref_t<decltype(login.fields.user_id.get().value())>>(10001));
+        login.fields.password.set("maker001");
+        gateway.on_bytes(client, whole(login).data(), whole(login).size());
+        BOOST_REQUIRE_EQUAL(sent.size(), 1u);
+        // The first answer is the login admitted, read by the code the model selects it on.
+        BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->transaction_code.get().value()), static_cast<std::uint64_t>(2301));
+        // Accepted and refused ride the same packet here, so the status is what says it was admitted.
+        BOOST_REQUIRE_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->error_code.get().value_or(decltype(entry::message_header::parse(answer(0))->error_code)::null_value)), 0u);
+
+        // An order the gateway admits, answered once the engine has it
+        entry::order_entry_request_message order{};
+        order.fields.order_entry_body.pan.set("TESTU0001Z");
+        order.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+        order.fields.order_entry_body.order_number.set(7);
+        order.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+        order.fields.order_entry_body.volume.set(30);
+        order.fields.order_entry_body.price.set(6350880);
+        order.fields.order_entry_body.token_no.set(sim::instrument_id);
+        order.fields.order_entry_body.st_order_flags.set_ioc(false);
+        gateway.on_bytes(client, whole(order).data(), whole(order).size());
+        BOOST_REQUIRE_EQUAL(sent.size(), 2u);
+        BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
+        // An order the gateway admits, answered once the engine has it
+        entry::order_entry_request_message second{};
+        second.fields.order_entry_body.pan.set("TESTU0001Z");
+        second.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(second.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+        second.fields.order_entry_body.order_number.set(8);
+        second.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(second.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+        second.fields.order_entry_body.volume.set(30);
+        second.fields.order_entry_body.price.set(6350880);
+        second.fields.order_entry_body.token_no.set(sim::instrument_id);
+        second.fields.order_entry_body.st_order_flags.set_ioc(false);
+        gateway.on_bytes(client, whole(second).data(), whole(second).size());
+        BOOST_REQUIRE_EQUAL(sent.size(), 3u);
+        BOOST_CHECK_EQUAL(gateway.open_orders(), 2u);
+    }
+}
+
+// BranchOpenValueLimit (nnf_branch_buy_value_limit): a buy of 30 at 6350880 entered in branch 1 is taken under the branch's limit; a second
+// like it in the same branch is refused by nnf_branch_buy_value_rejection, reaching no engine; entered in branch 2, declared without it, it is taken.
+BOOST_AUTO_TEST_CASE(VerifyABranchPastItsOpenValueLimitIsRefusedTheOrderAlone) {
+    std::vector<std::string> sent;
+    std::function<void(const char*, std::size_t)> to_engine;
+    auto emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<decltype(emit)> gateway(emit);
+    gateway.allow("10001", "maker001");
+
+    sim::IpcEventServer events(
+        [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
+        [](const sim::ipc_ns::order_rested_message&) {},
+        [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
+        [&](const sim::ipc_ns::order_accepted_message& a) { gateway.on_event(a); },
+        [&](const sim::ipc_ns::order_eliminated_message& e) { gateway.on_event(e); },
+        [&](const sim::ipc_ns::order_refused_message& j) { gateway.on_event(j); },
+        [&](const sim::ipc_ns::phase_announced_message& s) { gateway.on_event(s); },
+        [](const sim::ipc_ns::cross_completed_message&) {},
+        [](const sim::ipc_ns::imbalance_indicated_message&) {},
+        [&](const sim::ipc_ns::order_replaced_message& w) { gateway.on_event(w); },
+        [&](const sim::ipc_ns::cancel_refused_message& k) { gateway.on_event(k); },
+        [&](const sim::ipc_ns::trade_broken_message& x) { gateway.on_event(x); },
+        [&](const sim::ipc_ns::order_triggered_message& g) { gateway.on_event(g); },
+        [](const sim::ipc_ns::order_published_message&) {});
+    auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
+    std::atomic<std::uint64_t> trades{0};
+    sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
+    sim::IpcEngineServer ipc_server(engine.day());
+    to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
+
+    // Every change the day is declared with up to the phase that crosses an order as it arrives, each one made.
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::PreOpen));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::LimitOnly));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::EntryClose));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::OrderMatching));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::Open));
+    const auto client = gateway.connect([&](const char* b, std::size_t n) { sent.emplace_back(b, n); });
+    const auto whole = [](const auto& packet) {
+        return std::string(reinterpret_cast<const char*>(&packet), packet.header.message_length.get().value());
+    };
+    // Each answer is a whole packet: its server header, then the message the model lays out.
+    const auto answer = [&](std::size_t at) { return reinterpret_cast<const std::byte*>(sent.at(at).data()); };
+
+    // Login, presenting what this protocol's own login carries.
+    entry::sign_on_request_in_message login{};
+    login.fields.user_id.set(static_cast<std::remove_cvref_t<decltype(login.fields.user_id.get().value())>>(10001));
+    login.fields.password.set("maker001");
+    gateway.on_bytes(client, whole(login).data(), whole(login).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 1u);
+    // The first answer is the login admitted, read by the code the model selects it on.
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->transaction_code.get().value()), static_cast<std::uint64_t>(2301));
+    // Accepted and refused ride the same packet here, so the status is what says it was admitted.
+    BOOST_REQUIRE_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->error_code.get().value_or(decltype(entry::message_header::parse(answer(0))->error_code)::null_value)), 0u);
+
+    // An order the gateway admits, answered once the engine has it
+    entry::order_entry_request_message order{};
+    order.fields.order_entry_body.pan.set("TESTU0001Z");
+    order.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+    order.fields.order_entry_body.order_number.set(7);
+    order.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+    order.fields.order_entry_body.volume.set(30);
+    order.fields.order_entry_body.price.set(6350880);
+    order.fields.order_entry_body.token_no.set(sim::instrument_id);
+    order.fields.order_entry_body.st_order_flags.set_ioc(false);
+    order.fields.order_entry_body.branch_id.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.branch_id.get().value())>>(1));
+    gateway.on_bytes(client, whole(order).data(), whole(order).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 2u);
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
+    // An order the gateway admits, answered once the engine has it
+    entry::order_entry_request_message second{};
+    second.fields.order_entry_body.pan.set("TESTU0001Z");
+    second.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(second.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+    second.fields.order_entry_body.order_number.set(8);
+    second.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(second.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+    second.fields.order_entry_body.volume.set(30);
+    second.fields.order_entry_body.price.set(6350880);
+    second.fields.order_entry_body.token_no.set(sim::instrument_id);
+    second.fields.order_entry_body.st_order_flags.set_ioc(false);
+    second.fields.order_entry_body.branch_id.set(static_cast<std::remove_cvref_t<decltype(second.fields.order_entry_body.branch_id.get().value())>>(1));
+    gateway.on_bytes(client, whole(second).data(), whole(second).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 3u);
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(2))->transaction_code.get().value()), static_cast<std::uint64_t>(2231));
+    const auto* rejected = entry::order_response_message::parse(answer(2));
+    BOOST_CHECK_EQUAL(static_cast<std::int64_t>(rejected->header.transaction_code.get().value()), std::int64_t{2231});
+    BOOST_CHECK_EQUAL(static_cast<std::int64_t>(rejected->header.error_code.get().value_or(decltype(rejected->header.error_code)::null_value)), std::int64_t{16333});
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 1u);
+    // An order the gateway admits, answered once the engine has it
+    entry::order_entry_request_message third{};
+    third.fields.order_entry_body.pan.set("TESTU0001Z");
+    third.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(third.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+    third.fields.order_entry_body.order_number.set(9);
+    third.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(third.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+    third.fields.order_entry_body.volume.set(30);
+    third.fields.order_entry_body.price.set(6350880);
+    third.fields.order_entry_body.token_no.set(sim::instrument_id);
+    third.fields.order_entry_body.st_order_flags.set_ioc(false);
+    third.fields.order_entry_body.branch_id.set(static_cast<std::remove_cvref_t<decltype(third.fields.order_entry_body.branch_id.get().value())>>(2));
+    gateway.on_bytes(client, whole(third).data(), whole(third).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 4u);
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 2u);
+}
+
+// UserOpenValueLimit (nnf_price_modification_user_buy_value_rejection): a buy of 30 at 6350880 and one at 6299120 are taken under 10031's limit; the second's price
+// raised to 6350880 would leave more open than the limit, and is refused by nnf_price_modification_user_buy_value_rejection, reaching no engine, both orders standing.
+BOOST_AUTO_TEST_CASE(VerifyAPriceRaisedPastItsOpenValueLimitIsRefusedTheChangeAlone) {
+    std::vector<std::string> sent;
+    std::function<void(const char*, std::size_t)> to_engine;
+    auto emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
+    sim::orderentry::Gateway<decltype(emit)> gateway(emit);
+    gateway.allow("10031", "openval1");
+
+    sim::IpcEventServer events(
+        [&](const sim::ipc_ns::trade_message& t) { gateway.on_event(t); },
+        [](const sim::ipc_ns::order_rested_message&) {},
+        [&](const sim::ipc_ns::order_canceled_message& c) { gateway.on_event(c); },
+        [&](const sim::ipc_ns::order_accepted_message& a) { gateway.on_event(a); },
+        [&](const sim::ipc_ns::order_eliminated_message& e) { gateway.on_event(e); },
+        [&](const sim::ipc_ns::order_refused_message& j) { gateway.on_event(j); },
+        [&](const sim::ipc_ns::phase_announced_message& s) { gateway.on_event(s); },
+        [](const sim::ipc_ns::cross_completed_message&) {},
+        [](const sim::ipc_ns::imbalance_indicated_message&) {},
+        [&](const sim::ipc_ns::order_replaced_message& w) { gateway.on_event(w); },
+        [&](const sim::ipc_ns::cancel_refused_message& k) { gateway.on_event(k); },
+        [&](const sim::ipc_ns::trade_broken_message& x) { gateway.on_event(x); },
+        [&](const sim::ipc_ns::order_triggered_message& g) { gateway.on_event(g); },
+        [](const sim::ipc_ns::order_published_message&) {});
+    auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
+    std::atomic<std::uint64_t> trades{0};
+    sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
+    sim::IpcEngineServer ipc_server(engine.day());
+    to_engine = [&](const char* b, std::size_t n) { ipc_server.on_message(std::string_view(b, n)); };
+
+    // Every change the day is declared with up to the phase that crosses an order as it arrives, each one made.
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::PreOpen));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::LimitOnly));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::EntryClose));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::OrderMatching));
+    BOOST_REQUIRE(sim::change_phase(engine.day(), sim::PhaseChange::Open));
+    const auto client = gateway.connect([&](const char* b, std::size_t n) { sent.emplace_back(b, n); });
+    const auto whole = [](const auto& packet) {
+        return std::string(reinterpret_cast<const char*>(&packet), packet.header.message_length.get().value());
+    };
+    // Each answer is a whole packet: its server header, then the message the model lays out.
+    const auto answer = [&](std::size_t at) { return reinterpret_cast<const std::byte*>(sent.at(at).data()); };
+
+    // Login, presenting what this protocol's own login carries.
+    entry::sign_on_request_in_message login{};
+    login.fields.user_id.set(static_cast<std::remove_cvref_t<decltype(login.fields.user_id.get().value())>>(10031));
+    login.fields.password.set("openval1");
+    gateway.on_bytes(client, whole(login).data(), whole(login).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 1u);
+    // The first answer is the login admitted, read by the code the model selects it on.
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->transaction_code.get().value()), static_cast<std::uint64_t>(2301));
+    // Accepted and refused ride the same packet here, so the status is what says it was admitted.
+    BOOST_REQUIRE_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(0))->error_code.get().value_or(decltype(entry::message_header::parse(answer(0))->error_code)::null_value)), 0u);
+
+    // An order the gateway admits, answered once the engine has it
+    entry::order_entry_request_message order{};
+    order.fields.order_entry_body.pan.set("TESTU0014Z");
+    order.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+    order.fields.order_entry_body.order_number.set(7);
+    order.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(order.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+    order.fields.order_entry_body.volume.set(30);
+    order.fields.order_entry_body.price.set(6350880);
+    order.fields.order_entry_body.token_no.set(sim::instrument_id);
+    order.fields.order_entry_body.st_order_flags.set_ioc(false);
+    gateway.on_bytes(client, whole(order).data(), whole(order).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 2u);
+    // An order the gateway admits, answered once the engine has it
+    entry::order_entry_request_message second{};
+    second.fields.order_entry_body.pan.set("TESTU0014Z");
+    second.fields.order_entry_body.nnf_field.set(static_cast<std::remove_cvref_t<decltype(second.fields.order_entry_body.nnf_field.get().value())>>(111111111111100LL));
+    second.fields.order_entry_body.order_number.set(8);
+    second.fields.order_entry_body.buy_sell_indicator.set(static_cast<std::remove_cvref_t<decltype(second.fields.order_entry_body.buy_sell_indicator.get().value())>>(1));
+    second.fields.order_entry_body.volume.set(30);
+    second.fields.order_entry_body.price.set(6299120);
+    second.fields.order_entry_body.token_no.set(sim::instrument_id);
+    second.fields.order_entry_body.st_order_flags.set_ioc(false);
+    gateway.on_bytes(client, whole(second).data(), whole(second).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 3u);
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 2u);
+    entry::price_modification_message raised{};
+    raised.fields.order_number.set(100000000000002);
+    raised.fields.price.set(6350880);
+    raised.fields.buy_sell.set(static_cast<std::remove_cvref_t<decltype(raised.fields.buy_sell.get().value())>>(1));
+    raised.fields.token_no.set(sim::instrument_id);
+    raised.fields.last_activity_reference.set(static_cast<std::remove_cvref_t<decltype(raised.fields.last_activity_reference.get().value())>>(last_activity(sent, static_cast<std::uint64_t>(100000000000002))));
+    gateway.on_bytes(client, whole(raised).data(), whole(raised).size());
+    BOOST_REQUIRE_EQUAL(sent.size(), 4u);
+    BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(entry::message_header::parse(answer(3))->transaction_code.get().value()), static_cast<std::uint64_t>(2042));
+    const auto* rejected = entry::order_response_message::parse(answer(3));
+    BOOST_CHECK_EQUAL(static_cast<std::int64_t>(rejected->header.transaction_code.get().value()), std::int64_t{2042});
+    BOOST_CHECK_EQUAL(static_cast<std::int64_t>(rejected->header.error_code.get().value_or(decltype(rejected->header.error_code)::null_value)), std::int64_t{16444});
+    BOOST_CHECK_EQUAL(rejected->fields.order_entry_body.order_number.get().value(), 100000000000002u);
+    BOOST_CHECK_EQUAL(gateway.open_orders(), 2u);
 }
 
 // nnf_trade_canceled_resting, nnf_trade_canceled_aggressor: a trade broken is told to each side, and what is left of the order it filled in part stays open.

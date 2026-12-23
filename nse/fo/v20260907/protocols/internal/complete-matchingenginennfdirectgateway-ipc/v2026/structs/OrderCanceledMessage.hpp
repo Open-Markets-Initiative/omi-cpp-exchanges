@@ -11,6 +11,7 @@
 #include "../types/OpenQuantity.hpp"
 #include "../types/Display.hpp"
 #include "../types/Prevented.hpp"
+#include "../types/EliminationReason.hpp"
 
 namespace nseindia::nsefo::complete::v20260907::matchingenginennfdirectgateway::ipc::v2026 {
 
@@ -30,6 +31,7 @@ struct order_canceled_message {
     ipc_complete_v20260907_matchingenginennfdirectgateway::open_quantity open_quantity;
     ipc_complete_v20260907_matchingenginennfdirectgateway::display display;
     ipc_complete_v20260907_matchingenginennfdirectgateway::prevented prevented;
+    ipc_complete_v20260907_matchingenginennfdirectgateway::elimination_reason elimination_reason;
 
     // parse method
     static order_canceled_message* parse(std::byte* buffer) {
@@ -53,7 +55,8 @@ static_assert(offsetof(order_canceled_message, trigger_price) == 33, "unexpected
 static_assert(offsetof(order_canceled_message, open_quantity) == 41, "unexpected offset of order_canceled_message::open_quantity");
 static_assert(offsetof(order_canceled_message, display) == 49, "unexpected offset of order_canceled_message::display");
 static_assert(offsetof(order_canceled_message, prevented) == 50, "unexpected offset of order_canceled_message::prevented");
-static_assert(sizeof(order_canceled_message) == 51, "unexpected sizeof order_canceled_message");
+static_assert(offsetof(order_canceled_message, elimination_reason) == 51, "unexpected offset of order_canceled_message::elimination_reason");
+static_assert(sizeof(order_canceled_message) == 52, "unexpected sizeof order_canceled_message");
 
 #pragma pack(pop)
 }

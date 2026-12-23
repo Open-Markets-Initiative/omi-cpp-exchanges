@@ -25,7 +25,7 @@ struct Joined {
     std::string_view to;
 };
 
-const std::array<Joined, 38> links{
+const std::array<Joined, 42> links{
     Joined{ "gatewaymakerbasic -> sequencer", "gatewaymakerbasic", "sequencer" },
     Joined{ "gatewaytakerbasic -> sequencer", "gatewaytakerbasic", "sequencer" },
     Joined{ "gatewayreplay -> sequencer", "gatewayreplay", "sequencer" },
@@ -48,6 +48,10 @@ const std::array<Joined, 38> links{
     Joined{ "engine -> totalview", "engine", "totalview" },
     Joined{ "totalview -> glimpse", "totalview", "glimpse" },
     Joined{ "totalview -> totalviewtcp", "totalview", "totalviewtcp" },
+    Joined{ "totalview -> totalviewrerequest", "totalview", "totalviewrerequest" },
+    Joined{ "sequencer -> exchangestate", "sequencer", "exchangestate" },
+    Joined{ "engine -> exchangestate", "engine", "exchangestate" },
+    Joined{ "exchangestate -> sequencer", "exchangestate", "sequencer" },
     Joined{ "gatewaymakerbasic -> makerbasic", "gatewaymakerbasic", "makerbasic" },
     Joined{ "makerbasic -> gatewaymakerbasic", "makerbasic", "gatewaymakerbasic" },
     Joined{ "gatewaytakerbasic -> takerbasic", "gatewaytakerbasic", "takerbasic" },

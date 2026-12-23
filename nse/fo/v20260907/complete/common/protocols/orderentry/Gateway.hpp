@@ -93,11 +93,13 @@ struct Order {
     bool traded = false;   // has it traded, so that once closed it is kept for a broken trade's answer
     protocol::order_entry_request_message::fields_type entered{};   // what the client entered it with, which a response restates
     protocol::order_entry_request_message request{};   // the request that admitted it, answered once the engine has it
+    char side = 0;   // the side the engine was told it is on, as the Ipc says it
     std::uint64_t executed = 0;   // the shares it has executed, which an intended size counts
     std::uint64_t activity = 0;   // when it was last acted on, as the engine's event says, and later than the time before: what names its last activity
     std::uint64_t entry_time = 0;   // when the engine accepted it
     std::uint32_t pending = 0;   // the code of the request last acting on it, which tells its answers apart
     std::string client{};   // the username of the client that entered it, whose risk controls count it
+    long double valued = 0;   // the price its open shares are valued at by its client's exposure: the Ipc's, or a market order's at its security's declared price
     std::uint64_t replaced_id = 0;   // the order a replacement replaces, its number; 0 for an order entered
     std::uint64_t replaced_reference{};   // and the reference it was known by
     protocol::order_modification_request_message replace{};   // the replace that gave it, answered once the engine has it
@@ -135,6 +137,8 @@ inline ipc_ns::new_order_message to_nnf_order_entry(const protocol::order_entry_
     out.disclosed_quantity.set(static_cast<value_of<decltype(out.disclosed_quantity)>>(m.fields.order_entry_body.disclosed_volume.get().value()));
     out.trigger_price.set(static_cast<value_of<decltype(out.trigger_price)>>(m.fields.order_entry_body.trigger_price.get().value()));
     out.self_match_action.set(static_cast<value_of<decltype(out.self_match_action)>>(((m.fields.order_entry_body.additional_order_flags.has_stpc()) ? 'W' : 'O')));
+    out.client.set(m.fields.order_entry_body.account_number.get().value());
+    out.member.set(m.fields.order_entry_body.broker_id.get().value());
     out.owner_group.set(static_cast<value_of<decltype(out.owner_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const auto held = m.fields.order_entry_body.pan.get().value(); std::string_view text{held}; if (text.empty() || text == "PAN_EXEMPT") return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
@@ -155,6 +159,8 @@ inline ipc_ns::replace_order_message to_nnf_order_modification(const protocol::o
     out.disclosed_quantity.set(static_cast<value_of<decltype(out.disclosed_quantity)>>(m.fields.order_entry_body.disclosed_volume.get().value()));
     out.trigger_price.set(static_cast<value_of<decltype(out.trigger_price)>>(m.fields.order_entry_body.trigger_price.get().value()));
     out.self_match_action.set(static_cast<value_of<decltype(out.self_match_action)>>(((m.fields.order_entry_body.additional_order_flags.has_stpc()) ? 'W' : 'O')));
+    out.client.set(m.fields.order_entry_body.account_number.get().value());
+    out.member.set(m.fields.order_entry_body.broker_id.get().value());
     out.owner_group.set(static_cast<value_of<decltype(out.owner_group)>>([&]() -> std::uint64_t { std::uint64_t key = 14695981039346656037ull; const auto mix = [&key](std::string_view text) { for (const char c : text) { key ^= static_cast<unsigned char>(c); key *= 1099511628211ull; } key ^= 0x1f; key *= 1099511628211ull; }; { const auto held = m.fields.order_entry_body.pan.get().value(); std::string_view text{held}; if (text.empty() || text == "PAN_EXEMPT") return 0; mix(text); } return key == 0 ? 1 : key; }()));
     out.timestamp.set(static_cast<value_of<decltype(out.timestamp)>>(send_time_nanos()));
     return out;
@@ -172,6 +178,8 @@ inline ipc_ns::replace_order_message to_nnf_price_modification(const protocol::p
     out.time_in_force.set(static_cast<value_of<decltype(out.time_in_force)>>(0));
     out.disclosed_quantity.set(static_cast<value_of<decltype(out.disclosed_quantity)>>(std::min<std::uint64_t>(static_cast<std::uint64_t>((order.replaced_id != 0 ? static_cast<value_of<decltype(out.disclosed_quantity)>>(order.replace.fields.order_entry_body.disclosed_volume.get().value()) : static_cast<value_of<decltype(out.disclosed_quantity)>>(order.entered.order_entry_body.disclosed_volume.get().value()))), order.remaining)));
     out.trigger_price.set(static_cast<value_of<decltype(out.trigger_price)>>(0));
+    out.client.set(order.entered.order_entry_body.account_number.get().value());
+    out.member.set(order.entered.order_entry_body.broker_id.get().value());
     out.side.set(static_cast<value_of<decltype(out.side)>>([](auto value) { switch (static_cast<long long>(value)) { case 1: return 'B'; case 2: return 'S'; default: return 'B'; } }(order.entered.order_entry_body.buy_sell_indicator.get().value())));
     out.price.set(static_cast<value_of<decltype(out.price)>>(m.fields.price.get().value()));
     out.self_match_action.set(static_cast<value_of<decltype(out.self_match_action)>>(((order.entered.order_entry_body.additional_order_flags.has_stpc()) ? 'W' : 'O')));
@@ -1009,6 +1017,170 @@ inline protocol::order_response_message to_nnf_modification_value_limit_rejectio
     return out;
 }
 
+// order_entry_request_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_user_buy_value_rejection)
+inline protocol::order_response_message to_nnf_user_buy_value_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16444));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_modification_user_buy_value_rejection)
+inline protocol::order_response_message to_nnf_modification_user_buy_value_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16444));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// price_modification_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_price_modification_user_buy_value_rejection)
+inline protocol::order_response_message to_nnf_price_modification_user_buy_value_rejection(const protocol::price_modification_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16444));
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_user_sell_value_rejection)
+inline protocol::order_response_message to_nnf_user_sell_value_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16444));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_modification_user_sell_value_rejection)
+inline protocol::order_response_message to_nnf_modification_user_sell_value_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16444));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// price_modification_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_price_modification_user_sell_value_rejection)
+inline protocol::order_response_message to_nnf_price_modification_user_sell_value_rejection(const protocol::price_modification_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16444));
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_branch_buy_value_rejection)
+inline protocol::order_response_message to_nnf_branch_buy_value_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16333));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_modification_branch_buy_value_rejection)
+inline protocol::order_response_message to_nnf_modification_branch_buy_value_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16333));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// price_modification_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_price_modification_branch_buy_value_rejection)
+inline protocol::order_response_message to_nnf_price_modification_branch_buy_value_rejection(const protocol::price_modification_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16333));
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
+    return out;
+}
+
+// order_entry_request_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_branch_sell_value_rejection)
+inline protocol::order_response_message to_nnf_branch_sell_value_rejection(const protocol::order_entry_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2231));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16333));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// order_modification_request_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_modification_branch_sell_value_rejection)
+inline protocol::order_response_message to_nnf_modification_branch_sell_value_rejection(const protocol::order_modification_request_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16333));
+    out.fields.order_entry_body.order_number.set(static_cast<double>(m.fields.order_entry_body.order_number.get().value()));
+    out.fields.order_entry_body.token_no.set(m.fields.order_entry_body.token_no.get().value());
+    out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(m.fields.order_entry_body.buy_sell_indicator.get().value()));
+    out.fields.order_entry_body.volume.set(m.fields.order_entry_body.volume.get().value());
+    out.fields.order_entry_body.price.set(m.fields.order_entry_body.price.get().value());
+    return out;
+}
+
+// price_modification_message -> order_response_message  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_price_modification_branch_sell_value_rejection)
+inline protocol::order_response_message to_nnf_price_modification_branch_sell_value_rejection(const protocol::price_modification_message& m, const Order& order) {
+    (void)m;
+    (void)order;
+    protocol::order_response_message out{};
+    out.header.transaction_code.set(static_cast<value_of<decltype(out.header.transaction_code)>>(2042));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>(16333));
+    out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
+    return out;
+}
+
 // order_canceled_message -> order_cancellation_confirmation_order_entry_body  (NseFo.Complete.v20260907.Ipc.Transforms.xml: nnf_cancel_confirmation)
 inline protocol::order_cancellation_confirmation_order_entry_body to_nnf_cancel_confirmation(const ipc_ns::order_canceled_message& m, const Order& order) {
     (void)m;
@@ -1039,7 +1211,7 @@ inline protocol::order_cancellation_confirmation_order_entry_body to_nnf_elimina
     protocol::order_cancellation_confirmation_order_entry_body out{};
     out.fields.order_entry_body.order_number.set(static_cast<value_of<decltype(out.fields.order_entry_body.order_number)>>(order.reference));
     out.fields.order_entry_body.buy_sell_indicator.set(static_cast<value_of<decltype(out.fields.order_entry_body.buy_sell_indicator)>>(order.entered.order_entry_body.buy_sell_indicator.get().value()));
-    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>([](auto value) { switch (static_cast<long long>(value)) { case 'N': return 16388; case 'E': return 16388; case 'B': return 17182; case 'P': return 17070; default: return 16388; } }(m.elimination_reason.get().value())));
+    out.header.error_code.set(static_cast<value_of<decltype(out.header.error_code)>>([](auto value) { switch (static_cast<long long>(value)) { case 'N': return 16388; case 'E': return 16388; case 'B': return 17182; case 'P': return 17070; case 'R': return 16284; case 'W': return 16388; default: return 16388; } }(m.elimination_reason.get().value())));
     out.fields.order_entry_body.total_volume_remaining.set(static_cast<value_of<decltype(out.fields.order_entry_body.total_volume_remaining)>>(m.open_quantity.get().value()));
     return out;
 }
@@ -1576,14 +1748,14 @@ public:
 
     // The engine's order_canceled_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_canceled_message& m) {
-        if (static_cast<char>(m.prevented.get().value()) != 'Y') if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_cancel_confirmation(m, found->second));
+        if (static_cast<char>(m.prevented.get().value()) != 'Y' && static_cast<char>(m.elimination_reason.get().value()) != 'W') if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_cancel_confirmation(m, found->second));
         if (static_cast<char>(m.prevented.get().value()) == 'Y') if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_self_trade(m, found->second));
         fill(m.order_id.get().value(), m.quantity.get().value());
     }
 
     // The engine's order_eliminated_message: answered to the client owning each order it names.
     void on_event(const ipc_ns::order_eliminated_message& m) {
-        if (static_cast<char>(m.elimination_reason.get().value()) != 'E') if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_eliminated(m, found->second));
+        if (static_cast<char>(m.elimination_reason.get().value()) != 'E' && static_cast<char>(m.elimination_reason.get().value()) != 'W') if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_eliminated(m, found->second));
         if (static_cast<char>(m.elimination_reason.get().value()) == 'E') if (auto found = orders_.find(m.order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_batch_cancel(m, found->second));
         fill(m.order_id.get().value(), m.quantity.get().value());
     }
@@ -1626,9 +1798,9 @@ public:
         if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_trade_resting(m, found->second));
         if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) respond(found->second.account, to_nnf_trade_aggressor(m, found->second));
         if (auto found = orders_.find(m.resting_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
-        fill(m.resting_order_id.get().value(), m.quantity.get().value());
+        exposed(m.resting_order_id.get().value(), m.quantity.get().value(), static_cast<long double>(m.price.get().value_or(0))); fill(m.resting_order_id.get().value(), m.quantity.get().value());
         if (auto found = orders_.find(m.aggressor_order_id.get().value()); found != orders_.end()) found->second.executed += m.quantity.get().value();
-        fill(m.aggressor_order_id.get().value(), m.quantity.get().value());
+        exposed(m.aggressor_order_id.get().value(), m.quantity.get().value(), static_cast<long double>(m.price.get().value_or(0))); fill(m.aggressor_order_id.get().value(), m.quantity.get().value());
     }
 
     // The engine's trade_broken_message: answered to the client owning each order it names.
@@ -1664,6 +1836,12 @@ private:
         bool user_order_value_limit = false;   // UserOrderValueLimit
         long double user_order_value_limit_rupees = 0;   // its Rupees
         bool cancel_on_logout = false;   // CancelOnLogout
+        bool user_open_value_limit = false;   // UserOpenValueLimit
+        long double user_open_value_limit_buy_rupees = 0;   // its BuyRupees
+        long double user_open_value_limit_sell_rupees = 0;   // its SellRupees
+        bool branch_open_value_limit = false;   // BranchOpenValueLimit
+        bool acts_for = false;   // ActsFor
+        std::vector<std::string_view> acts_for_user{};   // its User list
     };
 
     static Controls controlled(std::string_view username) {
@@ -1693,6 +1871,19 @@ private:
             controls.debarred_accounts = true;
             controls.debarred_accounts_account = { "DEBARRED01" };
         }
+        if (username == "10021") {
+            controls.acts_for = true;
+            controls.acts_for_user = { "10023", "10022", "10024" };
+        }
+        if (username == "10022") {
+            controls.acts_for = true;
+            controls.acts_for_user = { "10023", "10024" };
+        }
+        if (username == "10031") {
+            controls.user_open_value_limit = true;
+            controls.user_open_value_limit_buy_rupees = 3795000;
+            controls.user_open_value_limit_sell_rupees = 3795000;
+        }
         return controls;
     }
 
@@ -1701,6 +1892,7 @@ private:
     struct Risk {
         std::string username{};   // the client's
         Controls controls{};   // its risk controls, as the venue declares them
+        long double executed = 0;   // what its orders have executed: shares times the price, in the Ipc's price units, each side counted positive
     };
 
     struct Client {
@@ -1800,8 +1992,15 @@ private:
                 Order order{ numbered(), static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account };
                 order.reference = static_cast<decltype(order.reference)>(order.id);   // the number the venue gave it, which its client names it by
                 auto ipc = to_nnf_order_entry(m, order);
+                const long double priced = (ipc.price.get().has_value() ? static_cast<long double>(ipc.price.get().value()) : static_cast<long double>(reference_of(ipc.token.get().value())));   // what its open shares are valued at by its client's exposure
+                if (refuses_nnf_user_buy_value_limit(risk, static_cast<long double>(ipc.quantity.get().value()) * priced, 0, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_user_buy_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }   // admitted, it would break UserOpenValueLimit
+                if (refuses_nnf_user_sell_value_limit(risk, static_cast<long double>(ipc.quantity.get().value()) * priced, 0, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_user_sell_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }   // admitted, it would break UserOpenValueLimit
+                if (refuses_nnf_branch_buy_value_limit(static_cast<std::int64_t>(m.fields.order_entry_body.branch_id.get().value()), static_cast<long double>(ipc.quantity.get().value()) * priced, 0, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_branch_buy_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }   // admitted, it would break BranchOpenValueLimit
+                if (refuses_nnf_branch_sell_value_limit(static_cast<std::int64_t>(m.fields.order_entry_body.branch_id.get().value()), static_cast<long double>(ipc.quantity.get().value()) * priced, 0, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_branch_sell_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }   // admitted, it would break BranchOpenValueLimit
+                order.valued = priced;
                 order.client = risk.username;   // the client that entered it
                 order.remaining = ipc.quantity.get().value();
+                order.side = static_cast<char>(ipc.side.get().value());   // the side the engine was told
                 order.entered = m.fields;
                 std::memcpy(&order.request, packet.data(), std::min(packet.size(), sizeof order.request));   // as much of it as arrived
                 orders_[order.id] = order;
@@ -1834,7 +2033,9 @@ private:
                 if (!((static_cast<long long>(stated_digit(m.fields.order_entry_body.nnf_field.get().value(), 3)) >= 0 && static_cast<long long>(stated_digit(m.fields.order_entry_body.nnf_field.get().value(), 3)) <= 8))) { respond(account, to_nnf_modification_nnf_field_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }
                 if (!(!stated_text(m.fields.order_entry_body.pan.get().value()).empty())) { respond(account, to_nnf_modification_pan_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }
                 const auto key = static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value());
-                const auto found = references_.find(Named{ account, key });
+                auto found = references_.find(Named{ account, key });
+                // An order of a user it acts for, taken as that user's.
+                if (const auto held = orders_.find(key); found == references_.end() && held != orders_.end() && acting(client, held->second.account)) { found = references_.find(Named{ held->second.account, key }); }
                 if (found == references_.end()) {
                     if (anothers(key, account)) { respond(account, to_nnf_modification_not_owned(m, Order{ 0, key, 0, account })); return; }   // another user's order
                     respond(account, to_nnf_modification_unknown(m, Order{ 0, key, 0, account }));   // an order it does not hold
@@ -1859,6 +2060,12 @@ private:
                 std::memcpy(&order.replace, packet.data(), std::min(packet.size(), sizeof order.replace));   // as much of it as arrived
                 order.pending = static_cast<std::uint32_t>(2040);
                 auto ipc = to_nnf_order_modification(m, order);
+                const long double priced = (ipc.price.get().has_value() ? static_cast<long double>(ipc.price.get().value()) : static_cast<long double>(reference_of(ipc.token.get().value())));   // what its open shares are valued at by its client's exposure
+                if (refuses_nnf_user_buy_value_limit(risk, static_cast<long double>(ipc.quantity.get().value()) * priced, static_cast<long double>(replaced.remaining) * replaced.valued, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_modification_user_buy_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }   // admitted, it would break UserOpenValueLimit
+                if (refuses_nnf_user_sell_value_limit(risk, static_cast<long double>(ipc.quantity.get().value()) * priced, static_cast<long double>(replaced.remaining) * replaced.valued, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_modification_user_sell_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }   // admitted, it would break UserOpenValueLimit
+                if (refuses_nnf_branch_buy_value_limit(static_cast<std::int64_t>(replaced.entered.order_entry_body.branch_id.get().value()), static_cast<long double>(ipc.quantity.get().value()) * priced, static_cast<long double>(replaced.remaining) * replaced.valued, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_modification_branch_buy_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }   // admitted, it would break BranchOpenValueLimit
+                if (refuses_nnf_branch_sell_value_limit(static_cast<std::int64_t>(replaced.entered.order_entry_body.branch_id.get().value()), static_cast<long double>(ipc.quantity.get().value()) * priced, static_cast<long double>(replaced.remaining) * replaced.valued, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_modification_branch_sell_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value()), 0, account })); return; }   // admitted, it would break BranchOpenValueLimit
+                order.valued = priced;
                 orders_[order.id] = order;
                 references_[Named{ order.account, order.reference }] = order.id;
                 detail_ipc::emit_framed(emit_, 'M', ipc);
@@ -1871,7 +2078,9 @@ private:
                 }
                 const auto& m = *protocol::price_modification_message::parse(bytes);
                 const auto key = static_cast<std::uint64_t>(m.fields.order_number.get().value());
-                const auto found = references_.find(Named{ account, key });
+                auto found = references_.find(Named{ account, key });
+                // An order of a user it acts for, taken as that user's.
+                if (const auto held = orders_.find(key); found == references_.end() && held != orders_.end() && acting(client, held->second.account)) { found = references_.find(Named{ held->second.account, key }); }
                 if (found == references_.end()) {
                     if (anothers(key, account)) { respond(account, to_nnf_price_modification_not_owned(m, Order{ 0, key, 0, account })); return; }   // another user's order
                     respond(account, to_nnf_price_modification_unknown(m, Order{ 0, key, 0, account }));   // an order it does not hold
@@ -1886,8 +2095,14 @@ private:
                 const auto& controls = clients_.at(client)->controls;   // the risk controls the venue declares of the client
                 if (controls.suspended) { respond(account, to_nnf_price_modification_suspended_rejection(m, order)); return; }
                 if (controls.closeout) { respond(account, to_nnf_price_modification_closeout_rejection(m, order)); return; }
-                order.pending = static_cast<std::uint32_t>(2013);
                 auto ipc = to_nnf_price_modification(m, order);
+                const long double priced = (ipc.price.get().has_value() ? static_cast<long double>(ipc.price.get().value()) : static_cast<long double>(reference_of(ipc.token.get().value())));   // what its open shares are valued at by its client's exposure
+                if (refuses_nnf_user_buy_value_limit(risk, static_cast<long double>(ipc.quantity.get().value()) * priced, static_cast<long double>(order.remaining) * order.valued, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_price_modification_user_buy_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_number.get().value()), 0, account })); return; }   // admitted, it would break UserOpenValueLimit
+                if (refuses_nnf_user_sell_value_limit(risk, static_cast<long double>(ipc.quantity.get().value()) * priced, static_cast<long double>(order.remaining) * order.valued, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_price_modification_user_sell_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_number.get().value()), 0, account })); return; }   // admitted, it would break UserOpenValueLimit
+                if (refuses_nnf_branch_buy_value_limit(static_cast<std::int64_t>(order.entered.order_entry_body.branch_id.get().value()), static_cast<long double>(ipc.quantity.get().value()) * priced, static_cast<long double>(order.remaining) * order.valued, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_price_modification_branch_buy_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_number.get().value()), 0, account })); return; }   // admitted, it would break BranchOpenValueLimit
+                if (refuses_nnf_branch_sell_value_limit(static_cast<std::int64_t>(order.entered.order_entry_body.branch_id.get().value()), static_cast<long double>(ipc.quantity.get().value()) * priced, static_cast<long double>(order.remaining) * order.valued, static_cast<char>(ipc.side.get().value()))) { respond(account, to_nnf_price_modification_branch_sell_value_rejection(m, Order{ 0, static_cast<std::uint64_t>(m.fields.order_number.get().value()), 0, account })); return; }   // admitted, it would break BranchOpenValueLimit
+                order.valued = priced;
+                order.pending = static_cast<std::uint32_t>(2013);
                 detail_ipc::emit_framed(emit_, 'M', ipc);
                 return;
             }
@@ -1898,7 +2113,9 @@ private:
                 }
                 const auto& m = *protocol::order_cancellation_request_message::parse(bytes);
                 const auto key = static_cast<std::uint64_t>(m.fields.order_entry_body.order_number.get().value());
-                const auto found = references_.find(Named{ account, key });
+                auto found = references_.find(Named{ account, key });
+                // An order of a user it acts for, taken as that user's.
+                if (const auto held = orders_.find(key); found == references_.end() && held != orders_.end() && acting(client, held->second.account)) { found = references_.find(Named{ held->second.account, key }); }
                 if (found == references_.end()) {
                     if (anothers(key, account)) { respond(account, to_nnf_cancel_not_owned(m, Order{ 0, key, 0, account })); return; }   // another user's order
                     respond(account, to_nnf_cancel_unknown(m, Order{ 0, key, 0, account }));   // an order it does not hold
@@ -1920,7 +2137,7 @@ private:
                 }
                 const auto& m = *protocol::kill_switch_request_message::parse(bytes);
                 std::vector<std::uint64_t> taken;   // found first: an order the engine answers at once may close as it is handed over
-                for (const auto& [id, order] : orders_) if (order.account == account && (static_cast<long long>(m.fields.order_entry_body.trader_id.get().value()) == static_cast<long long>(order.entered.order_entry_body.trader_id.get().value())) && (static_cast<long long>(m.fields.order_entry_body.token_no.get().value()) == -1 || static_cast<long long>(m.fields.order_entry_body.token_no.get().value()) == static_cast<long long>(order.entered.order_entry_body.token_no.get().value())) && !(static_cast<long long>(order.entered.order_entry_body.st_order_flags.has_order_pre_open()) == 1)) taken.push_back(id);
+                for (const auto& [id, order] : orders_) if ((order.account == account || acting(client, order.account)) && (static_cast<long long>(m.fields.order_entry_body.trader_id.get().value()) == static_cast<long long>(order.entered.order_entry_body.trader_id.get().value())) && (static_cast<long long>(m.fields.order_entry_body.token_no.get().value()) == -1 || static_cast<long long>(m.fields.order_entry_body.token_no.get().value()) == static_cast<long long>(order.entered.order_entry_body.token_no.get().value())) && !(static_cast<long long>(order.entered.order_entry_body.st_order_flags.has_order_pre_open()) == 1)) taken.push_back(id);
                 for (const auto id : taken) {
                     const auto held = orders_.find(id);
                     if (held == orders_.end()) continue;
@@ -1973,6 +2190,54 @@ private:
         return 0;
     }
 
+    // What a client's open orders leave open: each one's open shares at the price it is valued at.
+    long double opened(const Risk& risk) const {
+        long double open = 0;
+        for (const auto& held : orders_) if (held.second.client == risk.username) open += static_cast<long double>(held.second.remaining) * held.second.valued;
+        return open;
+    }
+
+    // What a client's open orders of one side leave open, as the engine codes the side.
+    long double opened(const Risk& risk, char side) const {
+        long double open = 0;
+        for (const auto& held : orders_) if (held.second.client == risk.username && held.second.side == side) open += static_cast<long double>(held.second.remaining) * held.second.valued;
+        return open;
+    }
+
+    // Each orderbook's reference as the venue declares it, at the Ipc's price as the orderbook places the point: what a
+    // market order, which states no price, is valued at. 0 for one it does not list.
+    static std::int64_t reference_of(std::uint64_t orderbook) {
+        if (orderbook == 78753) return 6350880;
+        if (orderbook == 78754) return 2573320;
+        if (orderbook == 78755) return 1362600;
+        if (orderbook == 78756) return 3396;
+        if (orderbook == 78757) return 6393220;
+        if (orderbook == 78758) return 2591440;
+        return 0;
+    }
+
+    // An execution of an order a client entered, counted in what its orders have executed: the client, or none.
+    Risk* exposed(std::uint64_t id, std::uint64_t shares, long double price) {
+        const auto found = orders_.find(id);
+        if (found == orders_.end() || found->second.client.empty()) return nullptr;
+        const auto risk = risks_.find(found->second.client);
+        if (risk == risks_.end()) return nullptr;
+        risk->second.executed += static_cast<long double>(shares) * price;
+        return &risk->second;
+    }
+
+    // nnf_user_buy_value_limit: would the request break the limit of UserOpenValueLimit, which refuses it alone?
+    bool refuses_nnf_user_buy_value_limit(const Risk& risk, long double entering, long double leaving, char side) const {
+        const long double open_buy = opened(risk, 'B') + (side == 'B' ? entering - leaving : 0);   // what its buys leave open, with the request's
+        return risk.controls.user_open_value_limit && side == 'B' && entering > leaving && open_buy > risk.controls.user_open_value_limit_buy_rupees * 100;
+    }
+
+    // nnf_user_sell_value_limit: would the request break the limit of UserOpenValueLimit, which refuses it alone?
+    bool refuses_nnf_user_sell_value_limit(const Risk& risk, long double entering, long double leaving, char side) const {
+        const long double open_sell = opened(risk, 'S') + (side == 'S' ? entering - leaving : 0);   // what its sells leave open, with the request's
+        return risk.controls.user_open_value_limit && side == 'S' && entering > leaving && open_sell > risk.controls.user_open_value_limit_sell_rupees * 100;
+    }
+
     // The client's open orders nnf_cancel_all_on_logout cancels (CancelOnLogout), each as nnf_kill_switch cancels an order, marked 'Z'
     // as the request last acting on it, which tells the answer to its cancel apart.
     void canceled_nnf_cancel_all_on_logout(const Risk& risk) {
@@ -2006,6 +2271,36 @@ private:
     void logged_off(const Risk& risk) {
         if (risk.controls.cancel_on_logout) canceled_nnf_cancel_all_on_logout(risk);   // CancelOnLogout
         canceled_nnf_cancel_marked_on_logout(risk);   // every client's
+    }
+
+    // The BuyRupees of BranchOpenValueLimit of each branch the participants declare with it: -1 for any other branch.
+    static long double branch_branch_open_value_limit_buy_rupees(std::int64_t branch) {
+        if (branch == 1) return 2500000.0L;
+        return -1;
+    }
+
+    // nnf_branch_buy_value_limit: would the request break the limit of BranchOpenValueLimit of the branch it is entered in, which refuses it alone?
+    bool refuses_nnf_branch_buy_value_limit(std::int64_t branch, long double entering, long double leaving, char side) const {
+        const long double most = branch_branch_open_value_limit_buy_rupees(branch);
+        if (most < 0 || side != 'B' || entering <= leaving) return false;   // a branch not held, or a request adding nothing to the side's open value
+        long double open_buy = entering - leaving;   // what the side's open orders in the branch leave open, with the request's
+        for (const auto& held : orders_) if (held.second.side == 'B' && static_cast<std::int64_t>(held.second.entered.order_entry_body.branch_id.get().value()) == branch) open_buy += static_cast<long double>(held.second.remaining) * held.second.valued;
+        return open_buy > most * 100;
+    }
+
+    // The SellRupees of BranchOpenValueLimit of each branch the participants declare with it: -1 for any other branch.
+    static long double branch_branch_open_value_limit_sell_rupees(std::int64_t branch) {
+        if (branch == 1) return 2500000.0L;
+        return -1;
+    }
+
+    // nnf_branch_sell_value_limit: would the request break the limit of BranchOpenValueLimit of the branch it is entered in, which refuses it alone?
+    bool refuses_nnf_branch_sell_value_limit(std::int64_t branch, long double entering, long double leaving, char side) const {
+        const long double most = branch_branch_open_value_limit_sell_rupees(branch);
+        if (most < 0 || side != 'S' || entering <= leaving) return false;   // a branch not held, or a request adding nothing to the side's open value
+        long double open_sell = entering - leaving;   // what the side's open orders in the branch leave open, with the request's
+        for (const auto& held : orders_) if (held.second.side == 'S' && static_cast<std::int64_t>(held.second.entered.order_entry_body.branch_id.get().value()) == branch) open_sell += static_cast<long double>(held.second.remaining) * held.second.valued;
+        return open_sell > most * 100;
     }
 
     // One digit of a number a request states, counted from the right; -1 of one that is no number, is below zero or is too long to count.
@@ -2061,6 +2356,12 @@ private:
         const std::uint64_t id = next_id_;
         next_id_ += step_;
         return kStream + id;
+    }
+
+    // Does the user a session logged on as act on another user's orders as its own: one its control ActsFor lists?
+    bool acting(std::size_t client, const std::string& owner) const {
+        const auto& controls = clients_.at(client)->controls;
+        return controls.acts_for && listed_in(controls.acts_for_user, owner);
     }
 
     // Is a number another user's: one of an order held here for another user, or one another gateway gave - of another turn

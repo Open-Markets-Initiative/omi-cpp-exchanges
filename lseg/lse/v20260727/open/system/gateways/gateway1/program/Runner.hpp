@@ -1,0 +1,122 @@
+#pragma once
+
+// Generated London Stock Exchange Open order-entry gateway — one component, one process.
+// 
+// The sessions it serves and the orders it admits are the same ones the single binary
+// serves; only its links differ, and those are rings in shared memory that the venue's launcher created.
+
+#include "protocols/orderentry/Gateway.hpp"
+#include "protocols/ipc/IpcBus.hpp"
+#include "protocols/ipc/IpcTransforms.hpp"
+#include "protocols/ipc/Routes.hpp"
+#include "run/SharedRing.hpp"
+#include "net/Network.hpp"
+#include "SimulatorConfiguration.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <memory>
+#include <string_view>
+#include <thread>
+
+#include "Settings.hpp"
+
+namespace program {
+
+// Interrupted by the launcher stopping the venue; the handler only asks.
+inline std::atomic<bool> running{true};
+inline void on_interrupt(int) { running.store(false, std::memory_order_release); }
+
+// Called by main.cpp before anything else: a signal only asks the run to stop.
+inline void stop_on_signals() {
+    // A client hanging up must not kill the venue.
+    std::signal(SIGPIPE, SIG_IGN);
+    std::signal(SIGINT, on_interrupt);
+    std::signal(SIGTERM, on_interrupt);
+}
+
+// The gateway's run, from its options: main.cpp says what it throws.
+struct Runner {
+    const Options options;
+
+    int run() const {
+        const sim::RuntimeConfig& cfg = options.config;
+
+        // The links, attached the way their names say.
+        sim::MessageRing from_ordercache_gateway1("ordercache -> gateway1", sim::MessageRing::End::Reads);
+        sim::MessageRing from_makerbasic("makerbasic -> gateway1", sim::MessageRing::End::Reads);
+        sim::MessageRing to_ordercache_gateway1("gateway1 -> ordercache", sim::MessageRing::End::Writes);
+        sim::MessageRing to_makerbasic("gateway1 -> makerbasic", sim::MessageRing::End::Writes);
+
+        // pool place 1's gateway: each client's session's requests handed to the order cache, under the user it logged on as.
+        auto gateway1_forward = [&](char kind, std::string_view user, std::string_view bytes) {
+            const auto framed = sim::orderentry::addressed(kind, user, bytes);
+            sim::write_blocking(to_ordercache_gateway1, framed.data(), framed.size());
+        };
+        sim::orderentry::Gateway<decltype(gateway1_forward)> gateway1(gateway1_forward);
+        gateway1.allow("MAKER1", "maker001");
+        gateway1.allow("TAKER1", "taker001");
+        gateway1.allow("TESTER", "tester01");
+
+        // A session per trader process, against the link that carries it. To the gateway a
+        // trader on a link is what a client on a socket is: somewhere to write bytes.
+        auto makerbasic_reply = [&](const char* b, std::size_t n) { sim::write_blocking(to_makerbasic, b, n); };
+        std::size_t makerbasic_client = gateway1.connect(makerbasic_reply);
+
+        // Order entry over Tcp: a session per socket, opened as each client arrives.
+        net::TcpServer order_entry(cfg.order_entry.host, cfg.gateway1_port);
+        std::map<int, std::size_t> sessions;
+
+        std::printf("lseg-gateway1: order entry on %s:%u, 1 trader(s) on rings\n",
+                    cfg.order_entry.host.c_str(), (unsigned)cfg.gateway1_port);
+
+        // Nothing to do means nothing to do: back off rather than spin a core.
+        sim::Stopping stopping("lseg-gateway1");
+        auto finished = [&] {
+            return from_ordercache_gateway1.finished(false)
+                && from_makerbasic.finished(false)
+                && to_ordercache_gateway1.flushed()
+                && to_makerbasic.flushed();
+        };
+        sim::reading();   // launch.sh starts the next component once this one reads its links
+        while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
+            bool worked = false;
+            worked = from_ordercache_gateway1.read([&](std::string_view message) { gateway1.on_message(message); }) || worked;
+            worked = from_makerbasic.read([&](std::string_view bytes) { gateway1.on_bytes(makerbasic_client, bytes.data(), bytes.size()); }) || worked;
+            worked = order_entry.poll([&](int fd, std::string_view bytes) {
+                gateway1.on_bytes(sessions.at(fd), bytes.data(), bytes.size());
+            }, [&](int fd) {
+                if (const auto gone = sessions.find(fd); gone != sessions.end()) {
+                    gateway1.disconnect(gone->second);
+                    sessions.erase(gone);
+                }
+            }, [&](int fd) { sessions.emplace(fd, gateway1.connect([&order_entry, fd](const char* b, std::size_t n) { order_entry.send(fd, b, n); })); }) || worked;
+            gateway1.tick();
+            if (gateway1.ended(makerbasic_client)) {
+                gateway1.disconnect(makerbasic_client);
+                makerbasic_client = gateway1.connect(makerbasic_reply);
+                worked = true;
+            }
+            for (auto session = sessions.begin(); session != sessions.end(); ) {
+                if (!gateway1.ended(session->second)) { ++session; continue; }
+                order_entry.close(session->first);
+                gateway1.disconnect(session->second);
+                session = sessions.erase(session);
+                worked = true;
+            }
+            to_ordercache_gateway1.deliver();
+            to_makerbasic.deliver();
+            if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
+        }
+
+        std::printf("lseg-gateway1: stopped — %zu session(s) open\n", gateway1.sessions());
+
+        return 0;
+    }
+};
+
+}  // namespace program

@@ -72,10 +72,26 @@ void on_inbound(const std::function<void(Heard&, const Sender&)>& test) {
     auto emit = [&](const char* b, std::size_t n) { heard.ipc.emplace_back(b, n); };
     sim::components::Sequencer<decltype(emit)> sequencer(emit);
     Held listed;
+    Held exchange_state_held;   // the exchange state's link: what a case says on it, or an empty exchange state, as a venue's first day is said one
+    auto exchange_state = [&](const char* b, std::size_t n) { exchange_state_held.messages.emplace_back(b, n); };
+    bool exchange_state_said = false;
+    bool instrument_told = false;
     Held inbound;
     const std::function<void(const char*, std::size_t)> to_sequencer = [&](const char* b, std::size_t n) {
-        (n > 2 && b[2] == sim::IpcType::Instrument ? listed : inbound).messages.emplace_back(b, n);
-        while (sequencer.step(listed, inbound)) {}
+        if (sim::exchange_state::is_exchange_state(std::string_view(b, n))) {
+            exchange_state_said = true;
+            exchange_state_held.messages.emplace_back(b, n);
+        } else {
+            const bool listing = n > 2 && b[2] == sim::IpcType::Instrument;
+            if (!exchange_state_said && (!listing || instrument_told)) {
+                exchange_state_said = true;
+                sim::exchange_state::emit_start(exchange_state, 0, std::string_view{});
+                sim::exchange_state::emit_end(exchange_state, 0, std::string_view{}, 0, sim::exchange_state::basis);
+            }
+            instrument_told = instrument_told || listing;
+            (listing ? listed : inbound).messages.emplace_back(b, n);
+        }
+        while (sequencer.step(listed, exchange_state_held, inbound)) {}
     };
     const Sender send{ to_sequencer };
     test(heard, send);
@@ -386,17 +402,29 @@ void on_totalview(const std::function<void(Heard&, const Sender&)>& test) {
                 sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
                 sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
             }
-            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.display.get().value()) != 'A' && static_cast<char>(w.arrival.get().value()) != 'Y') {
                 auto totalview_order_replaced_moved_add = sim::to_totalview_order_replaced_moved_add(w, totalview_listed);
                 totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
                 sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
                 sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
             }
-            if (static_cast<char>(w.showing.get().value()) == 'A' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+            if (static_cast<char>(w.showing.get().value()) == 'A' && static_cast<char>(w.display.get().value()) != 'A' && static_cast<char>(w.arrival.get().value()) != 'Y') {
                 auto totalview_order_replaced_added = sim::to_totalview_order_replaced_added(w, totalview_listed);
                 totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
                 sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
                 sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.display.get().value()) != 'Y' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_moved_add_attributed = sim::to_totalview_order_replaced_moved_add_attributed(w, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved_add_attributed), sizeof totalview_order_replaced_moved_add_attributed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add_attributed), sizeof totalview_order_replaced_moved_add_attributed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add_attributed), sizeof totalview_order_replaced_moved_add_attributed);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'A' && static_cast<char>(w.display.get().value()) != 'Y' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_added_attributed = sim::to_totalview_order_replaced_added_attributed(w, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_added_attributed), sizeof totalview_order_replaced_added_attributed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_added_attributed), sizeof totalview_order_replaced_added_attributed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_added_attributed), sizeof totalview_order_replaced_added_attributed);
             }
             totalview.flush();
         },
@@ -420,10 +448,18 @@ void on_totalview(const std::function<void(Heard&, const Sender&)>& test) {
         },
         [&](const sim::ipc_ns::price_test_message& r) {
             // price_test_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
-            auto totalview_reg_sho_triggered = sim::to_totalview_reg_sho_triggered(r, totalview_listed);
-            totalview.publish_message(reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
-            sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
-            sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                auto totalview_reg_sho_triggered = sim::to_totalview_reg_sho_triggered(r, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+            }
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                auto totalview_reg_sho_continued = sim::to_totalview_reg_sho_continued(r, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_reg_sho_continued), sizeof totalview_reg_sho_continued);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_reg_sho_continued), sizeof totalview_reg_sho_continued);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_reg_sho_continued), sizeof totalview_reg_sho_continued);
+            }
             totalview.flush();
         },
         [&](const sim::ipc_ns::instrument_message& l) { totalview_listed.on_instrument(l); });
@@ -620,7 +656,9 @@ void on_totalview(const std::function<void(Heard&, const Sender&)>& test) {
 // Not built: OuchReplaceOrder PublishReplaced:Replaced at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == C.
 // Not built: OuchReplaceOrder PublishReplaced:Away at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == W.
 // Not built: OuchReplaceOrder PublishReplaced:Moved at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == M.
+// Not built: OuchReplaceOrder PublishReplaced:MovedAttributed at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == M.
 // Not built: OuchReplaceOrder PublishReplaced:Added at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == A.
+// Not built: OuchReplaceOrder PublishReplaced:AddedAttributed at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == A.
 // Not built: OuchReplaceOrder PublishReplaced:Unshown at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, its condition 'Field:Showing == N or Field:Arrival == Y' is not read as terms, so no message can be made to meet it.
 // Not built: OuchReplaceOrder PublishFill:Executed at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Auction the model states meets its term Field:Auction == N.
 // Not built: OuchReplaceOrder PublishFill:Hidden at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Auction the model states meets its term Field:Auction == N.
@@ -650,7 +688,9 @@ void on_totalview(const std::function<void(Heard&, const Sender&)>& test) {
 // Not built: FixReplace PublishReplaced:Replaced at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == C.
 // Not built: FixReplace PublishReplaced:Away at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == W.
 // Not built: FixReplace PublishReplaced:Moved at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == M.
+// Not built: FixReplace PublishReplaced:MovedAttributed at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == M.
 // Not built: FixReplace PublishReplaced:Added at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == A.
+// Not built: FixReplace PublishReplaced:AddedAttributed at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Showing the model states meets its term Field:Showing == A.
 // Not built: FixReplace PublishReplaced:Unshown at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, its condition 'Field:Showing == N or Field:Arrival == Y' is not read as terms, so no message can be made to meet it.
 // Not built: FixReplace PublishFill:Executed at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Auction the model states meets its term Field:Auction == N.
 // Not built: FixReplace PublishFill:Hidden at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Auction the model states meets its term Field:Auction == N.
@@ -701,6 +741,8 @@ void on_totalview(const std::function<void(Heard&, const Sender&)>& test) {
 // Not built: Uncross AnswerCanceledOuch:Protected at Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, its part, Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, is of family Gateway, which has no fixture in this cut.
 // Not built: Uncross PublishCanceled:Deleted at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Display the model states meets its term Field:Display == Y.
 // Not built: Uncross PublishCanceled:Unshown at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, it sends nothing and states no never, so a feed alone shows nothing of it.
+// Not built: Uncross PublishPriceTest:Restricted at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Price Test Reason the model states meets its term Field:Price Test Reason == T.
+// Not built: Uncross PublishPriceTest:Continued at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Price Test Reason the model states meets its term Field:Price Test Reason == C.
 // Not built: Uncross AnswerFillFix:Partial at Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, it receives Order Executed Message of Nasdaq.NsmEquities.Orders.Ouch.v5.0, which is no message the venue's Ipc frames: a part of family Gateway handed a protocol's message has no fixture in this cut.
 // Not built: Uncross AnswerFillFix:Filled at Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, it receives Order Executed Message of Nasdaq.NsmEquities.Orders.Ouch.v5.0, which is no message the venue's Ipc frames: a part of family Gateway handed a protocol's message has no fixture in this cut.
 // Not built: Uncross AnswerEliminatedFix:Eliminated at Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, it receives Canceled Message of Nasdaq.NsmEquities.Orders.Ouch.v5.0, which is no message the venue's Ipc frames: a part of family Gateway handed a protocol's message has no fixture in this cut.
@@ -808,4 +850,9 @@ void on_totalview(const std::function<void(Heard&, const Sender&)>& test) {
 // Not built: AdjustSchedule Sequence:Made at Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer, its condition 'the change is already made, or is none of that security's day' is not read as terms, so no message can be made to meet it.
 // Not built: AdjustSchedule Take:Taken at Nasdaq.NsmEquities.Equities.Complete.Matching.Engine, no verification test witnesses it, so nothing states the engine's state it is taken in.
 // Not built: ListInstrument Take:Listed at Nasdaq.NsmEquities.Equities.Complete.Matching.Engine, no verification test witnesses it, so nothing states the engine's state it is taken in.
+// Not built: KeepRestriction End:Kept at Nasdaq.NsmEquities.Equities.Complete.Matching.Engine, no verification test witnesses it, so nothing states the engine's state it is taken in.
+// Not built: KeepRestriction Keep:Kept at Nasdaq.NsmEquities.Equities.Complete.ExchangeState, its part, Nasdaq.NsmEquities.Equities.Complete.ExchangeState, is of family ExchangeState, which has no fixture in this cut.
+// Not built: ContinueRestriction Say:Said at Nasdaq.NsmEquities.Equities.Complete.ExchangeState, its part, Nasdaq.NsmEquities.Equities.Complete.ExchangeState, is of family ExchangeState, which has no fixture in this cut.
+// Not built: ContinueRestriction Take:Continued at Nasdaq.NsmEquities.Equities.Complete.Matching.Engine, no verification test witnesses it, so nothing states the engine's state it is taken in.
+// Not built: ContinueRestriction PublishPriceTest:Continued at Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, no value of Price Test Reason the model states meets its term Field:Price Test Reason == C.
 

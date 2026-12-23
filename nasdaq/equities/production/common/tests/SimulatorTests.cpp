@@ -13,6 +13,15 @@
 #include "store/Store.hpp"
 #include <chrono>
 #include "schedule/Schedule.hpp"
+#include <chrono>
+#include <functional>
+#include <string>
+#include <thread>
+#include <type_traits>
+#include <utility>
+#include <vector>
+#include "protocols/replay/totalviewrerequest/ReplayServer.hpp"
+#include "protocols/replay/totalviewrerequest/RerequestClient.hpp"
 #include "protocols/marketdata/totalview/PacketPublisher.hpp"
 
 namespace entry = ::nasdaq::nsmequities::orders::ouch::v5_0;
@@ -58,6 +67,153 @@ BOOST_AUTO_TEST_CASE(totalview_publishes_a_packet_its_model_reads) {
     BOOST_CHECK_EQUAL(publisher.next_seq(), 3u);
 }
 
+// --- Retransmissions: the runs of a feed's messages a client asks for, sent again in the feed's packets ---
+
+namespace {
+// A field written as its type holds it.
+template <typename Field, typename Value>
+void retransmitted_put(Field& field, Value value) { field.set(static_cast<std::remove_cvref_t<decltype(field.get().value())>>(value)); }
+
+// What a client is sent, packet by packet: each packet's first number, count and offset, and the messages it carries.
+struct retransmitted_watcher {
+    struct packet_seen { std::uint64_t first = 0, count = 0, offset = 0; std::string frame; };
+    std::vector<packet_seen> packets;
+    void packet(std::uint64_t first, std::uint64_t count, std::uint64_t offset, std::string_view frame) { packets.push_back({ first, count, offset, std::string(frame) }); }
+};
+
+// A message as a feed would publish one: bytes whose length and content say which it is.
+std::string retransmitted_message(std::uint64_t number) { return std::string(9 + number % 13, static_cast<char>('a' + number % 26)); }
+}
+
+// TotalViewRerequest: a run of three asked, served in the TotalView feed's packets, numbered, counted and offset as published; asked again, served again.
+BOOST_AUTO_TEST_CASE(VerifyTotalViewRerequestServesTheRunAsked) {
+    sim::replay::totalviewrerequest::Server<std::function<void(const char*, std::size_t)>> service("NSMTV00001");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(300);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::totalviewrerequest::rerequest::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.session(), 5, 3);
+    reader.request(service.session(), 5, 3);
+    while (service.pump()) {}
+    std::vector<std::uint64_t> served;
+    for (const auto& packet : watched.packets) {
+        BOOST_REQUIRE_GT(packet.count, 0u);
+        BOOST_REQUIRE_LE(packet.first + packet.count - 1, published.size());
+        std::string carried;
+        for (std::uint64_t number = packet.first; number < packet.first + packet.count; ++number) {
+            carried += published[number - 1];
+            served.push_back(number);
+        }
+        BOOST_CHECK(packet.frame.substr(sizeof(::nasdaq::common::mold64rerequest::udp::v1_0::packet_header)) == carried);   // the messages, as published
+    }
+    BOOST_CHECK(served == (std::vector<std::uint64_t>{ 5, 6, 7, 5, 6, 7 }));
+    BOOST_CHECK_EQUAL(watched.packets.size(), 2u);   // one packet a request
+    BOOST_CHECK(!service.ended(session));   // served, it may ask again
+}
+
+// TotalViewRerequest: a run longer than one packet holds is served one packet, as many messages from its first as fit; the rest,
+// asked for again, is served from where that packet ended.
+BOOST_AUTO_TEST_CASE(VerifyTotalViewRerequestServesWhatFitsOnePacket) {
+    sim::replay::totalviewrerequest::Server<std::function<void(const char*, std::size_t)>> service("NSMTV00001");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(300);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::totalviewrerequest::rerequest::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    reader.request(service.session(), 1, 300);
+    while (service.pump()) {}
+    BOOST_REQUIRE_EQUAL(watched.packets.size(), 1u);
+    const std::uint64_t fitted = watched.packets[0].count;
+    BOOST_CHECK_EQUAL(watched.packets[0].first, 1u);
+    BOOST_REQUIRE_LT(fitted, 300u);   // more than one packet holds
+    reader.request(service.session(), 1 + fitted, 300 - fitted);
+    while (service.pump()) {}
+    BOOST_REQUIRE_EQUAL(watched.packets.size(), 2u);
+    BOOST_CHECK_EQUAL(watched.packets[1].first, 1 + fitted);
+    std::vector<std::uint64_t> served;
+    for (const auto& packet : watched.packets) {
+        BOOST_REQUIRE_GT(packet.count, 0u);
+        BOOST_REQUIRE_LE(packet.first + packet.count - 1, published.size());
+        std::string carried;
+        for (std::uint64_t number = packet.first; number < packet.first + packet.count; ++number) {
+            carried += published[number - 1];
+            served.push_back(number);
+        }
+        BOOST_CHECK(packet.frame.substr(sizeof(::nasdaq::common::mold64rerequest::udp::v1_0::packet_header)) == carried);   // the messages, as published
+    }
+    for (std::size_t at = 0; at < served.size(); ++at) BOOST_CHECK_EQUAL(served[at], at + 1);
+}
+
+// TotalViewRerequest: a request it does not serve is ignored, nothing sent, and its session over.
+BOOST_AUTO_TEST_CASE(VerifyTotalViewRerequestIgnoresAnInvalidRequest) {
+    sim::replay::totalviewrerequest::Server<std::function<void(const char*, std::size_t)>> service("NSMTV00001");
+    std::vector<std::string> published;
+    std::vector<std::uint64_t> offsets;   // where each message was published in the stream
+    std::uint64_t offset = 0;
+    auto publish = [&](std::uint64_t count) {
+        for (std::uint64_t at = 0; at < count; ++at) {
+            published.push_back(retransmitted_message(published.size() + 1));
+            offsets.push_back(offset);
+            offset += published.back().size();
+            service.on_message(published.back().data(), published.back().size());
+        }
+    };
+    publish(50);
+    retransmitted_watcher watched;
+    std::size_t session = 0;
+    auto to_service = [&](const char* b, std::size_t n) { service.on_bytes(session, b, n); };
+    sim::replay::totalviewrerequest::rerequest::Client<decltype(to_service), retransmitted_watcher> reader(to_service, watched);
+    session = service.connect([&](const char* b, std::size_t n) { reader.on_bytes(b, n); });
+    service.disconnect(session);
+    // A request as the client sends one, captured, changed by `change`, and sent from a source of its own.
+    auto refused = [&](std::uint64_t from, std::uint64_t many, const std::function<void(std::string&)>& change) {
+        std::string sent;
+        auto capture = [&](const char* b, std::size_t n) { sent.assign(b, n); };
+        sim::replay::totalviewrerequest::rerequest::Client<decltype(capture), retransmitted_watcher> writer(capture, watched);
+        std::string received;
+        const auto asking = service.connect([&](const char* b, std::size_t n) { received.append(b, n); });
+        writer.request(service.session(), from, many);
+        change(sent);
+        service.on_bytes(asking, sent.data(), sent.size());
+        while (service.pump()) {}
+        BOOST_CHECK(received.empty());   // ignored: nothing sent
+        BOOST_CHECK(service.ended(asking));   // and the session over
+        service.disconnect(asking);
+    };
+    const auto as_sent = [](std::string&) {};
+    auto request = [](std::string& bytes) -> ::nasdaq::common::mold64rerequest::udp::v1_0::request_message& { return *::nasdaq::common::mold64rerequest::udp::v1_0::request_message::parse(reinterpret_cast<std::byte*>(bytes.data())); };
+    refused(1, 10, [&](std::string& bytes) { retransmitted_put(request(bytes).session, std::string_view("ANOTHER")); });   // another session
+    refused(0, 10, as_sent);   // a run from 0
+    refused(1, 0, as_sent);   // no messages asked
+    refused(51, 1, as_sent);   // past what the feed has published
+    refused(1, 10, [](std::string& bytes) { bytes.push_back('\0'); });   // a datagram longer than a request
+}
+
 // --- What cannot be read: a frame shorter than its own header, and a link that breaks in the middle of one ---
 
 #include <deque>
@@ -92,7 +248,10 @@ BOOST_AUTO_TEST_CASE(VerifyMalformedFrameLeavesOtherClientsServed) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     // The venue's instruments, as its store says them and the engine says each on: a gateway takes nothing before.
     sim::components::Store store([&](std::size_t, const char* b, std::size_t n) { event_emit(b, n); }, sim::components::listed("../../instruments/Nasdaq.NsmEquities.ini", { "ZVZZT ZWZZT ZXZZT" }));
@@ -361,7 +520,10 @@ BOOST_AUTO_TEST_CASE(gateway_admits_fills_and_cancels_an_order) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     matching::MatchingEngine engine(
         [&](const matching::Trade& t)  { sim::emit_trade(event_emit, t); },
@@ -480,7 +642,10 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
 
     // TakerBasic's gateway, gateway 2 of 8: it numbers 2, 10, 18 ...
     std::vector<std::string> takerbasic_sent;
@@ -528,7 +693,10 @@ BOOST_AUTO_TEST_CASE(VerifyEachTradersGatewayAnswersOnlyItsOwnOrders) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
 
     // The engine's events, told to every gateway.
     auto event_emit = [&](const char* b, std::size_t n) {
@@ -651,7 +819,10 @@ BOOST_AUTO_TEST_CASE(VerifyRefusedOrderIsCanceledClosed) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     std::atomic<std::uint64_t> trades{0};
     sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
@@ -740,7 +911,10 @@ BOOST_AUTO_TEST_CASE(VerifyCrossFillIsFlaggedWithItsCross) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { gateway.on_event(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     std::atomic<std::uint64_t> trades{0};
     sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);
@@ -816,7 +990,10 @@ BOOST_AUTO_TEST_CASE(VerifyCollectingAuctionIndicatesItsImbalance) {
         [](const sim::ipc_ns::reduce_refused_message&) {},
         [](const sim::ipc_ns::trade_broken_message&) {},
         [](const sim::ipc_ns::price_test_message&) {},
-        [](const sim::ipc_ns::instrument_message&) {});
+        [](const sim::ipc_ns::instrument_message&) {},
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
     auto event_emit = [&](const char* b, std::size_t n) { events.on_message(std::string_view(b, n)); };
     std::atomic<std::uint64_t> trades{0};
     sim::components::Engine<decltype(event_emit), sim::instruments> engine(event_emit, trades);

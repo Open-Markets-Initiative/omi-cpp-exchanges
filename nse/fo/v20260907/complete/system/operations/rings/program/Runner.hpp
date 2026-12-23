@@ -28,6 +28,10 @@ struct Runner {
         else        sim::IpcRing::discard("scheduler -> sequencer");
         if (create) sim::IpcRing::create("operations -> sequencer");
         else        sim::IpcRing::discard("operations -> sequencer");
+        if (create) sim::IpcRing::create("operations -> scheduler");
+        else        sim::IpcRing::discard("operations -> scheduler");
+        if (create) sim::IpcRing::create("scheduler -> operations");
+        else        sim::IpcRing::discard("scheduler -> operations");
         if (create) sim::IpcRing::create("sequencer -> engine");
         else        sim::IpcRing::discard("sequencer -> engine");
         if (create) sim::IpcRing::create("engine -> gateway");
@@ -53,7 +57,7 @@ struct Runner {
         if (create) sim::MessageRing::create("directmaker -> gatewaynnfdirect");
         else        sim::MessageRing::discard("directmaker -> gatewaynnfdirect");
 
-        std::printf("nse-rings: %s 16 links\n", create ? "created" : "discarded");
+        std::printf("nse-rings: %s 18 links\n", create ? "created" : "discarded");
         return 0;
     }
 };

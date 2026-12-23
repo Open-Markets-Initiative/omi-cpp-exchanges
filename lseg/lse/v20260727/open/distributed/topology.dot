@@ -1,0 +1,59 @@
+// London Stock Exchange Open — the venue's components and the links between them.
+//
+// Generated from the exchange's own declaration, so it cannot disagree with what was
+// built. Render it with:  dot -Tsvg topology.dot -o topology.svg
+
+digraph lseg {
+    rankdir = LR;
+    graph [fontname = "Helvetica", bgcolor = "transparent", splines = true];
+    node  [fontname = "Helvetica", fontsize = 10, shape = box, style = "rounded,filled", fillcolor = "#eef2f7", color = "#5b6b7c"];
+    edge  [fontname = "Helvetica", fontsize = 9, color = "#5b6b7c"];
+
+    // The outside world: the venue's participants, its own traders among them, and its supervisor where it has one.
+    participants [label = "participants\norder entry", shape = note, fillcolor = "#fdf6e3"];
+    marketdata [label = "participants\nmarket data", shape = note, fillcolor = "#fdf6e3"];
+
+    // The components, each its own process in the separated versions and its own thread in the single binary.
+    subgraph cluster_entry {
+        label = "entry";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        gateway1 [label = "gateway1\norder entry"];
+        gateway2 [label = "gateway2\norder entry"];
+        ntgirecovery [label = "ntgirecovery\nrecovery"];
+    }
+    subgraph cluster_matching {
+        label = "matching";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        ordercache [label = "ordercache\norder cache"];
+        engine [label = "engine\nmatching"];
+        sequencer [label = "sequencer\nsequencer"];
+    }
+    subgraph cluster_scheduler {
+        label = "scheduler";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        scheduler [label = "scheduler\ntrading day"];
+    }
+    subgraph cluster_data {
+        label = "data";
+        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+        gtp [label = "gtp\nfeed"];
+    }
+
+    // From outside, each line its protocol and transport, whichever version is running.
+    participants -> gateway1 [label = "NativeTradingGateway Ntgi v21.3 Tcp", dir = both];
+    participants -> gateway2 [label = "NativeTradingGateway Ntgi v21.3 Tcp", dir = both];
+    gtp -> marketdata [label = "Level2Incremental Gtp v27.3 Udp"];
+    participants -> ntgirecovery [label = "NativeTradingGatewayRecovery Ntgi v21.3 Tcp", dir = back];
+
+    // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    gateway1 -> ordercache [label = "NativeTradingGateway Ntgi v21.3 Tcp"];
+    gateway2 -> ordercache [label = "NativeTradingGateway Ntgi v21.3 Tcp"];
+    ordercache -> sequencer [label = "OrderCacheInboundSequencer Ipc v2026 Tcp"];
+    scheduler -> sequencer [label = "TradingDayInboundSequencer Ipc v2026 Tcp"];
+    sequencer -> engine [label = "InboundSequencerMatchingEngine Ipc v2026 Tcp"];
+    engine -> ordercache [label = "MatchingEngineOrderCache Ipc v2026 Tcp"];
+    ordercache -> gateway1 [label = "NativeTradingGateway Ntgi v21.3 Tcp"];
+    ordercache -> gateway2 [label = "NativeTradingGateway Ntgi v21.3 Tcp"];
+    engine -> gtp [label = "MatchingEngineGtpFeed Ipc v2026 Tcp"];
+    ordercache -> ntgirecovery [label = "NativeTradingGateway Ntgi v21.3 Tcp"];
+}

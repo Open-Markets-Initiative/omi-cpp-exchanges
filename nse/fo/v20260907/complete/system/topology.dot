@@ -38,6 +38,8 @@ digraph nse {
     gatewaynnfdirect -> sequencer [label = "NnfDirectGatewayInboundSequencer Ipc v2026 ring"];
     scheduler -> sequencer [label = "TradingDayInboundSequencer Ipc v2026 ring"];
     operations -> sequencer [label = "MarketOperationsInboundSequencer Ipc v2026 ring"];
+    operations -> scheduler [label = "MarketOperationsTradingDay Ipc v2026 ring"];
+    scheduler -> operations [label = "TradingDayMarketOperations Ipc v2026 ring"];
     sequencer -> engine [label = "InboundSequencerMatchingEngine Ipc v2026 ring"];
     engine -> gateway [label = "MatchingEngineNnfGateway Ipc v2026 ring"];
     engine -> gatewaynnfdirect [label = "MatchingEngineNnfDirectGateway Ipc v2026 ring"];

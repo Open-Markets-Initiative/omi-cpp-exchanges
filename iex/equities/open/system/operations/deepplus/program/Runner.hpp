@@ -140,6 +140,18 @@ struct Runner {
                 }
                 deepplus.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // DeepPlus keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                const auto deepplus_booked_1 = deepplus_book.order_execute(static_cast<sim::deepplus::book::OrderId>(y.order_id.get().value()), static_cast<sim::deepplus::book::Quantity>(y.quantity.get().value()));
+                deepplus_book.top(sim::deepplus::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (static_cast<char>(y.display.get().value()) == 'Y' && deepplus_booked_1.reported) {
+                    auto deepplus_order_reduced = sim::to_deepplus_order_reduced(y, deepplus_numbers, deepplus_booked_1);
+                    deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                    sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                }
+                deepplus.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::instrument_message& l) { deepplus_listed.on_instrument(l); });
 

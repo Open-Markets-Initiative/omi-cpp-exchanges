@@ -32,11 +32,14 @@ struct RuntimeConfig {
     unsigned short gatewayfixtakerorders_port;
     std::string gatewayfixmaker_target;   // where gatewayfixmakerorders is, which gatewayfixmaker dials for each of its clients
     std::string gatewayfixtaker_target;   // where gatewayfixtakerorders is, which gatewayfixtaker dials for each of its clients
-    Endpoint totalview_feed;
+    Endpoint totalview_feed_a;
+    Endpoint totalview_feed_b;
     std::string glimpse_replay_host;   // the interface its clients dial
     unsigned short glimpse_replay_port;
     std::string totalviewtcp_replay_host;   // the interface its clients dial
     unsigned short totalviewtcp_replay_port;
+    std::string totalviewrerequest_replay_host;   // the interface its clients dial
+    unsigned short totalviewrerequest_replay_port;
     // One endpoint per link: the reader listens there and the writer dials it.
     Endpoint to_sequencera_gatewaymakerbasic_link;
     Endpoint to_sequencerb_gatewaymakerbasic_link;
@@ -78,6 +81,12 @@ struct RuntimeConfig {
     Endpoint to_totalview_link;
     Endpoint to_glimpse_link;
     Endpoint to_totalviewtcp_link;
+    Endpoint to_totalviewrerequest_link;
+    Endpoint to_exchangestate_sequencera_link;
+    Endpoint to_exchangestate_sequencerb_link;
+    Endpoint to_exchangestate_outbound_link;
+    Endpoint from_exchangestatea_link;
+    Endpoint from_exchangestateb_link;
     Endpoint to_makerbasic_link;
     Endpoint from_makerbasic_link;
     Endpoint to_takerbasic_link;
@@ -109,6 +118,9 @@ struct RuntimeConfig {
     std::string restart_traders;   // the session numbers each FIX trader reached
     std::string restart_outbound;   // the order its outbound sequencer passed the engines' events on in
     std::string restart_told;   // everything its outbound sequencer told the gateways and the feeds
+    // The exchange state: the directory it keeps each trading day's exchange state in, none where empty, and the day it takes back, YYYYMMDD; empty for the previous trading day.
+    std::string exchange_state_directory;
+    std::string exchange_state_from;
     // The instruments the venue's store lists: the file it loads, and on each board the symbols it selects, in order.
     std::string instruments_file;
     std::array<std::string, 1> instruments_select;
@@ -286,12 +298,16 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("gateway-fixtaker.port", po::value<unsigned short>(&c.gatewayfixtaker_port)->default_value(18118))
         ("gateway-fixmakerorders.port", po::value<unsigned short>(&c.gatewayfixmakerorders_port)->default_value(18119))
         ("gateway-fixtakerorders.port", po::value<unsigned short>(&c.gatewayfixtakerorders_port)->default_value(18120))
-        ("feed-totalview.group", po::value<std::string>(&c.totalview_feed.host)->default_value("233.54.12.112"))
-        ("feed-totalview.port", po::value<unsigned short>(&c.totalview_feed.port)->default_value(26479))
+        ("feed-totalview-a.group", po::value<std::string>(&c.totalview_feed_a.host)->default_value("233.54.12.112"))
+        ("feed-totalview-a.port", po::value<unsigned short>(&c.totalview_feed_a.port)->default_value(26479))
+        ("feed-totalview-b.group", po::value<std::string>(&c.totalview_feed_b.host)->default_value("233.49.196.112"))
+        ("feed-totalview-b.port", po::value<unsigned short>(&c.totalview_feed_b.port)->default_value(26480))
         ("replay-glimpse.host", po::value<std::string>(&c.glimpse_replay_host)->default_value("127.0.0.1"))
         ("replay-glimpse.port", po::value<unsigned short>(&c.glimpse_replay_port)->default_value(18102))
         ("replay-totalviewtcp.host", po::value<std::string>(&c.totalviewtcp_replay_host)->default_value("127.0.0.1"))
         ("replay-totalviewtcp.port", po::value<unsigned short>(&c.totalviewtcp_replay_port)->default_value(18103))
+        ("replay-totalviewrerequest.host", po::value<std::string>(&c.totalviewrerequest_replay_host)->default_value("127.0.0.1"))
+        ("replay-totalviewrerequest.port", po::value<unsigned short>(&c.totalviewrerequest_replay_port)->default_value(18105))
         ("target-gatewayfixmaker.host", po::value<std::string>(&c.gatewayfixmaker_target)->default_value("gatewayfixmakerorders"))
         ("target-gatewayfixtaker.host", po::value<std::string>(&c.gatewayfixtaker_target)->default_value("gatewayfixtakerorders"))
         ("link-to_sequencera_gatewaymakerbasic.host", po::value<std::string>(&c.to_sequencera_gatewaymakerbasic_link.host)->default_value("sequencera"))
@@ -374,38 +390,50 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("link-to_glimpse.port", po::value<unsigned short>(&c.to_glimpse_link.port)->default_value(19038))
         ("link-to_totalviewtcp.host", po::value<std::string>(&c.to_totalviewtcp_link.host)->default_value("totalviewtcp"))
         ("link-to_totalviewtcp.port", po::value<unsigned short>(&c.to_totalviewtcp_link.port)->default_value(19039))
+        ("link-to_totalviewrerequest.host", po::value<std::string>(&c.to_totalviewrerequest_link.host)->default_value("totalviewrerequest"))
+        ("link-to_totalviewrerequest.port", po::value<unsigned short>(&c.to_totalviewrerequest_link.port)->default_value(19040))
+        ("link-to_exchangestate_sequencera.host", po::value<std::string>(&c.to_exchangestate_sequencera_link.host)->default_value("exchangestate"))
+        ("link-to_exchangestate_sequencera.port", po::value<unsigned short>(&c.to_exchangestate_sequencera_link.port)->default_value(19041))
+        ("link-to_exchangestate_sequencerb.host", po::value<std::string>(&c.to_exchangestate_sequencerb_link.host)->default_value("exchangestate"))
+        ("link-to_exchangestate_sequencerb.port", po::value<unsigned short>(&c.to_exchangestate_sequencerb_link.port)->default_value(19042))
+        ("link-to_exchangestate_outbound.host", po::value<std::string>(&c.to_exchangestate_outbound_link.host)->default_value("exchangestate"))
+        ("link-to_exchangestate_outbound.port", po::value<unsigned short>(&c.to_exchangestate_outbound_link.port)->default_value(19043))
+        ("link-from_exchangestatea.host", po::value<std::string>(&c.from_exchangestatea_link.host)->default_value("sequencera"))
+        ("link-from_exchangestatea.port", po::value<unsigned short>(&c.from_exchangestatea_link.port)->default_value(19044))
+        ("link-from_exchangestateb.host", po::value<std::string>(&c.from_exchangestateb_link.host)->default_value("sequencerb"))
+        ("link-from_exchangestateb.port", po::value<unsigned short>(&c.from_exchangestateb_link.port)->default_value(19045))
         ("link-to_makerbasic.host", po::value<std::string>(&c.to_makerbasic_link.host)->default_value("makerbasic"))
-        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19040))
+        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19046))
         ("link-from_makerbasic.host", po::value<std::string>(&c.from_makerbasic_link.host)->default_value("gatewaymakerbasic"))
-        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19041))
+        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19047))
         ("link-to_takerbasic.host", po::value<std::string>(&c.to_takerbasic_link.host)->default_value("takerbasic"))
-        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19042))
+        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19048))
         ("link-from_takerbasic.host", po::value<std::string>(&c.from_takerbasic_link.host)->default_value("gatewaytakerbasic"))
-        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19043))
+        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19049))
         ("link-to_replay.host", po::value<std::string>(&c.to_replay_link.host)->default_value("replay"))
-        ("link-to_replay.port", po::value<unsigned short>(&c.to_replay_link.port)->default_value(19044))
+        ("link-to_replay.port", po::value<unsigned short>(&c.to_replay_link.port)->default_value(19050))
         ("link-from_replay.host", po::value<std::string>(&c.from_replay_link.host)->default_value("gatewayreplay"))
-        ("link-from_replay.port", po::value<unsigned short>(&c.from_replay_link.port)->default_value(19045))
+        ("link-from_replay.port", po::value<unsigned short>(&c.from_replay_link.port)->default_value(19051))
         ("link-to_requests.host", po::value<std::string>(&c.to_requests_link.host)->default_value("requests"))
-        ("link-to_requests.port", po::value<unsigned short>(&c.to_requests_link.port)->default_value(19046))
+        ("link-to_requests.port", po::value<unsigned short>(&c.to_requests_link.port)->default_value(19052))
         ("link-from_requests.host", po::value<std::string>(&c.from_requests_link.host)->default_value("gatewayrequests"))
-        ("link-from_requests.port", po::value<unsigned short>(&c.from_requests_link.port)->default_value(19047))
+        ("link-from_requests.port", po::value<unsigned short>(&c.from_requests_link.port)->default_value(19053))
         ("link-to_makersecond.host", po::value<std::string>(&c.to_makersecond_link.host)->default_value("makersecond"))
-        ("link-to_makersecond.port", po::value<unsigned short>(&c.to_makersecond_link.port)->default_value(19048))
+        ("link-to_makersecond.port", po::value<unsigned short>(&c.to_makersecond_link.port)->default_value(19054))
         ("link-from_makersecond.host", po::value<std::string>(&c.from_makersecond_link.host)->default_value("gatewaymakersecond"))
-        ("link-from_makersecond.port", po::value<unsigned short>(&c.from_makersecond_link.port)->default_value(19049))
+        ("link-from_makersecond.port", po::value<unsigned short>(&c.from_makersecond_link.port)->default_value(19055))
         ("link-to_takersecond.host", po::value<std::string>(&c.to_takersecond_link.host)->default_value("takersecond"))
-        ("link-to_takersecond.port", po::value<unsigned short>(&c.to_takersecond_link.port)->default_value(19050))
+        ("link-to_takersecond.port", po::value<unsigned short>(&c.to_takersecond_link.port)->default_value(19056))
         ("link-from_takersecond.host", po::value<std::string>(&c.from_takersecond_link.host)->default_value("gatewaytakersecond"))
-        ("link-from_takersecond.port", po::value<unsigned short>(&c.from_takersecond_link.port)->default_value(19051))
+        ("link-from_takersecond.port", po::value<unsigned short>(&c.from_takersecond_link.port)->default_value(19057))
         ("link-to_fixmaker.host", po::value<std::string>(&c.to_fixmaker_link.host)->default_value("fixmaker"))
-        ("link-to_fixmaker.port", po::value<unsigned short>(&c.to_fixmaker_link.port)->default_value(19052))
+        ("link-to_fixmaker.port", po::value<unsigned short>(&c.to_fixmaker_link.port)->default_value(19058))
         ("link-from_fixmaker.host", po::value<std::string>(&c.from_fixmaker_link.host)->default_value("gatewayfixmaker"))
-        ("link-from_fixmaker.port", po::value<unsigned short>(&c.from_fixmaker_link.port)->default_value(19053))
+        ("link-from_fixmaker.port", po::value<unsigned short>(&c.from_fixmaker_link.port)->default_value(19059))
         ("link-to_fixtaker.host", po::value<std::string>(&c.to_fixtaker_link.host)->default_value("fixtaker"))
-        ("link-to_fixtaker.port", po::value<unsigned short>(&c.to_fixtaker_link.port)->default_value(19054))
+        ("link-to_fixtaker.port", po::value<unsigned short>(&c.to_fixtaker_link.port)->default_value(19060))
         ("link-from_fixtaker.host", po::value<std::string>(&c.from_fixtaker_link.host)->default_value("gatewayfixtaker"))
-        ("link-from_fixtaker.port", po::value<unsigned short>(&c.from_fixtaker_link.port)->default_value(19055))
+        ("link-from_fixtaker.port", po::value<unsigned short>(&c.from_fixtaker_link.port)->default_value(19061))
         ("schedule.preopen", po::value<std::string>(&c.day_given[0])->default_value("0"))
         ("schedule.halt-zxzzt", po::value<std::string>(&c.day_given[1])->default_value("0"))
         ("schedule.openinglockin", po::value<std::string>(&c.day_given[2])->default_value("25"))
@@ -435,6 +463,8 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("restart.traders", po::value<std::string>(&c.restart_traders)->default_value("trader.numbers"))
         ("restart.outbound", po::value<std::string>(&c.restart_outbound)->default_value("outbound.journal"))
         ("restart.told", po::value<std::string>(&c.restart_told)->default_value("outbound.told"))
+        ("exchange-state.directory", po::value<std::string>(&c.exchange_state_directory)->default_value("exchange-state"))
+        ("exchange-state.from", po::value<std::string>(&c.exchange_state_from)->default_value(""))
         ("instruments.file", po::value<std::string>(&c.instruments_file)->default_value("../../instruments/Nasdaq.NsmEquities.ini"))
         ("instruments.symbols", po::value<std::string>(&c.instruments_select[0])->default_value("ZVZZT ZWZZT ZXZZT"))
         ("recording.directory", po::value<std::string>(&c.recording_directory)->default_value("recordings"))

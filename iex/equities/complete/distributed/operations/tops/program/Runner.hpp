@@ -293,6 +293,18 @@ struct Runner {
                 if (w.ends_event.get().value() != 0) { tops_event_ended(); }   // the engine's event ends: what Tops holds of it goes out
                 tops.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // Tops keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                tops_book.order_execute(static_cast<sim::tops::book::OrderId>(y.order_id.get().value()), static_cast<sim::tops::book::Quantity>(y.quantity.get().value()));
+                const auto tops_booked_2 = tops_book.top(sim::tops::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (tops_booked_2.reported) {
+                    auto tops_quote_reduced = sim::to_tops_quote_reduced(y, tops_booked_2);
+                    tops_hold(std::string("0") + std::string(reinterpret_cast<const char*>(&tops_quote_reduced.fields.symbol), sizeof tops_quote_reduced.fields.symbol), std::string(reinterpret_cast<const char*>(&tops_quote_reduced.fields.symbol), sizeof tops_quote_reduced.fields.symbol), tops_quote_reduced);
+                }
+                if (y.ends_event.get().value() != 0) { tops_event_ended(); }   // the engine's event ends: what Tops holds of it goes out
+                tops.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::trade_broken_message& x) {
                 tops_event_ended();   // a message outside any event of the engine: what Tops holds goes out first
@@ -314,13 +326,24 @@ struct Runner {
             [&](const sim::ipc_ns::price_test_message& r) {
                 tops_event_ended();   // a message outside any event of the engine: what Tops holds goes out first
                 // price_test_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
-                auto tops_short_sale_price_test_triggered = sim::to_tops_short_sale_price_test_triggered(r);
-                tops.publish_message(reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
-                sim::write_blocking(to_topssnap, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
-                sim::write_blocking(to_topsgapfill, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                    auto tops_short_sale_price_test_triggered = sim::to_tops_short_sale_price_test_triggered(r);
+                    tops.publish_message(reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                    sim::write_blocking(to_topssnap, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                    sim::write_blocking(to_topsgapfill, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                }
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                    auto tops_short_sale_price_test_continued = sim::to_tops_short_sale_price_test_continued(r);
+                    tops.publish_message(reinterpret_cast<const char*>(&tops_short_sale_price_test_continued), sizeof tops_short_sale_price_test_continued);
+                    sim::write_blocking(to_topssnap, reinterpret_cast<const char*>(&tops_short_sale_price_test_continued), sizeof tops_short_sale_price_test_continued);
+                    sim::write_blocking(to_topsgapfill, reinterpret_cast<const char*>(&tops_short_sale_price_test_continued), sizeof tops_short_sale_price_test_continued);
+                }
                 tops.flush();
             },
-            [&](const sim::ipc_ns::instrument_message& l) { tops_listed.on_instrument(l); });
+            [&](const sim::ipc_ns::instrument_message& l) { tops_listed.on_instrument(l); },
+            [](const sim::ipc_ns::exchange_state_start_message&) {},
+            [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+            [](const sim::ipc_ns::exchange_state_end_message&) {});
 
         std::printf("iex-tops: publishing to %s:%u\n", cfg.tops_feed.host.c_str(), (unsigned)cfg.tops_feed.port);
 

@@ -43,12 +43,14 @@ COPY --from=build /build/nasdaq_distributed_outbound ./
 COPY --from=build /build/nasdaq_distributed_sequencera ./
 COPY --from=build /build/nasdaq_distributed_sequencerb ./
 COPY --from=build /build/nasdaq_distributed_store ./
+COPY --from=build /build/nasdaq_distributed_exchangestate ./
 COPY --from=build /build/nasdaq_distributed_standbya ./
 COPY --from=build /build/nasdaq_distributed_standbyb ./
 COPY --from=build /build/nasdaq_distributed_operations ./
 COPY --from=build /build/nasdaq_distributed_totalview ./
 COPY --from=build /build/nasdaq_distributed_glimpse ./
 COPY --from=build /build/nasdaq_distributed_totalviewtcp ./
+COPY --from=build /build/nasdaq_distributed_totalviewrerequest ./
 COPY --from=build /build/nasdaq_distributed_makerbasic ./
 COPY --from=build /build/nasdaq_distributed_takerbasic ./
 COPY --from=build /build/nasdaq_distributed_replay ./
@@ -80,10 +82,13 @@ EXPOSE 18118
 EXPOSE 18102
 # TotalViewTcp
 EXPOSE 18103
+# TotalViewRerequest
+EXPOSE 18105/udp
 
 # Its feeds are multicast, which a bridged network does not carry: a client on another
 # machine takes the feed off a replay service above, or shares this container's network.
-# feed TotalView: 233.54.12.112:26479/udp
+# feed TotalView A: 233.54.12.112:26479/udp
+# feed TotalView B: 233.49.196.112:26480/udp
 
 ENTRYPOINT ["./nasdaq_simulator"]
 CMD ["--serve"]

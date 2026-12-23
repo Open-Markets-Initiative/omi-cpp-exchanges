@@ -25,11 +25,13 @@ struct Joined {
     std::string_view to;
 };
 
-const std::array<Joined, 16> links{
+const std::array<Joined, 18> links{
     Joined{ "gateway -> sequencer", "gateway", "sequencer" },
     Joined{ "gatewaynnfdirect -> sequencer", "gatewaynnfdirect", "sequencer" },
     Joined{ "scheduler -> sequencer", "scheduler", "sequencer" },
     Joined{ "operations -> sequencer", "operations", "sequencer" },
+    Joined{ "operations -> scheduler", "operations", "scheduler" },
+    Joined{ "scheduler -> operations", "scheduler", "operations" },
     Joined{ "sequencer -> engine", "sequencer", "engine" },
     Joined{ "engine -> gateway", "engine", "gateway" },
     Joined{ "engine -> gatewaynnfdirect", "engine", "gatewaynnfdirect" },

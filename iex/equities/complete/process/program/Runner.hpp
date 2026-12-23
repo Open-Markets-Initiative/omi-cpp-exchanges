@@ -57,6 +57,7 @@
 #include "engine/Engine.hpp"
 #include "sequencer/Sequencer.hpp"
 #include "store/Store.hpp"
+#include "exchange_state/ExchangeState.hpp"
 #include "operations/Operations.hpp"
 #include "listing/Listing.hpp"
 #include "MarketDataLog.hpp"
@@ -149,6 +150,9 @@ struct Runner {
         sim::IpcQueue to_deep("engine -> deep");
         sim::IpcQueue to_tops("engine -> tops");
         sim::IpcQueue to_deepplus("engine -> deepplus");
+        sim::IpcQueue to_exchangestate_sequencer("sequencer -> exchangestate");
+        sim::IpcQueue to_exchangestate_engine("engine -> exchangestate");
+        sim::IpcQueue from_exchangestate("exchangestate -> sequencer");
 
         // Counted from several threads: what crossed the links, and what the engine matched.
         std::atomic<std::uint64_t> ipc_msgs{0}, ipc_events{0}, trades{0};
@@ -440,6 +444,22 @@ struct Runner {
                 if (w.ends_event.get().value() != 0) { deep_event_ended(); }   // the engine's event ends: what Deep holds of it goes out
                 deep.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // Deep keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                const auto deep_booked_1 = deep_book.order_execute(static_cast<sim::deep::book::OrderId>(y.order_id.get().value()), static_cast<sim::deep::book::Quantity>(y.quantity.get().value()));
+                deep_book.top(sim::deep::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (deep_booked_1.reported && deep_booked_1.order_side == sim::deep::book::Side::Bid) {
+                    auto deep_level_reduced_buy = sim::to_deep_level_reduced_buy(y, deep_booked_1);
+                    deep_hold(std::string("0") + std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.symbol), sizeof deep_level_reduced_buy.fields.symbol) + std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.price), sizeof deep_level_reduced_buy.fields.price), std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.symbol), sizeof deep_level_reduced_buy.fields.symbol), deep_level_reduced_buy);
+                }
+                if (deep_booked_1.reported && deep_booked_1.order_side == sim::deep::book::Side::Ask) {
+                    auto deep_level_reduced_sell = sim::to_deep_level_reduced_sell(y, deep_booked_1);
+                    deep_hold(std::string("1") + std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.symbol), sizeof deep_level_reduced_sell.fields.symbol) + std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.price), sizeof deep_level_reduced_sell.fields.price), std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.symbol), sizeof deep_level_reduced_sell.fields.symbol), deep_level_reduced_sell);
+                }
+                if (y.ends_event.get().value() != 0) { deep_event_ended(); }   // the engine's event ends: what Deep holds of it goes out
+                deep.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::trade_broken_message& x) {
                 deep_event_ended();   // a message outside any event of the engine: what Deep holds goes out first
@@ -461,13 +481,24 @@ struct Runner {
             [&](const sim::ipc_ns::price_test_message& r) {
                 deep_event_ended();   // a message outside any event of the engine: what Deep holds goes out first
                 // price_test_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
-                auto deep_short_sale_price_test_triggered = sim::to_deep_short_sale_price_test_triggered(r);
-                deep.publish_message(reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
-                sim::write_blocking(to_deepsnap, reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
-                sim::write_blocking(to_deepgapfill, reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                    auto deep_short_sale_price_test_triggered = sim::to_deep_short_sale_price_test_triggered(r);
+                    deep.publish_message(reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
+                    sim::write_blocking(to_deepsnap, reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
+                    sim::write_blocking(to_deepgapfill, reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
+                }
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                    auto deep_short_sale_price_test_continued = sim::to_deep_short_sale_price_test_continued(r);
+                    deep.publish_message(reinterpret_cast<const char*>(&deep_short_sale_price_test_continued), sizeof deep_short_sale_price_test_continued);
+                    sim::write_blocking(to_deepsnap, reinterpret_cast<const char*>(&deep_short_sale_price_test_continued), sizeof deep_short_sale_price_test_continued);
+                    sim::write_blocking(to_deepgapfill, reinterpret_cast<const char*>(&deep_short_sale_price_test_continued), sizeof deep_short_sale_price_test_continued);
+                }
                 deep.flush();
             },
-            [&](const sim::ipc_ns::instrument_message& l) { deep_listed.on_instrument(l); });
+            [&](const sim::ipc_ns::instrument_message& l) { deep_listed.on_instrument(l); },
+            [](const sim::ipc_ns::exchange_state_start_message&) {},
+            [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+            [](const sim::ipc_ns::exchange_state_end_message&) {});
         // Tops publishes each event of the engine as one (<Events>): what it holds of one goes out as the event ends, in the order first made.
         std::vector<std::tuple<std::string, std::string, std::variant<iex::iexequities::tops::iextp::v1_66::quote_update_message>>> tops_event;   // each message held: its key, its instrument, the message
         const auto tops_hold = [&](std::string key, std::string instrument, const auto& made) {
@@ -691,6 +722,18 @@ struct Runner {
                 if (w.ends_event.get().value() != 0) { tops_event_ended(); }   // the engine's event ends: what Tops holds of it goes out
                 tops.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // Tops keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                tops_book.order_execute(static_cast<sim::tops::book::OrderId>(y.order_id.get().value()), static_cast<sim::tops::book::Quantity>(y.quantity.get().value()));
+                const auto tops_booked_2 = tops_book.top(sim::tops::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (tops_booked_2.reported) {
+                    auto tops_quote_reduced = sim::to_tops_quote_reduced(y, tops_booked_2);
+                    tops_hold(std::string("0") + std::string(reinterpret_cast<const char*>(&tops_quote_reduced.fields.symbol), sizeof tops_quote_reduced.fields.symbol), std::string(reinterpret_cast<const char*>(&tops_quote_reduced.fields.symbol), sizeof tops_quote_reduced.fields.symbol), tops_quote_reduced);
+                }
+                if (y.ends_event.get().value() != 0) { tops_event_ended(); }   // the engine's event ends: what Tops holds of it goes out
+                tops.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::trade_broken_message& x) {
                 tops_event_ended();   // a message outside any event of the engine: what Tops holds goes out first
@@ -712,13 +755,24 @@ struct Runner {
             [&](const sim::ipc_ns::price_test_message& r) {
                 tops_event_ended();   // a message outside any event of the engine: what Tops holds goes out first
                 // price_test_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
-                auto tops_short_sale_price_test_triggered = sim::to_tops_short_sale_price_test_triggered(r);
-                tops.publish_message(reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
-                sim::write_blocking(to_topssnap, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
-                sim::write_blocking(to_topsgapfill, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                    auto tops_short_sale_price_test_triggered = sim::to_tops_short_sale_price_test_triggered(r);
+                    tops.publish_message(reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                    sim::write_blocking(to_topssnap, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                    sim::write_blocking(to_topsgapfill, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                }
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                    auto tops_short_sale_price_test_continued = sim::to_tops_short_sale_price_test_continued(r);
+                    tops.publish_message(reinterpret_cast<const char*>(&tops_short_sale_price_test_continued), sizeof tops_short_sale_price_test_continued);
+                    sim::write_blocking(to_topssnap, reinterpret_cast<const char*>(&tops_short_sale_price_test_continued), sizeof tops_short_sale_price_test_continued);
+                    sim::write_blocking(to_topsgapfill, reinterpret_cast<const char*>(&tops_short_sale_price_test_continued), sizeof tops_short_sale_price_test_continued);
+                }
                 tops.flush();
             },
-            [&](const sim::ipc_ns::instrument_message& l) { tops_listed.on_instrument(l); });
+            [&](const sim::ipc_ns::instrument_message& l) { tops_listed.on_instrument(l); },
+            [](const sim::ipc_ns::exchange_state_start_message&) {},
+            [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+            [](const sim::ipc_ns::exchange_state_end_message&) {});
         sim::IpcEventServer deepplus_events(
             [&](const sim::ipc_ns::trade_message& t) {
                 deepplus_numbers.draw(t.symbol.get_trimmed().value(), deepplus_listed.listing_numberprefix_number(t.symbol.get_trimmed().value()), static_cast<std::uint64_t>(t.execution_id.get().value()));   // and the message draws its own, kept by its match
@@ -919,6 +973,19 @@ struct Runner {
                 }
                 deepplus.flush();
             },
+            [&](const sim::ipc_ns::order_reduced_message& y) {
+                // DeepPlus keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+                const auto deepplus_booked_1 = deepplus_book.order_execute(static_cast<sim::deepplus::book::OrderId>(y.order_id.get().value()), static_cast<sim::deepplus::book::Quantity>(y.quantity.get().value()));
+                deepplus_book.top(sim::deepplus::book::Key::of(y.symbol.get().value()));
+                // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+                if (static_cast<char>(y.display.get().value()) == 'Y' && deepplus_booked_1.reported) {
+                    auto deepplus_order_reduced = sim::to_deepplus_order_reduced(y, deepplus_numbers, deepplus_booked_1);
+                    deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                    sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                    sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                }
+                deepplus.flush();
+            },
             [](const sim::ipc_ns::cancel_refused_message&) {},
             [&](const sim::ipc_ns::trade_broken_message& x) {
                 // trade_broken_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
@@ -938,13 +1005,24 @@ struct Runner {
             },
             [&](const sim::ipc_ns::price_test_message& r) {
                 // price_test_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
-                auto deepplus_short_sale_price_test_triggered = sim::to_deepplus_short_sale_price_test_triggered(r);
-                deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
-                sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
-                sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                    auto deepplus_short_sale_price_test_triggered = sim::to_deepplus_short_sale_price_test_triggered(r);
+                    deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                    sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                    sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                }
+                if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                    auto deepplus_short_sale_price_test_continued = sim::to_deepplus_short_sale_price_test_continued(r);
+                    deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_continued), sizeof deepplus_short_sale_price_test_continued);
+                    sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_continued), sizeof deepplus_short_sale_price_test_continued);
+                    sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_continued), sizeof deepplus_short_sale_price_test_continued);
+                }
                 deepplus.flush();
             },
-            [&](const sim::ipc_ns::instrument_message& l) { deepplus_listed.on_instrument(l); });
+            [&](const sim::ipc_ns::instrument_message& l) { deepplus_listed.on_instrument(l); },
+            [](const sim::ipc_ns::exchange_state_start_message&) {},
+            [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+            [](const sim::ipc_ns::exchange_state_end_message&) {});
 
         // MakerBasic's gateway: each client's session reaches the engine as framed Ipc messages.
         auto gatewaymakerbasic_emit = [&](const char* b, std::size_t n) {
@@ -964,11 +1042,13 @@ struct Runner {
         gatewaymakerbasic.allow("AIQOR2", "aiqor20000");
         gatewaymakerbasic.allow("AIQMP1", "aiqmp10000");
         gatewaymakerbasic.allow("AIQMP2", "aiqmp20000");
+        gatewaymakerbasic.allow("AIQDF1", "aiqdf10000");
+        gatewaymakerbasic.allow("AIQDF2", "aiqdf20000");
 
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer gatewaymakerbasic_events(
             [&](const sim::ipc_ns::trade_message& t) { gatewaymakerbasic.on_event(t); },
-            [](const sim::ipc_ns::order_rested_message&) {},
+            [&](const sim::ipc_ns::order_rested_message& o) { gatewaymakerbasic.on_event(o); },
             [&](const sim::ipc_ns::order_canceled_message& c) { gatewaymakerbasic.on_event(c); },
             [&](const sim::ipc_ns::order_accepted_message& a) { gatewaymakerbasic.on_event(a); },
             [&](const sim::ipc_ns::order_eliminated_message& e) { gatewaymakerbasic.on_event(e); },
@@ -977,10 +1057,14 @@ struct Runner {
             [](const sim::ipc_ns::cross_completed_message&) {},
             [](const sim::ipc_ns::imbalance_indicated_message&) {},
             [&](const sim::ipc_ns::order_replaced_message& w) { gatewaymakerbasic.on_event(w); },
+            [&](const sim::ipc_ns::order_reduced_message& y) { gatewaymakerbasic.on_event(y); },
             [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaymakerbasic.on_event(k); },
             [&](const sim::ipc_ns::trade_broken_message& x) { gatewaymakerbasic.on_event(x); },
             [](const sim::ipc_ns::price_test_message&) {},
-            [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); });
+            [&](const sim::ipc_ns::instrument_message& l) { gatewaymakerbasic.on_event(l); },
+            [](const sim::ipc_ns::exchange_state_start_message&) {},
+            [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+            [](const sim::ipc_ns::exchange_state_end_message&) {});
 
         // TakerBasic's gateway: each client's session reaches the engine as framed Ipc messages.
         auto gatewaytakerbasic_emit = [&](const char* b, std::size_t n) {
@@ -996,7 +1080,7 @@ struct Runner {
         // The engine events the gateway answers, on the gateway's own thread.
         sim::IpcEventServer gatewaytakerbasic_events(
             [&](const sim::ipc_ns::trade_message& t) { gatewaytakerbasic.on_event(t); },
-            [](const sim::ipc_ns::order_rested_message&) {},
+            [&](const sim::ipc_ns::order_rested_message& o) { gatewaytakerbasic.on_event(o); },
             [&](const sim::ipc_ns::order_canceled_message& c) { gatewaytakerbasic.on_event(c); },
             [&](const sim::ipc_ns::order_accepted_message& a) { gatewaytakerbasic.on_event(a); },
             [&](const sim::ipc_ns::order_eliminated_message& e) { gatewaytakerbasic.on_event(e); },
@@ -1005,14 +1089,22 @@ struct Runner {
             [](const sim::ipc_ns::cross_completed_message&) {},
             [](const sim::ipc_ns::imbalance_indicated_message&) {},
             [&](const sim::ipc_ns::order_replaced_message& w) { gatewaytakerbasic.on_event(w); },
+            [&](const sim::ipc_ns::order_reduced_message& y) { gatewaytakerbasic.on_event(y); },
             [&](const sim::ipc_ns::cancel_refused_message& k) { gatewaytakerbasic.on_event(k); },
             [&](const sim::ipc_ns::trade_broken_message& x) { gatewaytakerbasic.on_event(x); },
             [](const sim::ipc_ns::price_test_message&) {},
-            [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); });
+            [&](const sim::ipc_ns::instrument_message& l) { gatewaytakerbasic.on_event(l); },
+            [](const sim::ipc_ns::exchange_state_start_message&) {},
+            [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+            [](const sim::ipc_ns::exchange_state_end_message&) {});
 
         // The engine's events, framed onto every consumer's queue.
         auto event_emit = [&](const char* b, std::size_t n) {
             ipc_events.fetch_add(1, std::memory_order_relaxed);
+            if (sim::exchange_state::is_exchange_state(std::string_view(b, n))) {
+                sim::write_blocking(to_exchangestate_engine, b, n);
+                return;
+            }
             sim::write_blocking(to_clients_gatewaymakerbasic, b, n);
             sim::write_blocking(to_clients_gatewaytakerbasic, b, n);
             sim::write_blocking(to_deep, b, n);
@@ -1055,6 +1147,22 @@ struct Runner {
         // engine's order before anything else. A file not there, or a symbol it does not list, stops the venue here.
         auto store_emit = [&](std::size_t, const char* b, std::size_t n) { sim::write_blocking(from_store, b, n); };
         sim::components::Store<decltype(store_emit)> store_component(store_emit, sim::components::listed_or_stop(cfg.instruments_file, cfg.instruments_select));
+        // The exchange state: as the day ends, what each engine carries and whose each order is, kept under the day's date in
+        // the directory a served venue's settings give; as the day starts, the day before said back to each engine's
+        // sequencer, which reads it after the instruments. The startup run keeps none, and is said an empty exchange state.
+        auto exchange_state_emit = [&](std::size_t engine, const char* b, std::size_t n) { switch (engine) { case 0: sim::write_blocking(from_exchangestate, b, n); break; default: break; } };
+        sim::components::ExchangeState<decltype(exchange_state_emit)> exchange_state_component(exchange_state_emit, serve ? cfg.exchange_state_directory : std::string(), serve ? cfg.exchange_state_from : std::string(), std::vector<std::string>{ "engine" }, std::vector<std::string>{  }, std::vector<sim::components::ExchangeStateTwin>{  });
+        // Each engine's sequencer asks for the day before: the business date served, and the day before it. The startup
+        // run asks for none, and is said an empty exchange state.
+        struct ExchangeStateAsk { decltype(to_exchangestate_sequencer)* link; void operator()(const char* b, std::size_t n) const { sim::write_blocking(*link, b, n); } };
+        if (serve) {
+            const auto today = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
+            ExchangeStateAsk to_exchangestate_sequencer_ask{ &to_exchangestate_sequencer };
+            sim::exchange_state::emit_asked(to_exchangestate_sequencer_ask, sim::exchange_state::dated(today), 0);
+        } else {
+            ExchangeStateAsk to_exchangestate_sequencer_ask{ &to_exchangestate_sequencer };
+            sim::exchange_state::emit_asked(to_exchangestate_sequencer_ask, 0, 0);
+        }
 
         // Traders: each trades through the venue's own order entry, as a client session like any
         // other — its bytes reach the gateway over a queue instead of a socket.
@@ -1116,8 +1224,14 @@ struct Runner {
         // One thread per component. Each owns its own state: the gateway its client sockets,
         // the engine its book, each feed its publisher — nothing is shared but the queues.
         sim::Component engine_thread("engine", [&] { return engine_component.step(sequenced); });
-        sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, from_operations, from_listing); });
+        sim::Component sequencer_thread("sequencer", [&] { return sequencer_component.step(from_store, from_exchangestate, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, from_operations, from_listing); });
         sim::Component store_thread("store", [&] { return store_component.step(); });
+        sim::Component exchangestate_thread("exchangestate", [&] {
+            bool worked = false;
+            worked = to_exchangestate_sequencer.read([&](std::string_view message) { exchange_state_component.heard(message); }) || worked;
+            worked = to_exchangestate_engine.read([&](std::string_view message) { exchange_state_component.heard(message); }) || worked;
+            return worked;
+        });
         sim::Component operations_thread("operations", [&] { return operations_component.step(); });
         sim::Component listing_thread("listing", [&] { return listing_component.step(); });
         sim::Component deep_thread("deep", [&] {
@@ -1362,6 +1476,7 @@ struct Runner {
         engine_thread.start();
         sequencer_thread.start();
         store_thread.start();   // before the day and the gateways, though its sequencer puts every instrument first whatever starts first
+        exchangestate_thread.start();   // its sequencers step nothing on until it says the day before back
         operations_thread.start();
         listing_thread.start();
         deep_thread.start();
@@ -1382,26 +1497,26 @@ struct Runner {
         // same orders meet in the same order every time, whatever the threads' timing.
         if (!serve) {
             // Everyone is logged in before the first turn.
-            bool settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000));
+            bool settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_exchangestate_sequencer, &to_exchangestate_engine, &from_exchangestate, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &exchangestate_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000));
             for (int tick = 0; tick < 20; ++tick) {
                 for (const auto& scheduled : decltype(sequencer_component)::Scheduling::schedule) {
                     if (!(tick == scheduled.tick)) continue;
                     sequencer_component.ask(scheduled);   // put in order on its next pass
-                    settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
+                    settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_exchangestate_sequencer, &to_exchangestate_engine, &from_exchangestate, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &exchangestate_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
                 }
                 sequencer_component.indicate();
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_exchangestate_sequencer, &to_exchangestate_engine, &from_exchangestate, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &exchangestate_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
                 makerbasic_turn.ask();
                 settled = makerbasic_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_exchangestate_sequencer, &to_exchangestate_engine, &from_exchangestate, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &exchangestate_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
                 takerbasic_turn.ask();
                 settled = takerbasic_turn.wait() && settled;
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_exchangestate_sequencer, &to_exchangestate_engine, &from_exchangestate, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &exchangestate_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
             }
             for (const auto& scheduled : decltype(sequencer_component)::Scheduling::schedule) {
                 if (!(scheduled.tick >= 20)) continue;
                 sequencer_component.ask(scheduled);   // put in order on its next pass
-                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
+                settled = sim::quiesce({ &to_sequencer_gatewaymakerbasic, &to_sequencer_gatewaytakerbasic, &sequenced, &to_clients_gatewaymakerbasic, &to_clients_gatewaytakerbasic, &from_operations, &from_listing, &sequencer_component.asks(), &from_store, &to_exchangestate_sequencer, &to_exchangestate_engine, &from_exchangestate, &to_deep, &to_tops, &to_deepplus, &to_makerbasic, &from_makerbasic, &to_takerbasic, &from_takerbasic, &to_deepsnap, &to_topssnap, &to_deepplussnap, &to_deepgapfill, &to_topsgapfill, &to_deepplusgapfill }, { &engine_thread, &sequencer_thread, &gatewaymakerbasic_thread, &gatewaytakerbasic_thread, &operations_thread, &listing_thread, &store_thread, &exchangestate_thread, &deep_thread, &tops_thread, &deepplus_thread, &makerbasic_thread, &takerbasic_thread, &deepsnap_thread, &topssnap_thread, &deepplussnap_thread, &deepgapfill_thread, &topsgapfill_thread, &deepplusgapfill_thread }, std::chrono::milliseconds(5000)) && settled;
             }
             if (!settled)
                 std::puts("iex-simulator: the run did not settle between turns — see the counts below");
@@ -1431,8 +1546,12 @@ struct Runner {
         operations_thread.stop();
         listing_thread.stop();
         store_thread.stop();
+        exchangestate_thread.stop();
+        to_exchangestate_sequencer.close();
+        to_exchangestate_engine.close();
         sequencer_thread.stop();
         from_store.close();
+        from_exchangestate.close();
         to_sequencer_gatewaymakerbasic.close();
         to_sequencer_gatewaytakerbasic.close();
         from_operations.close();

@@ -54,6 +54,8 @@ flowchart TD
     gateways2 -->|NnfDirectGatewayInboundSequencer Ipc v2026 ring| sequencer
     scheduler -->|TradingDayInboundSequencer Ipc v2026 ring| sequencer
     operations -->|MarketOperationsInboundSequencer Ipc v2026 ring| sequencer
+    operations -->|MarketOperationsTradingDay Ipc v2026 ring| scheduler
+    scheduler -->|TradingDayMarketOperations Ipc v2026 ring| operations
     sequencer -->|InboundSequencerMatchingEngine Ipc v2026 ring| engine
     engine -->|MatchingEngineNnfGateway Ipc v2026 ring| gateways1
     engine -->|MatchingEngineNnfDirectGateway Ipc v2026 ring| gateways2

@@ -41,12 +41,16 @@ enum class Peg : std::uint8_t { None, Midpoint, Near, Far };
 // away market and no quote of another's, so each trades as an unrouted order does.
 enum class Instruction : std::uint8_t { Unrouted, Routed, Sweep, TradeAt, Discretionary };
 
+// How an order's minimum is met: by all it trades with together, or by each execution - what is left below it then
+// canceled, or held to what is left.
+enum class MinMethod : std::uint8_t { Composite, EachCanceling, EachWhole };
+
 // What is done of two orders of one owner that would trade with each other, as the arriving one says:
 // the arriving order canceled (Newest), the resting one (Oldest), both (Both), the smaller and both
 // where they are equal (Smaller), the smaller canceled and the larger lowered by its size
 // (Decrement). Remover is said of an order resting: whatever the arriving one says; arriving, it
 // prevents nothing.
-enum class Prevention : std::uint8_t { None, Newest, Oldest, Both, Smaller };
+enum class Prevention : std::uint8_t { None, Newest, Oldest, Both, Smaller, DecrementLarger };
 
 // What a prevented match took of an order, as its owner is told: the shares that would have traded
 // and their price, the order they would have traded with, the venue's code of what was done,
@@ -75,17 +79,28 @@ struct Order {
     std::int64_t  expires = 0;   // when it expires by a time of its own, in nanoseconds since the epoch: a GTT order's
     Instruction   instruction = Instruction::Unrouted;   // how it is handled beside its type
     std::uint64_t min_qty = 0;   // the fewest shares it trades at a time, where it names any: a Minimum Quantity order
+    MinMethod     min_method = MinMethod::Composite;   // how its minimum is met: by all it trades with together, or by each execution
     bool          post_only = false;   // does it only post: it trades as it arrives only where that betters its limit by an increment
     bool          trade_now = false;   // resting unseen and locked by an order that posts, does it take it: Nasdaq's Trade Now
     bool          fixed_peg = false;   // pegged to the midpoint, priced by it once and canceled once it moves: a Fixed Midpoint Peg
     bool          short_sale = false;   // is it a short sale, held to the short sale price test while its security is under one
+    std::uint64_t floor = 0;   // the size it shows at a time, where it keeps the rest behind it: a reserve order's
     std::uint64_t group = 0;   // whose it is: two orders of one group, not 0, do not trade with each other
     Prevention    prevention = Prevention::None;   // what is done of two such orders that would trade, as the arriving one says
     Prevented     prevented{};   // what a prevented match took of it, on the cancel or the reduce that says so
+    std::uint64_t display = 0;   // what of it the book shows now, where it shows a floor
+    std::uint64_t renamed = 0;   // the id it stood under before what it shows was refreshed, as it is told resting again; 0 otherwise
+    std::uint64_t random = 0;   // the range its displayed size is drawn from about its floor, where it has one: a Random Reserve
+    std::uint64_t entered = 0;   // when it took its place at its price, in the engine's own count: what ranks it in time there
     bool          traded_arriving = false;   // a replacement told replaced having traded as it arrived
     std::uint64_t min_named = 0;   // the minimum it named, its effective one being the lesser of that and its size: last, so no order built field by field names it
     std::int64_t  fixed_twice = 0;   // a fixed peg ranked at the midpoint: that midpoint, twice over; 0 where ranked at its limit. Last, so no order built field by field names it
 };
+
+// How much of a resting order the book shows: its floor's worth where it shows one, all of it otherwise.
+inline std::uint64_t showing(const Order& o) {
+    return o.floor > 0 ? std::min(o.display, o.qty) : o.qty;
+}
 
 // The price a market order stands at: it trades at any price, so it is ahead of every limit on
 // its side, and it is no price an auction could cross at.
@@ -188,6 +203,11 @@ struct IgnoreReplace {
     void operator()(std::uint64_t, const Order&) const {}
 };
 
+// The reduce callback of an engine whose owner does not listen for reduces.
+struct IgnoreReduce {
+    void operator()(const Order&, std::uint64_t) const {}
+};
+
 // Continuous price-time-priority matching engine for one instrument.
 //   on_trade(Trade)             — a fill was generated (aggressor vs resting)
 //   on_rest(const Order&)       — residual quantity now rests in the book
@@ -195,25 +215,29 @@ struct IgnoreReplace {
 //   on_eliminated(const Order&) — what was left of an order never to rest was taken out
 //   on_accepted(const Order&)   — the book took an order, as it now stands, before anything it makes of it
 //   on_replaced(std::uint64_t, const Order&) — an order replaced: its old id, and what of it now rests
+//   on_reduced(const Order&, std::uint64_t) — an order lowered where it stands: what of it rests, and the shares taken
 // Pure logic: no I/O, no threading — the owner drives it and forwards the callbacks
 // to the order gateway and the market-data feeds.
-template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreCancel, typename OnEliminated = IgnoreCancel, typename OnAccepted = IgnoreCancel, typename OnReplaced = IgnoreReplace>
+template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreCancel, typename OnEliminated = IgnoreCancel, typename OnAccepted = IgnoreCancel, typename OnReplaced = IgnoreReplace, typename OnReduced = IgnoreReduce>
 class MatchingEngine {
 public:
     MatchingEngine(OnTrade on_trade, OnRest on_rest)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(), on_eliminated_(), on_accepted_(), on_replaced_() {}
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(), on_eliminated_(), on_accepted_(), on_replaced_(), on_reduced_() {}
 
     MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(), on_accepted_(), on_replaced_() {}
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(), on_accepted_(), on_replaced_(), on_reduced_() {}
 
     MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnEliminated on_eliminated)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(), on_replaced_() {}
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(), on_replaced_(), on_reduced_() {}
 
     MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnEliminated on_eliminated, OnAccepted on_accepted)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(on_accepted), on_replaced_() {}
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(on_accepted), on_replaced_(), on_reduced_() {}
 
     MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnEliminated on_eliminated, OnAccepted on_accepted, OnReplaced on_replaced)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(on_accepted), on_replaced_(on_replaced) {}
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(on_accepted), on_replaced_(on_replaced), on_reduced_() {}
+
+    MatchingEngine(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnEliminated on_eliminated, OnAccepted on_accepted, OnReplaced on_replaced, OnReduced on_reduced)
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_eliminated_(on_eliminated), on_accepted_(on_accepted), on_replaced_(on_replaced), on_reduced_(on_reduced) {}
 
 
     // Would an order trade in full as it arrives: does that much rest on the other side, at its
@@ -235,7 +259,7 @@ public:
         repeg();   // the book's pegged orders follow the midpoint as it stands before this one
         if (order.peg != Peg::None) {
             order.shown = false;   // a pegged order is never shown
-            const auto price = pegged(order, quote());
+            const auto price = pegged(order, quote(), true);
             if (!price) {   // no midpoint to follow: it waits out of the book, or goes, where it is never to rest
                 if (order.fixed_peg) { on_eliminated_(order); return; }   // a fixed peg with no midpoint to be priced by is canceled as it arrives
                 if (order.lifetime == Lifetime::Immediate || order.lifetime == Lifetime::Whole) { on_eliminated_(order); return; }
@@ -262,8 +286,8 @@ public:
             if (order.shown) order.lifetime = Lifetime::Immediate;   // one marked to be displayed is taken as IOC (Rule 4703(e))
             order.shown = false;   // and none is ever displayed
             const bool met = order.side == Side::Buy
-                ? available(order, asks_, [&](std::int64_t level) { return level <= order.price; }) >= order.min_qty
-                : available(order, bids_, [&](std::int64_t level) { return level >= order.price; }) >= order.min_qty;
+                ? min_met(order, asks_, [&](std::int64_t level) { return level <= order.price; })
+                : min_met(order, bids_, [&](std::int64_t level) { return level >= order.price; });
             if (!met) {
                 if (order.lifetime == Lifetime::Immediate) { on_eliminated_(order); return; }
                 order.price = passive(order);
@@ -281,6 +305,11 @@ public:
             order.price = order.side == Side::Buy ? ticks_.below(band_upper_) : ticks_.above(band_lower_);   // a shown limit order posted at the band - at the nearest price its increments permit within it - keeping its own limit (Enter.BeyondPriceBand Reprice)
         }
 
+        if (order.min_qty > 0 && order.qty > 0) {   // what the cross left of an order naming its minimum (Rule 11.190(b)(11)(G)(ii))
+            if (order.qty < order.min_qty && order.min_method == MinMethod::EachCanceling) { order.shown = false; on_eliminated_(order); return; }   // canceled back
+            if (order.qty < order.min_qty) order.min_qty = order.qty;   // otherwise what is left is its minimum
+            if (min_stopped_) order.price = passive(order);   // it stopped short of an order it may not rest crossing
+        }
         if (order.qty == 0) return;
         if (order.lifetime == Lifetime::Immediate || order.lifetime == Lifetime::Whole || order.price == market(order.side)) {
             order.shown = false;   // never to rest, so never shown: what is left goes
@@ -322,6 +351,28 @@ public:
         return there;
     }
 
+    // Is an arriving order's minimum met as it arrives: Composite, by all it may trade with together; by each execution,
+    // by the first order it would trade with, in priority (Rule 11.190(b)(11)(G)(iii)).
+    template <typename Book, typename Crosses>
+    bool min_met(const Order& in, const Book& opposite, Crosses crosses) const {
+        if (in.min_method == MinMethod::Composite) return available(in, opposite, crosses) >= in.min_qty;
+        for (const auto& [level, orders] : opposite) {
+            if (!crosses(level)) break;
+            for (const auto& o : orders) {
+                if (o.min_qty > in.qty || prevents(in, o)) continue;   // one it is too small for, passed over
+                return std::min(in.qty, showing(o)) >= in.min_qty;   // the first it would trade with, for what it shows
+            }
+        }
+        return false;
+    }
+
+    bool min_stopped_ = false;   // did the last cross stop at an order one execution with would fall short of the minimum
+
+    // How the order a replace took out meets its minimum: its replacement keeps it, IEX's MinQtyInstruction being "Not
+    // changeable via Cancel/Replace" (IEX FIX Specification v3.12, p. 17).
+    MinMethod min_method_replaced() const { return min_method_replaced_; }
+    MinMethod min_method_replaced_ = MinMethod::Composite;
+
     // An order whose minimum is not met as it arrives posts unseen at its price - or, where that
     // would cross the book, a tick short of the best price on the other side: it may not rest
     // crossing it. Nasdaq reprices so where each order must meet the minimum (Rule 4703(e)); one
@@ -352,12 +403,12 @@ public:
         return aside;
     }
 
-    // And rejoins the book once it is done, behind what rests at its price: it loses its place in
-    // time there, which Nasdaq's book would not.
+    // And rejoins the book once it is done, at the place its stamp gives it: it keeps its place in
+    // time there, as Nasdaq's book would.
     void rejoin(const std::deque<Order>& aside) {
         for (const Order& o : aside) {
-            if (o.side == Side::Buy) place(bids_[o.price], o);
-            else                     place(asks_[o.price], o);
+            if (o.side == Side::Buy) placed(bids_[o.price], o);
+            else                     placed(asks_[o.price], o);
         }
     }
     // A halt's auction leaves out what the book held unseen as it halted - its non-displayed orders,
@@ -391,12 +442,14 @@ public:
         return true;
     }
 
-    // What a prevented match takes of an order, told its owner: all that is left of it, as a cancel. An arriving order never rested, so the book never showed it.
+    // What a prevented match takes of an order, told its owner: all that is left of it, as a cancel,
+    // or a part, as a reduce. An arriving order never rested, so the book never showed it.
     void prevented(Order order, std::uint64_t taken, std::uint64_t would, std::int64_t price, const Order& remover, std::uint64_t against, bool resting, bool shown) {
         order.prevented = Prevented{ would, price, against, 0, resting, shown };
         if (!resting) order.shown = false;
-        (void)taken; (void)remover;
-        on_canceled_(order);
+        if (taken >= order.qty) { on_canceled_(order); return; }
+        order.qty -= taken;
+        on_reduced_(order, taken);
     }
     // The daily limits: the given percentage either side of the reference price, rounded inward to a
     // tick as the static limits are; none where the percentage is none.
@@ -429,6 +482,30 @@ public:
         return o.price != market(o.side) && (o.price < daily_lower_ || o.price > daily_upper_);
     }
 
+
+    // What a reserve order shows at a time: its floor, or - a random replenishment's - a size drawn from its floor less
+    // its range to its floor plus its range: a number of round lots where its floor is one or more, and of shares where it
+    // is less, the most then no more than one share less than a round lot. A range of none, or of no less than the floor,
+    // draws nothing: the floor is shown. Drawn from the id it is shown under.
+    static std::uint64_t drawn(const Order& o) {
+        if (o.random == 0 || o.random >= o.floor) return o.floor;
+        constexpr std::uint64_t lot = 100;   // a normal unit of trading
+        const std::uint64_t low = o.floor - o.random;
+        std::uint64_t high = o.floor + o.random;
+        std::uint64_t step = lot;   // round lots
+        if (o.floor < lot) {   // shares, below a round lot
+            step = 1;
+            if (high >= lot) high = lot - 1;
+        }
+        const std::uint64_t sizes = (high - low) / step + 1;   // the sizes from the least to the most
+        std::uint64_t mixed = o.id * 0x9E3779B97F4A7C15ULL;
+        mixed ^= mixed >> 30;
+        mixed *= 0xBF58476D1CE4E5B9ULL;
+        mixed ^= mixed >> 27;
+        mixed *= 0x94D049BB133111EBULL;
+        mixed ^= mixed >> 31;
+        return low + (mixed % sizes) * step;
+    }
 
     // Does a level hold an order the book shows?
     static bool level_shown(const std::deque<Order>& orders) {
@@ -524,9 +601,15 @@ public:
                 Order in = *at;   // it takes as an arriving order would, and stays where it rests
                 const std::int64_t limit = in.price;
                 const auto crosses = [&](std::int64_t price) { return reaches(limit, price); };
-                if (in.min_qty > 0 && available(in, opposite, crosses) < in.min_qty) { ++at; continue; }   // not yet as much as its minimum
+                if (in.min_qty > 0 && !min_met(in, opposite, crosses)) { ++at; continue; }   // its minimum not met
                 cross(in, opposite, crosses);
                 at->qty = in.qty;
+                if ((*at).qty > 0 && (*at).qty < (*at).min_qty && (*at).min_method == MinMethod::EachCanceling) {   // fewer left than its minimum: canceled (MinExec with Cancel Remaining)
+                    const Order gone = (*at);
+                    at = queue.erase(at);
+                    on_eliminated_(gone);
+                    continue;
+                }
                 at->min_qty = std::min(at->min_qty, at->qty);   // fewer left than its minimum: what is left is its minimum
                 if (at->qty == 0) at = queue.erase(at);
                 else ++at;
@@ -541,6 +624,13 @@ public:
     void restricted(bool on) { restricted_ = on; }
     bool restricted() const { return restricted_; }
 
+    // Is a trade tested against the short sale price test trigger: from the day's start of it to its stop - IEX's
+    // "The System will not calculate the Trigger Price of a covered security outside of the Regular Market Session"
+    // (Rule 11.290(c)(1)).
+    void price_test_start() { price_testing_ = true; }
+    void price_test_stop() { price_testing_ = false; }
+    bool price_testing() const { return price_testing_; }
+
     // The Short Sale Price Test (Nasdaq Equity 4, Rule 4763(b), (e)): a short sale neither trades nor
     // is shown at or below the best bid the book shows, so one priced there - or unpriced - is priced
     // an increment above it, its Permitted Price. One exempt from the test is not a short sale here.
@@ -553,6 +643,62 @@ public:
             if (order.price < permitted) order.price = permitted;
             return;
         }
+    }
+
+    // Reserve Size (Nasdaq Equity 4, Rule 4703(h)). An order posts showing its floor where it has
+    // more than that, and without one otherwise; one the book does not show has none.
+    static Order posted(Order o) {
+        if (o.floor == 0) return o;
+        if (!o.shown || o.qty <= o.floor) { o.floor = 0; o.display = 0; }
+        else o.display = std::min(drawn(o), o.qty);   // its floor, or a Random Reserve's draw
+        return o;
+    }
+
+    // Has a reserve order nothing left showing, with more behind it?
+    static bool spent(const Order& o) { return o.floor > 0 && o.display == 0 && o.qty > 0; }
+
+    // A reserve order shown again from what is behind it: under a new id, which says the one it
+    // stood under, and showing its floor - or all that is left, without one, where that is no more.
+    Order refreshed(const Order& o) {
+        Order next = o;
+        next.renamed = o.id;
+        next.id = (std::uint64_t{1} << 62) + ++refreshes_;   // no id an order is entered under
+        if (next.qty <= next.floor) { next.floor = 0; next.display = 0; }
+        else next.display = std::min(drawn(next), next.qty);   // its floor, or a Random Reserve's draw
+        return next;
+    }
+
+    // The order at a place in a level shown again: it leaves its place for the back of the shown
+    // orders there, as a new displayed order would stand, and its owner and the feed are told it
+    // rests under its new id. Returns the place the next order now stands at.
+    template <typename Queue>
+    typename Queue::iterator renewed(Queue& queue, typename Queue::iterator at) {
+        const Order next = refreshed(*at);
+        const auto stood = at - queue.begin();
+        queue.erase(at);
+        Order kept = next;
+        kept.renamed = 0;
+        auto behind = queue.begin();   // behind the shown orders here, what it keeps unseen keeping the time it took its place
+        while (behind != queue.end() && behind->shown) ++behind;
+        queue.insert(behind, kept);
+        on_rest_(next);
+        return queue.begin() + stood;
+    }
+
+    // And one shown again where it stands, as an auction leaves it.
+    void renew(Order& o) {
+        if (!spent(o)) return;
+        const Order next = refreshed(o);
+        o = next;
+        o.renamed = 0;
+        on_rest_(next);
+    }
+    // What the book does not show of an order, which an arriving order takes once it has taken every order
+    // shown at the price: all of a hidden one, and what a reserve order keeps behind its floor - ranked "as
+    // non-displayed interest" (Nasdaq Equity 4, Rule 4703(h)).
+    static std::uint64_t unshown(const Order& o) {
+        if (!o.shown) return o.qty;
+        return o.floor > 0 ? o.qty - std::min(o.display, o.qty) : 0;
     }
     // A cancel of an order on the book that trades on, not of one an auction collects apart: what
     // the auction holds is locked in. Returns false, and nothing changes, for one it holds.
@@ -574,6 +720,7 @@ public:
         }
         replacing_ = id;
         expires_replaced_ = removed.expires;
+        min_method_replaced_ = removed.min_method;
         told_replaced_ = removed.shown ? id : 0;   // named on the replacement's first fill as it arrives, where the book showed it
         return true;
     }    bool on_cancel(std::uint64_t id) {
@@ -604,6 +751,7 @@ public:
         }
         replacing_ = id;
         expires_replaced_ = removed.expires;
+        min_method_replaced_ = removed.min_method;
         told_replaced_ = removed.shown ? id : 0;   // named on the replacement's first fill as it arrives, where the book showed it
         return true;
     }
@@ -1200,10 +1348,37 @@ public:
     // order is limited to - one beyond the band at the limit it is willing at, a buy above the
     // ceiling at the ceiling and a sell below the floor at the floor; a market order has no price
     // of its own:
+    // What a cross is drawn to where the steps before leave prices equal, at twice the price so a
+    // midpoint between two ticks is one - indicative() takes it as toward, 0 drawing to the reference:
+    //   the Opening cross, the nearest the midpoint of the best bid and offer of the book
+    //   trading on - its reference where that book has not both,
+    //   the Intraday cross, the nearest the last price the book traded at from its Opening
+    //   Cross until its Closing Cross - its reference where it has not traded since,
+    //   the Closing cross, the nearest the midpoint of the best bid and offer of the book
+    //   trading on - its reference where that book has not both,
+    //   any other, the nearest the reference price.
+    std::int64_t drawn(Cross cross, std::int64_t reference) const {
+        if (cross == Cross::Intraday) return 2 * (last_sale_ != 0 ? last_sale_ : reference);
+        if (cross == Cross::Opening || cross == Cross::Closing) {
+            bool has_bid = false, has_ask = false;
+            std::int64_t bid = 0, ask = 0;
+            for (const auto& [level, orders] : bids_) { if (level == market(Side::Buy) || orders.empty()) continue; has_bid = true; bid = level; break; }
+            for (const auto& [level, orders] : asks_) { if (level == market(Side::Sell) || orders.empty()) continue; has_ask = true; ask = level; break; }
+            if (has_bid && has_ask) return bid + ask;
+        }
+        return 2 * reference;
+    }
+
+    // What a cross would cross at, drawn as that cross is.
+    Indicative indicative(Cross cross, std::int64_t reference,
+                          std::int64_t floor   = std::numeric_limits<std::int64_t>::min(),
+                          std::int64_t ceiling = std::numeric_limits<std::int64_t>::max()) const {
+        return indicative(reference, floor, ceiling, drawn(cross, reference));
+    }
+
     //   the most quantity executable,
-    //   then the least surplus left on the heavier side,
-    //   then the market's pressure: the higher price when buyers are left over, the lower when
-    //   sellers are,
+    //   then a price not lower than the most aggressive buy it leaves unexecuted, nor higher than
+    //   the most aggressive sell,
     //   then the nearest the reference price,
     //   then the higher price.
     // Held to the venue's published indicatives rather than assumed (opening, intraday and closing;
@@ -1211,24 +1386,28 @@ public:
     // surplus to press either way, the venue's choice between them is not this rule's.
     Indicative indicative(std::int64_t reference,
                           std::int64_t floor   = std::numeric_limits<std::int64_t>::min(),
-                          std::int64_t ceiling = std::numeric_limits<std::int64_t>::max()) const {
+                          std::int64_t ceiling = std::numeric_limits<std::int64_t>::max(),
+                          std::int64_t toward  = 0) const {
         Indicative best{};
+        bool fitted = false;   // does the best so far leave unexecuted no buy above it, nor sell below it
         auto take = [&](std::int64_t price) {
             std::uint64_t bought = 0, sold = 0;
-            for (const auto* book : { &bids_, &held_bids_ }) for (const auto& [level, orders] : *book) { if (level < price) break; for (const auto& o : orders) bought += (o.min_qty > 0 ? 0 : o.qty); }
-            for (const auto* book : { &asks_, &held_asks_ }) for (const auto& [level, orders] : *book) { if (level > price) break; for (const auto& o : orders) sold += (o.min_qty > 0 ? 0 : o.qty); }
+            std::uint64_t at_bought = 0, at_sold = 0;   // of which at the price itself
+            for (const auto* book : { &bids_, &held_bids_ }) for (const auto& [level, orders] : *book) { if (level < price) break; for (const auto& o : orders) { bought += (o.min_qty > 0 ? 0 : o.qty); if (level == price) at_bought += (o.min_qty > 0 ? 0 : o.qty); } }
+            for (const auto* book : { &asks_, &held_asks_ }) for (const auto& [level, orders] : *book) { if (level > price) break; for (const auto& o : orders) { sold += (o.min_qty > 0 ? 0 : o.qty); if (level == price) at_sold += (o.min_qty > 0 ? 0 : o.qty); } }
             const std::uint64_t qty = std::min(bought, sold);
             if (qty == 0) return;
             const std::uint64_t surplus = bought > sold ? bought - sold : sold - bought;
             const bool buyers = bought > sold;
-            const auto distance = [&](std::int64_t p) { return p > reference ? p - reference : reference - p; };
+            const bool fits = bought - qty <= at_bought && sold - qty <= at_sold;   // what it leaves unexecuted, the last in priority, all at the price itself
+            const std::int64_t twice = toward != 0 ? toward : 2 * reference;   // what it is drawn to, at twice the price
+            const auto distance = [&](std::int64_t p) { return 2 * p > twice ? 2 * p - twice : twice - 2 * p; };
             const bool better =
                 qty != best.qty         ? qty > best.qty :
-                surplus != best.surplus ? surplus < best.surplus :
-                surplus != 0 && buyers == best.buyers && price != best.price ? (buyers ? price > best.price : price < best.price) :
+                fits != fitted           ? fits :
                 distance(price) != distance(best.price) ? distance(price) < distance(best.price) :
                                           price > best.price;
-            if (best.qty == 0 || better) best = Indicative{ price, qty, surplus, buyers };
+            if (best.qty == 0 || better) { best = Indicative{ price, qty, surplus, buyers }; fitted = fits; }
         };
         for (const auto* side : { &bids_, &held_bids_ }) for (const auto& level : *side) {
             if (level.first != market(Side::Buy) && level.first >= floor) take(std::min(level.first, ceiling));
@@ -1248,10 +1427,11 @@ public:
     Indicative uncross(Cross cross, std::int64_t reference,
                        std::int64_t floor   = std::numeric_limits<std::int64_t>::min(),
                        std::int64_t ceiling = std::numeric_limits<std::int64_t>::max()) {
+        const std::int64_t toward = drawn(cross, reference);   // what it is drawn to, of the book as it stands before the cross
         std::deque<Order> unseen = cross == Cross::Intraday ? set_aside_unseen() : std::deque<Order>{};   // a halt's auction leaves out what rested unseen as it halted
         release();   // the auction consolidates what it collected with the book
         std::deque<Order> aside = set_aside();   // a Minimum Quantity order takes no part in a cross
-        const auto at = indicative(reference, floor, ceiling);
+        const auto at = indicative(reference, floor, ceiling, toward);
         std::uint64_t left = at.qty;
 
         while (left > 0 && !bids_.empty() && !asks_.empty()) {
@@ -1263,13 +1443,25 @@ public:
             Order& sell = ask->second.front();
             const std::uint64_t fill = std::min({ buy.qty, sell.qty, left });
 
-            Trade trade{ buy.id, sell.id, at.price, fill, ++matches_, cross };
-            trade.aggressor_shown = buy.shown;   // both sides rested while it collected
-            trade.resting_shown   = sell.shown;
-            on_trade_(trade);
+            for (std::uint64_t done = 0; done < fill; ) {
+                const bool bought = buy.shown && showing(buy) > 0, sold = sell.shown && showing(sell) > 0;
+                std::uint64_t part = fill - done;
+                if (bought) part = std::min(part, showing(buy));
+                if (sold)   part = std::min(part, showing(sell));
+                Trade trade{ buy.id, sell.id, at.price, part, ++matches_, cross };
+                trade.aggressor_shown = bought;   // both sides rested while it collected
+                trade.resting_shown   = sold;
+                on_trade_(trade);
+                if (bought && buy.floor > 0)  buy.display  -= part;
+                if (sold && sell.floor > 0)   sell.display -= part;
+                done += part;
+            }
+            if (cross == Cross::Opening || (done(Cross::Opening) && !done(Cross::Closing))) last_sale_ = at.price;   // a trade in its regular hours: the last sale a cross may be drawn to
             buy.qty  -= fill;
             sell.qty -= fill;
             left     -= fill;
+            if (buy.qty > 0)  renew(buy);
+            if (sell.qty > 0) renew(sell);
 
             if (buy.qty == 0)  bid->second.pop_front();
             if (sell.qty == 0) ask->second.pop_front();
@@ -1287,11 +1479,17 @@ public:
     void on_new_order_at(Order order, std::int64_t price) {
         if (replacing_ == 0) on_accepted_(taken(order));   // taken, before anything it makes of it - a replacement is said as the replace
         order.price = price;
+        if (order.lifetime == Lifetime::Whole && !whole(order)) { order.shown = false; on_eliminated_(order); return; }   // in full or not at all
         if (order.side == Side::Buy)
             cross(order, asks_, [&](std::int64_t level) { return level == price; });
         else
             cross(order, bids_, [&](std::int64_t level) { return level == price; });
 
+        if (order.min_qty > 0 && order.qty > 0) {   // what the cross left of an order naming its minimum (Rule 11.190(b)(11)(G)(ii))
+            if (order.qty < order.min_qty && order.min_method == MinMethod::EachCanceling) { order.shown = false; on_eliminated_(order); return; }   // canceled back
+            if (order.qty < order.min_qty) order.min_qty = order.qty;   // otherwise what is left is its minimum
+            if (min_stopped_) order.price = passive(order);   // it stopped short of an order it may not rest crossing
+        }
         if (order.qty == 0) return;
         if (order.lifetime == Lifetime::Immediate || order.lifetime == Lifetime::Whole || order.price == market(order.side)) {
             order.shown = false;   // never to rest, so never shown: what is left goes
@@ -1312,13 +1510,16 @@ private:
     template <typename Book, typename Crosses>
     void cross(Order& in, Book& opposite, Crosses crosses) {
         const std::uint64_t size = in.qty;
-        for (auto best = opposite.begin(); in.qty > 0 && best != opposite.end(); ) {
+        min_stopped_ = false;
+        for (auto best = opposite.begin(); in.qty > 0 && !min_stopped_ && best != opposite.end(); ) {
             if (!crosses(best->first)) break;
 
             auto& queue = best->second;
-            for (auto at = queue.begin(); in.qty > 0 && at != queue.end(); ) {
+            for (auto at = queue.begin(); in.qty > 0 && !min_stopped_ && at != queue.end(); ) {   // every order the book shows here first, in time order
                 Order& resting = *at;
+                if (!resting.shown) break;   // the orders it hides stand behind every one it shows
                 if (resting.min_qty > size) { ++at; continue; }   // too small for its minimum
+                if (showing(resting) == 0) { ++at; continue; }   // nothing of it shown: what it keeps behind its floor ranks with the unseen
                 if (prevents(in, resting)) {   // one owner's: they do not trade
                     const std::uint64_t would = std::min(in.qty, resting.qty);
                     std::uint64_t off = 0, away = 0;   // the shares the arriving order gives up, and the resting one
@@ -1327,6 +1528,7 @@ private:
                         case Prevention::Oldest:    away = resting.qty; break;
                         case Prevention::Both:      off = in.qty; away = resting.qty; break;
                         case Prevention::Smaller:   off = in.qty <= resting.qty ? in.qty : 0; away = resting.qty <= in.qty ? resting.qty : 0; break;
+                        case Prevention::DecrementLarger: off = would; away = would; if (in.qty < resting.qty && resting.prevention != Prevention::DecrementLarger) { off = in.qty; away = resting.qty; } break;
                         default: break;
                     }
                     if (away > 0) prevented(resting, away, would, best->first, in, in.id, true, resting.shown);
@@ -1338,16 +1540,78 @@ private:
                     ++at;
                     continue;
                 }
-                std::uint64_t fill = std::min(in.qty, resting.qty);
+                std::uint64_t fill = std::min(in.qty, showing(resting));
+                if (in.min_method != MinMethod::Composite && fill < in.min_qty) { min_stopped_ = true; break; }   // one execution short of its minimum: it stops here
                 Trade trade{ in.id, resting.id, best->first, fill, ++matches_ };
                 trade.resting_shown = resting.shown;   // the aggressor was never shown: it had not rested
                 if (replacing_ != 0) { trade.replaced = told_replaced_; acknowledge_replaced(in); }   // a replacement's first fill as it arrives: the replace told first, and the fill naming the order it replaced
                 trade.aggressor_instruction = in.instruction;   // how the order that took it is handled beside its type
                 on_trade_(trade);
+                if (done(Cross::Opening) && !done(Cross::Closing)) last_sale_ = best->first;   // a trade in its regular hours: the last sale a cross may be drawn to
                 in.qty -= fill;
+                if (in.qty < in.min_qty) { if (in.min_method == MinMethod::EachCanceling) min_stopped_ = true; else in.min_qty = in.qty; }   // fewer left than its minimum
                 resting.qty -= fill;
+                if (resting.floor > 0) resting.display -= std::min(resting.display, fill);
+                if (resting.qty > 0 && resting.qty < resting.min_qty && resting.min_method == MinMethod::EachCanceling) {   // fewer left than its minimum: canceled (MinExec with Cancel Remaining)
+                    const Order gone = resting;
+                    at = queue.erase(at);
+                    on_eliminated_(gone);
+                    continue;
+                }
                 resting.min_qty = std::min(resting.min_qty, resting.qty);   // fewer left than its minimum: what is left is its minimum
                 if (resting.qty == 0) at = queue.erase(at);
+                else ++at;
+            }
+            while (in.qty > 0 && !min_stopped_) {   // then what the book does not show here, earliest first: the orders it hides, and what reserve orders keep behind their floors (Rule 4703(h))
+                auto at = queue.end();
+                for (auto each = queue.begin(); each != queue.end(); ++each) {
+                    if (unshown(*each) == 0 || each->min_qty > size) continue;
+                    if (at == queue.end() || each->entered < at->entered) at = each;
+                }
+                if (at == queue.end()) break;
+                Order& resting = *at;
+                if (prevents(in, resting)) {   // one owner's: they do not trade
+                    const std::uint64_t would = std::min(in.qty, resting.qty);
+                    std::uint64_t off = 0, away = 0;   // the shares the arriving order gives up, and the resting one
+                    switch (in.prevention) {
+                        case Prevention::Newest:    off = in.qty; break;
+                        case Prevention::Oldest:    away = resting.qty; break;
+                        case Prevention::Both:      off = in.qty; away = resting.qty; break;
+                        case Prevention::Smaller:   off = in.qty <= resting.qty ? in.qty : 0; away = resting.qty <= in.qty ? resting.qty : 0; break;
+                        case Prevention::DecrementLarger: off = would; away = would; if (in.qty < resting.qty && resting.prevention != Prevention::DecrementLarger) { off = in.qty; away = resting.qty; } break;
+                        default: break;
+                    }
+                    if (away > 0) prevented(resting, away, would, best->first, in, in.id, true, resting.shown);
+                    if (off > 0)  prevented(in, off, would, best->first, in, resting.id, false, resting.shown);
+                    in.qty      -= off;
+                    resting.qty -= away;
+                    if (off == 0 && away == 0) break;   // nothing done of either: nothing further is taken here
+                    if (resting.qty == 0) queue.erase(at);
+                    else resting.min_qty = std::min(resting.min_qty, resting.qty);
+                    continue;
+                }
+                const std::uint64_t fill = std::min(in.qty, unshown(resting));
+                if (in.min_method != MinMethod::Composite && fill < in.min_qty) { min_stopped_ = true; break; }   // one execution short of its minimum: it stops here
+                Trade trade{ in.id, resting.id, best->first, fill, ++matches_ };
+                trade.resting_shown = false;   // what the book did not show of it
+                if (replacing_ != 0) { trade.replaced = told_replaced_; acknowledge_replaced(in); }   // a replacement's first fill as it arrives: the replace told first, and the fill naming the order it replaced
+                trade.aggressor_instruction = in.instruction;   // how the order that took it is handled beside its type
+                on_trade_(trade);
+                if (done(Cross::Opening) && !done(Cross::Closing)) last_sale_ = best->first;   // a trade in its regular hours: the last sale a cross may be drawn to
+                in.qty -= fill;
+                if (in.qty < in.min_qty) { if (in.min_method == MinMethod::EachCanceling) min_stopped_ = true; else in.min_qty = in.qty; }   // fewer left than its minimum
+                resting.qty -= fill;
+                if (resting.qty > 0 && resting.qty < resting.min_qty && resting.min_method == MinMethod::EachCanceling) {   // fewer left than its minimum: canceled (MinExec with Cancel Remaining)
+                    const Order gone = resting;
+                    queue.erase(at);
+                    on_eliminated_(gone);
+                    continue;
+                }
+                resting.min_qty = std::min(resting.min_qty, resting.qty);   // fewer left than its minimum: what is left is its minimum
+                if (resting.qty == 0) queue.erase(at);
+            }
+            for (auto at = queue.begin(); at != queue.end(); ) {   // a reserve order whose shown part is spent is shown again, behind the shown orders here
+                if (spent(*at)) at = renewed(queue, at);
                 else ++at;
             }
             if (queue.empty()) best = opposite.erase(best);
@@ -1355,7 +1619,8 @@ private:
         }
     }
 
-    void rest(const Order& o) {
+    void rest(const Order& given) {
+        const Order o = posted(given);   // showing its floor, where it has one and more than it
         if (o.side == Side::Buy) place(bids_[o.price], o);
         else                     place(asks_[o.price], o);
         if (o.peg != Peg::None) pegged_.push_back(o.id);   // it follows the midpoint from now on
@@ -1367,7 +1632,8 @@ private:
 
     // An order an auction collects while the book trades on: kept apart, where nothing trades with
     // it, until the auction matches. Its owner is told it rests, as of any order held.
-    void keep(const Order& o) {
+    void keep(const Order& given) {
+        const Order o = posted(given);   // showing its floor, where it has one and more than it
         if (o.side == Side::Buy) place(held_bids_[o.price], o);
         else                     place(held_asks_[o.price], o);
         if (replacing_ == 0) { on_rest_(o); return; }
@@ -1376,13 +1642,11 @@ private:
         on_replaced_(id, o);
     }
 
-    // The auction matches: what it collected joins the book, each order behind those resting at its
-    // price. IEX releases queued orders to the book in time priority (IEX FIX Specification v2.91,
-    // p. 3), and an order here carries no time to rank it by against one that rested as it arrived:
-    // the simulator's reading.
+    // The auction matches: what it collected joins the book, each order at the place its stamp gives
+    // it among those resting at its price, as the engine ranks every order by when it took its place.
     void release() {
-        for (const auto& [level, orders] : held_bids_) for (const Order& o : orders) place(bids_[o.price], o);
-        for (const auto& [level, orders] : held_asks_) for (const Order& o : orders) place(asks_[o.price], o);
+        for (const auto& [level, orders] : held_bids_) for (const Order& o : orders) placed(bids_[o.price], o);
+        for (const auto& [level, orders] : held_asks_) for (const Order& o : orders) placed(asks_[o.price], o);
         held_bids_.clear();
         held_asks_.clear();
     }
@@ -1413,7 +1677,10 @@ private:
     // IEX's Offset Peg "booked at the contra-side protected quote" and its Market Peg's offset
     // "disregarded" where either would book more aggressively (IEX FIX Specification v2.91, pp. 36, 39).
     // A side's best and its difference between two increments are rounded to one: a buy's down, a sell's up.
-    std::optional<std::int64_t> pegged(const Order& o, const Quote& shown) const {
+    // A resting one whose own side's best and difference pass the other side's best is held one increment inside it -
+    // IEX's Offset Peg "one (1) MPV below the current NBO (for bids) or one (1) MPV above the current NBB (for offers)"
+    // (Rule 11.190(b)(13)(L)) - and one arriving at the other side's best: "except when the order is an active order".
+    std::optional<std::int64_t> pegged(const Order& o, const Quote& shown, bool arriving = false) const {
         const bool buy = o.side == Side::Buy;
         const auto& own = buy ? shown.bid : shown.ask;
         const auto& other = buy ? shown.ask : shown.bid;
@@ -1427,6 +1694,10 @@ private:
                 return buy ? std::min((*own + *other) / 2, o.limit) : std::max((*own + *other + 1) / 2, o.limit);
             case Peg::Near:
                 if (!own) return std::nullopt;
+                if (!arriving && other) {
+                    const std::int64_t wanted = (buy ? ticks_.below(*own + o.offset) : ticks_.above(*own + o.offset));
+                    if (buy ? wanted > *other : wanted < *other) return limited(buy ? ticks_.below(*other - 1) : ticks_.above(*other + 1));
+                }
                 return limited((buy ? ticks_.below(*own + o.offset) : ticks_.above(*own + o.offset)));
             case Peg::Far:
                 if (!other) return std::nullopt;
@@ -1553,10 +1824,22 @@ private:
     // Attribute will be ranked in time priority", ahead of those without, which rank in time among
     // themselves (Nasdaq Rule 4757(a)(1), its price/display/time algorithm). A shown order goes in
     // after the last shown one at its price, ahead of every hidden one; a hidden one goes at the back.
+    // Each is stamped as it takes its place: it ranks in time from now.
     template <typename Queue>
-    static void place(Queue& queue, const Order& o) {
+    void place(Queue& queue, Order o) {
+        o.entered = ++entries_;
         if (!o.shown) { queue.push_back(o); return; }
         queue.insert(std::find_if(queue.begin(), queue.end(), [](const Order& resting) { return !resting.shown; }), o);
+    }
+
+    // An order moving back to the book - released from an auction, rejoining from aside - at the place
+    // its stamp gives it: ahead of the orders of its kind, shown or hidden, that took their place after
+    // it, and behind those that took theirs before.
+    template <typename Queue>
+    static void placed(Queue& queue, const Order& o) {
+        queue.insert(std::find_if(queue.begin(), queue.end(), [&o](const Order& resting) {
+            return o.shown ? (!resting.shown || resting.entered > o.entered) : (!resting.shown && resting.entered > o.entered);
+        }), o);
     }
 
     template <typename Book>
@@ -1601,10 +1884,14 @@ private:
     OnReplaced   on_replaced_;
     std::uint64_t replacing_ = 0;   // the order a replace takes the place of, while its replacement is given; 0 when none is
     std::uint64_t told_replaced_ = 0;   // and that order where the book showed it, which the replacement's first fill as it arrives names
+    OnReduced    on_reduced_;
     std::deque<Order> waiting_;               // orders for one cross alone, until it collects
     std::array<bool, 4> done_{};              // the crosses done for the day, by Cross
     bool          replaced_waiting_ = false;   // did the order a replace took out wait aside for its cross
     bool          restricted_ = false;   // is the security under the short sale price test
+    bool          price_testing_ = false;   // is a trade tested against its trigger: from the day's start of it to its stop
+    std::uint64_t refreshes_ = 0;   // the reserve orders shown again, each numbering the id it is shown under
+    std::uint64_t entries_ = 0;   // the places orders have taken: each order taking one is numbered by it
     std::uint64_t matches_ = 0;
     std::map<std::int64_t, std::deque<Order>, std::greater<std::int64_t>> bids_;  // best = highest
     std::map<std::int64_t, std::deque<Order>>                            asks_;  // best = lowest
@@ -1649,4 +1936,5 @@ private:
     std::int64_t  daily_reference_ = 0;
     std::int64_t  daily_lower_ = std::numeric_limits<std::int64_t>::min();
     std::int64_t  daily_upper_ = std::numeric_limits<std::int64_t>::max();
+    std::int64_t  last_sale_ = 0;   // the last price it traded at from its Opening Cross until its Closing Cross, 0 before it has
 };}

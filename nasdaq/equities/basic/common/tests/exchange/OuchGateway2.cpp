@@ -1,5 +1,4 @@
-// The exchange tests of ouch_rejected_quantity, ouch_rejected_price, ouch_rejected_time_in_force, ouch_rejected_side, ouch_rejected_symbol, as Nasdaq.NsmEquities.Equities.Basic.Ouch.Gateway.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Nasdaq.NsmEquities.Equities.Basic.Ouch.Gateway.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

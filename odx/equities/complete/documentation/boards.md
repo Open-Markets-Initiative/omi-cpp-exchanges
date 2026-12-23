@@ -7,7 +7,7 @@ cross, or is refused; the changes between them are the [schedule](schedule.md).
 
 | | |
 | --- | --- |
-| Chart | `Odx.OdxEquities.Equities.Session.TradingSession` |
+| Chart | `Odx.OdxEquities.Equities.Complete.TradingSession` |
 | Engine | the venue's engine |
 | Internal messaging | `Odx.OdxEquities.MatchingEngine.Ipc.v2026`, the venue's |
 | Orderbooks | 1 |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated check of the Investors Exchange Equities Production venue as 18 separate processes, joined by sockets.
+# Generated check of the Investors Exchange Equities Production venue as 19 separate processes, joined by sockets.
 #
 # Usage: bash verify.sh [build-directory] [seconds]
 #
@@ -42,11 +42,13 @@ running() {
     echo "$left"
 }
 
-echo "verify: Investors Exchange Equities Production — distributed, 18 components, ${seconds}s"
+echo "verify: Investors Exchange Equities Production — distributed, 19 components, ${seconds}s"
 
 # The venue runs on a copy of its simulator.ini made for the check.
 # Its trading day is the startup run's, a second a turn, so a check of seconds sees it open: the
 # seconds simulator.ini gives each change are a real day's minutes.
+# Its exchange state ([exchange-state]) is kept in that scratch directory too: the check is a first day, and
+# an exchange state kept where it runs is neither taken back nor added to.
 scratch="$(mktemp -d)"
 sed -e '/^\[schedule\]/,/^\[/ s|^preopen = .*|preopen = 0|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.openinglockin = .*|iexlisted.openinglockin = 3|' \
@@ -61,6 +63,7 @@ sed -e '/^\[schedule\]/,/^\[/ s|^preopen = .*|preopen = 0|' \
     -e '/^\[schedule\]/,/^\[/ s|^iexlisted.close = .*|iexlisted.close = 18|' \
     -e '/^\[schedule\]/,/^\[/ s|^noniexlisted.close = .*|noniexlisted.close = 18|' \
     -e '/^\[schedule\]/,/^\[/ s|^end = .*|end = 20|' \
+    -e '/^\[exchange-state\]/,/^\[/ s|^directory = .*|directory = '"$scratch"'/exchange-state|' \
     "$here/../simulator.ini" > "$scratch/simulator.ini"
 
 bash "$here/launch.sh" "$build" --config "$scratch/simulator.ini" > "$out" 2>&1 &
@@ -75,7 +78,7 @@ if ! grep -q 'components up' "$out" 2>/dev/null || ! kill -0 $launcher 2>/dev/nu
     echo "verify: the venue did not come up within 120 s" >&2
     cat "$out" >&2
     kill -TERM $launcher 2>/dev/null
-    for _ in $(seq 1 2280); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 2400); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
     exit 1
 fi
 
@@ -93,7 +96,7 @@ kill -TERM $launcher 2>/dev/null
 # And asked again once it has begun, as a second Ctrl-C asks it: it still stops every component (checked below).
 for _ in $(seq 1 200); do grep -q 'launch: stopping' "$out" 2>/dev/null && break; kill -0 $launcher 2>/dev/null || break; sleep 0.05; done
 kill -TERM $launcher 2>/dev/null
-for _ in $(seq 1 2280); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
+for _ in $(seq 1 2400); do kill -0 $launcher 2>/dev/null || break; sleep 0.5; done
 sleep 1
 
 trades=$(number "iex-engine: stopped" 1)
@@ -122,6 +125,7 @@ said "iex-gatewaytakerbasic: stopped" "gatewaytakerbasic ran and stopped cleanly
 said "iex-engine: stopped" "engine ran and stopped cleanly"
 said "iex-sequencer: stopped" "sequencer ran and stopped cleanly"
 said "iex-store: stopped" "store ran and stopped cleanly"
+said "iex-exchangestate: stopped" "exchangestate ran and stopped cleanly"
 said "iex-operations: stopped" "operations ran and stopped cleanly"
 said "iex-listing: stopped" "listing ran and stopped cleanly"
 said "iex-tops: stopped" "tops ran and stopped cleanly"

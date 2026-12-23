@@ -51,14 +51,14 @@ public:
         Scheduled{ Board::Every, PhaseChange::PreOpen, 0, "", 0 },
         Scheduled{ Board::IexListed, PhaseChange::OpeningLockIn, 3, "", 0 },
         Scheduled{ Board::IexListed, PhaseChange::OpeningLockOut, 4, "", 0 },
-        Scheduled{ Board::IexListed, PhaseChange::Open, 4, "", -1 },
+        Scheduled{ Board::IexListed, PhaseChange::Open, 4, "", 1 },
         Scheduled{ Board::NonIexListed, PhaseChange::Open, 4, "", -1 },
         Scheduled{ Board::IexListed, PhaseChange::Halt, 8, "T1", 1 },
         Scheduled{ Board::IexListed, PhaseChange::Accept, 9, "T2", 1 },
-        Scheduled{ Board::IexListed, PhaseChange::Resume, 10, "", -1 },
+        Scheduled{ Board::IexListed, PhaseChange::Resume, 10, "", 0 },
         Scheduled{ Board::IexListed, PhaseChange::PreClose, 14, "", 2 },
         Scheduled{ Board::IexListed, PhaseChange::ClosingLockOut, 18, "", 2 },
-        Scheduled{ Board::IexListed, PhaseChange::Close, 18, "", -1 },
+        Scheduled{ Board::IexListed, PhaseChange::Close, 18, "", 1 },
         Scheduled{ Board::NonIexListed, PhaseChange::Close, 18, "", -1 },
         Scheduled{ Board::Every, PhaseChange::End, 20, "", -1 }
     } };
@@ -195,10 +195,13 @@ public:
         if (change == PhaseChange::PreOpen) return 0;   // Opening
         if (change == PhaseChange::OpeningLockIn) return 0;   // Opening
         if (change == PhaseChange::OpeningLockOut) return 0;   // Opening
+        if (change == PhaseChange::Open) return 1;   // Intraday
         if (change == PhaseChange::Halt) return 1;   // Intraday
         if (change == PhaseChange::Accept) return 1;   // Intraday
+        if (change == PhaseChange::Resume) return 0;   // Opening
         if (change == PhaseChange::PreClose) return 2;   // Closing
         if (change == PhaseChange::ClosingLockOut) return 2;   // Closing
+        if (change == PhaseChange::Close) return 1;   // Intraday
         return -1;
     }
 

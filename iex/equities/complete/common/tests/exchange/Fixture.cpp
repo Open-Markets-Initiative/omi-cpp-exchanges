@@ -7,6 +7,18 @@
 #include <tuple>
 #include <type_traits>
 #include <variant>
+#include <string>
+#include <string_view>
+#include <vector>
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <optional>
+#include <stdexcept>
+#include <type_traits>
+#include "exchange_state/ExchangeState.hpp"
 #include "engine/Engine.hpp"
 #include <memory>
 #include "protocols/marketdata/deep/book/Book.hpp"
@@ -19,12 +31,7 @@
 #include "protocols/marketdata/deepplus/book/Book.hpp"
 #include "run/Components.hpp"
 
-// The exchange tests of Iex.IexEquities.Equities.MatchingEngine, as Iex.IexEquities.Equities.MatchingEngine.Exchange.Verification publishes them, run on Iex.IexEquities.Equities.Complete.Exchange: each
-// a series of messages that set the venue's state and check what it says, written from the evidence it quotes.
-// Compiled against Iex.IexEquities.Equities.MatchingEngine (sha256:2f9cff61), Iex.IexEquities.MatchingEngine.Ipc.v2026 (sha256:90ef1489), Iex.IexEquities.Equities.Complete.Exchange (sha256:749870e9), Iex.IexEquities.Equities.Complete.Instruments.Store (sha256:5ee15f43), Iex.IexEquities.Equities.Complete.Fix.Gateway (sha256:4f611108), Iex.IexEquities.Equities.Complete.Tops.Feed (sha256:6e63e49c), Iex.IexEquities.Equities.Complete.Deep.Feed (sha256:123977bd), Iex.IexEquities.Equities.Complete.DeepPlus.Feed (sha256:b7adffc2), Iex.IexEquities.Equities.Complete.DeepSnap.Recovery (sha256:1f5dd960), Iex.IexEquities.Equities.Complete.TopsSnap.Recovery (sha256:5da0a033), Iex.IexEquities.Equities.Complete.DeepPlusSnap.Recovery (sha256:e2672d31), Iex.IexEquities.Equities.Complete.DeepGapFill.Recovery (sha256:f2482a9f), Iex.IexEquities.Equities.Complete.TopsGapFill.Recovery (sha256:e1f83414), Iex.IexEquities.Equities.Complete.DeepPlusGapFill.Recovery (sha256:239d37e3), Iex.IexEquities.Equities.Complete.Matching.Engine (sha256:ec5f1723), Iex.IexEquities.Equities.Complete.Inbound.Sequencer (sha256:1738a0c8), Iex.IexEquities.Equities.Complete.Market.Operations (sha256:f82096ad), Iex.IexEquities.Equities.Complete.Primary.Listing (sha256:8f4d2f49), Iex.IexEquities.Equities.Complete.Participants (sha256:bdfef12b), Iex.IexEquities.Equities.Complete (sha256:778c2ba7), Iex.IexEquities (sha256:cbdae1e8).
-// Then the tests of Iex.IexEquities.Equities.Complete.Fix.Gateway, as Iex.IexEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them, compiled against Iex.IexEquities.MatchingEngine.Ipc.v2026 (sha256:90ef1489), Iex.IexEquities.Equities.Complete.Exchange (sha256:749870e9), Iex.IexEquities.Equities.Complete.Instruments.Store (sha256:5ee15f43), Iex.IexEquities.Equities.Complete.Fix.Gateway (sha256:4f611108), Iex.IexEquities.Equities.Complete.Tops.Feed (sha256:6e63e49c), Iex.IexEquities.Equities.Complete.Deep.Feed (sha256:123977bd), Iex.IexEquities.Equities.Complete.DeepPlus.Feed (sha256:b7adffc2), Iex.IexEquities.Equities.Complete.DeepSnap.Recovery (sha256:1f5dd960), Iex.IexEquities.Equities.Complete.TopsSnap.Recovery (sha256:5da0a033), Iex.IexEquities.Equities.Complete.DeepPlusSnap.Recovery (sha256:e2672d31), Iex.IexEquities.Equities.Complete.DeepGapFill.Recovery (sha256:f2482a9f), Iex.IexEquities.Equities.Complete.TopsGapFill.Recovery (sha256:e1f83414), Iex.IexEquities.Equities.Complete.DeepPlusGapFill.Recovery (sha256:239d37e3), Iex.IexEquities.Equities.Complete.Matching.Engine (sha256:ec5f1723), Iex.IexEquities.Equities.Complete.Inbound.Sequencer (sha256:1738a0c8), Iex.IexEquities.Equities.Complete.Market.Operations (sha256:f82096ad), Iex.IexEquities.Equities.Complete.Primary.Listing (sha256:8f4d2f49), Iex.IexEquities.Equities.Complete.Participants (sha256:bdfef12b), Iex.IexEquities.Equities.Complete (sha256:778c2ba7), IexEquities.Ipc.Transforms (sha256:01495ea9), Iex.IexEquities.Equities.Fix.Transforms (sha256:83a2f15c), Iex.IexEquities (sha256:cbdae1e8), Iex.IexEquities.OrderEntry.Fix.v3.12 (sha256:dc02189e).
-// Then the tests of Iex.IexEquities.Equities.Complete.Deep.Feed, as Iex.IexEquities.Equities.Complete.Deep.Feed.Exchange.Verification publishes them, compiled against Iex.IexEquities.MatchingEngine.Ipc.v2026 (sha256:90ef1489), Iex.IexEquities.Equities.Complete.Exchange (sha256:749870e9), Iex.IexEquities.Equities.Complete.Instruments.Store (sha256:5ee15f43), Iex.IexEquities.Equities.Complete.Fix.Gateway (sha256:4f611108), Iex.IexEquities.Equities.Complete.Tops.Feed (sha256:6e63e49c), Iex.IexEquities.Equities.Complete.Deep.Feed (sha256:123977bd), Iex.IexEquities.Equities.Complete.DeepPlus.Feed (sha256:b7adffc2), Iex.IexEquities.Equities.Complete.DeepSnap.Recovery (sha256:1f5dd960), Iex.IexEquities.Equities.Complete.TopsSnap.Recovery (sha256:5da0a033), Iex.IexEquities.Equities.Complete.DeepPlusSnap.Recovery (sha256:e2672d31), Iex.IexEquities.Equities.Complete.DeepGapFill.Recovery (sha256:f2482a9f), Iex.IexEquities.Equities.Complete.TopsGapFill.Recovery (sha256:e1f83414), Iex.IexEquities.Equities.Complete.DeepPlusGapFill.Recovery (sha256:239d37e3), Iex.IexEquities.Equities.Complete.Matching.Engine (sha256:ec5f1723), Iex.IexEquities.Equities.Complete.Inbound.Sequencer (sha256:1738a0c8), Iex.IexEquities.Equities.Complete.Market.Operations (sha256:f82096ad), Iex.IexEquities.Equities.Complete.Primary.Listing (sha256:8f4d2f49), Iex.IexEquities.Equities.Complete.Participants (sha256:bdfef12b), Iex.IexEquities.Equities.Complete (sha256:778c2ba7), IexEquities.Ipc.Transforms (sha256:01495ea9), Iex.IexEquities.Equities.Fix.Transforms (sha256:83a2f15c), Iex.IexEquities (sha256:cbdae1e8), Iex.IexEquities.Deep.IexTp.v1.08 (sha256:a8f0382e), Iex.IexEquities.Tops.IexTp.v1.66 (sha256:2ee62c29), Iex.IexEquities.DeepPlus.IexTp.v1.05 (sha256:282fa02a).
-// Each is written in the file of its family (EquitiesMatchingEngine1.cpp, EquitiesMatchingEngine2.cpp, EquitiesMatchingEngine3.cpp, EquitiesMatchingEngine4.cpp, EquitiesMatchingEngine5.cpp, FixGateway1.cpp, FixGateway2.cpp, FixGateway3.cpp, DeepFeed.cpp), compiled apart from the venue.
+// The exchange tests of Iex.IexEquities.Equities.MatchingEngine.Exchange.Verification, run on Iex.IexEquities.Equities.Complete.Exchange.
 
 namespace {
 
@@ -71,9 +78,11 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     gatewaymakerbasic.allow("AIQOR2", "aiqor20000");
     gatewaymakerbasic.allow("AIQMP1", "aiqmp10000");
     gatewaymakerbasic.allow("AIQMP2", "aiqmp20000");
+    gatewaymakerbasic.allow("AIQDF1", "aiqdf10000");
+    gatewaymakerbasic.allow("AIQDF2", "aiqdf20000");
     gatewaymakerbasic.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_gatewaymakerbasic = [&](const auto& event) { if constexpr (requires { gatewaymakerbasic.on_event(event); }) { gatewaymakerbasic.on_event(event); } };
-    sim::IpcEventServer gatewaymakerbasic_events(tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic);
+    sim::IpcEventServer gatewaymakerbasic_events(tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic, tell_gatewaymakerbasic);
 
     // gatewaytakerbasic: the venue's Fix gateway, as its deployments make it, each client naming it allowed on it.
     auto gatewaytakerbasic_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
@@ -81,7 +90,7 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     gatewaytakerbasic.allow("TAKER1", "taker10000");
     gatewaytakerbasic.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_gatewaytakerbasic = [&](const auto& event) { if constexpr (requires { gatewaytakerbasic.on_event(event); }) { gatewaytakerbasic.on_event(event); } };
-    sim::IpcEventServer gatewaytakerbasic_events(tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic);
+    sim::IpcEventServer gatewaytakerbasic_events(tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic, tell_gatewaytakerbasic);
 
     // Deep: its transforms, as its component runs them, publishing into what the test heard.
     Published deep{ heard.deep };
@@ -377,6 +386,22 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
             if (w.ends_event.get().value() != 0) { deep_event_ended(); }   // the engine's event ends: what Deep holds of it goes out
             deep.flush();
         },
+        [&](const sim::ipc_ns::order_reduced_message& y) {
+            // Deep keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+            const auto deep_booked_1 = deep_book.order_execute(static_cast<sim::deep::book::OrderId>(y.order_id.get().value()), static_cast<sim::deep::book::Quantity>(y.quantity.get().value()));
+            deep_book.top(sim::deep::book::Key::of(y.symbol.get().value()));
+            // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+            if (deep_booked_1.reported && deep_booked_1.order_side == sim::deep::book::Side::Bid) {
+                auto deep_level_reduced_buy = sim::to_deep_level_reduced_buy(y, deep_booked_1);
+                deep_hold(std::string("0") + std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.symbol), sizeof deep_level_reduced_buy.fields.symbol) + std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.price), sizeof deep_level_reduced_buy.fields.price), std::string(reinterpret_cast<const char*>(&deep_level_reduced_buy.fields.symbol), sizeof deep_level_reduced_buy.fields.symbol), deep_level_reduced_buy);
+            }
+            if (deep_booked_1.reported && deep_booked_1.order_side == sim::deep::book::Side::Ask) {
+                auto deep_level_reduced_sell = sim::to_deep_level_reduced_sell(y, deep_booked_1);
+                deep_hold(std::string("1") + std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.symbol), sizeof deep_level_reduced_sell.fields.symbol) + std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.price), sizeof deep_level_reduced_sell.fields.price), std::string(reinterpret_cast<const char*>(&deep_level_reduced_sell.fields.symbol), sizeof deep_level_reduced_sell.fields.symbol), deep_level_reduced_sell);
+            }
+            if (y.ends_event.get().value() != 0) { deep_event_ended(); }   // the engine's event ends: what Deep holds of it goes out
+            deep.flush();
+        },
         [](const sim::ipc_ns::cancel_refused_message&) {},
         [&](const sim::ipc_ns::trade_broken_message& x) {
             deep_event_ended();   // a message outside any event of the engine: what Deep holds goes out first
@@ -398,13 +423,24 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
         [&](const sim::ipc_ns::price_test_message& r) {
             deep_event_ended();   // a message outside any event of the engine: what Deep holds goes out first
             // price_test_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
-            auto deep_short_sale_price_test_triggered = sim::to_deep_short_sale_price_test_triggered(r);
-            deep.publish_message(reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
-            sim::write_blocking(to_deepsnap, reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
-            sim::write_blocking(to_deepgapfill, reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                auto deep_short_sale_price_test_triggered = sim::to_deep_short_sale_price_test_triggered(r);
+                deep.publish_message(reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
+                sim::write_blocking(to_deepsnap, reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
+                sim::write_blocking(to_deepgapfill, reinterpret_cast<const char*>(&deep_short_sale_price_test_triggered), sizeof deep_short_sale_price_test_triggered);
+            }
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                auto deep_short_sale_price_test_continued = sim::to_deep_short_sale_price_test_continued(r);
+                deep.publish_message(reinterpret_cast<const char*>(&deep_short_sale_price_test_continued), sizeof deep_short_sale_price_test_continued);
+                sim::write_blocking(to_deepsnap, reinterpret_cast<const char*>(&deep_short_sale_price_test_continued), sizeof deep_short_sale_price_test_continued);
+                sim::write_blocking(to_deepgapfill, reinterpret_cast<const char*>(&deep_short_sale_price_test_continued), sizeof deep_short_sale_price_test_continued);
+            }
             deep.flush();
         },
-        [&](const sim::ipc_ns::instrument_message& l) { deep_listed.on_instrument(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { deep_listed.on_instrument(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
 
     // Tops: its transforms, as its component runs them, publishing into what the test heard.
     Published tops{ heard.tops };
@@ -638,6 +674,18 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
             if (w.ends_event.get().value() != 0) { tops_event_ended(); }   // the engine's event ends: what Tops holds of it goes out
             tops.flush();
         },
+        [&](const sim::ipc_ns::order_reduced_message& y) {
+            // Tops keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+            tops_book.order_execute(static_cast<sim::tops::book::OrderId>(y.order_id.get().value()), static_cast<sim::tops::book::Quantity>(y.quantity.get().value()));
+            const auto tops_booked_2 = tops_book.top(sim::tops::book::Key::of(y.symbol.get().value()));
+            // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+            if (tops_booked_2.reported) {
+                auto tops_quote_reduced = sim::to_tops_quote_reduced(y, tops_booked_2);
+                tops_hold(std::string("0") + std::string(reinterpret_cast<const char*>(&tops_quote_reduced.fields.symbol), sizeof tops_quote_reduced.fields.symbol), std::string(reinterpret_cast<const char*>(&tops_quote_reduced.fields.symbol), sizeof tops_quote_reduced.fields.symbol), tops_quote_reduced);
+            }
+            if (y.ends_event.get().value() != 0) { tops_event_ended(); }   // the engine's event ends: what Tops holds of it goes out
+            tops.flush();
+        },
         [](const sim::ipc_ns::cancel_refused_message&) {},
         [&](const sim::ipc_ns::trade_broken_message& x) {
             tops_event_ended();   // a message outside any event of the engine: what Tops holds goes out first
@@ -659,13 +707,24 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
         [&](const sim::ipc_ns::price_test_message& r) {
             tops_event_ended();   // a message outside any event of the engine: what Tops holds goes out first
             // price_test_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
-            auto tops_short_sale_price_test_triggered = sim::to_tops_short_sale_price_test_triggered(r);
-            tops.publish_message(reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
-            sim::write_blocking(to_topssnap, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
-            sim::write_blocking(to_topsgapfill, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                auto tops_short_sale_price_test_triggered = sim::to_tops_short_sale_price_test_triggered(r);
+                tops.publish_message(reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                sim::write_blocking(to_topssnap, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+                sim::write_blocking(to_topsgapfill, reinterpret_cast<const char*>(&tops_short_sale_price_test_triggered), sizeof tops_short_sale_price_test_triggered);
+            }
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                auto tops_short_sale_price_test_continued = sim::to_tops_short_sale_price_test_continued(r);
+                tops.publish_message(reinterpret_cast<const char*>(&tops_short_sale_price_test_continued), sizeof tops_short_sale_price_test_continued);
+                sim::write_blocking(to_topssnap, reinterpret_cast<const char*>(&tops_short_sale_price_test_continued), sizeof tops_short_sale_price_test_continued);
+                sim::write_blocking(to_topsgapfill, reinterpret_cast<const char*>(&tops_short_sale_price_test_continued), sizeof tops_short_sale_price_test_continued);
+            }
             tops.flush();
         },
-        [&](const sim::ipc_ns::instrument_message& l) { tops_listed.on_instrument(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { tops_listed.on_instrument(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
 
     // DeepPlus: its transforms, as its component runs them, publishing into what the test heard.
     Published deepplus{ heard.deepplus };
@@ -876,6 +935,19 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
             }
             deepplus.flush();
         },
+        [&](const sim::ipc_ns::order_reduced_message& y) {
+            // DeepPlus keeps a book of the venue's own messages (Iex.IexEquities.Equities.Ipc.MarketByPrice): it takes the message first.
+            const auto deepplus_booked_1 = deepplus_book.order_execute(static_cast<sim::deepplus::book::OrderId>(y.order_id.get().value()), static_cast<sim::deepplus::book::Quantity>(y.quantity.get().value()));
+            deepplus_book.top(sim::deepplus::book::Key::of(y.symbol.get().value()));
+            // order_reduced_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
+            if (static_cast<char>(y.display.get().value()) == 'Y' && deepplus_booked_1.reported) {
+                auto deepplus_order_reduced = sim::to_deepplus_order_reduced(y, deepplus_numbers, deepplus_booked_1);
+                deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+                sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_order_reduced), sizeof deepplus_order_reduced);
+            }
+            deepplus.flush();
+        },
         [](const sim::ipc_ns::cancel_refused_message&) {},
         [&](const sim::ipc_ns::trade_broken_message& x) {
             // trade_broken_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
@@ -895,13 +967,24 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
         },
         [&](const sim::ipc_ns::price_test_message& r) {
             // price_test_message -> the feeds its transforms declare (IexEquities.Ipc.Transforms.xml).
-            auto deepplus_short_sale_price_test_triggered = sim::to_deepplus_short_sale_price_test_triggered(r);
-            deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
-            sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
-            sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                auto deepplus_short_sale_price_test_triggered = sim::to_deepplus_short_sale_price_test_triggered(r);
+                deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+                sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_triggered), sizeof deepplus_short_sale_price_test_triggered);
+            }
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                auto deepplus_short_sale_price_test_continued = sim::to_deepplus_short_sale_price_test_continued(r);
+                deepplus.publish_message(reinterpret_cast<const char*>(&deepplus_short_sale_price_test_continued), sizeof deepplus_short_sale_price_test_continued);
+                sim::write_blocking(to_deepplussnap, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_continued), sizeof deepplus_short_sale_price_test_continued);
+                sim::write_blocking(to_deepplusgapfill, reinterpret_cast<const char*>(&deepplus_short_sale_price_test_continued), sizeof deepplus_short_sale_price_test_continued);
+            }
             deepplus.flush();
         },
-        [&](const sim::ipc_ns::instrument_message& l) { deepplus_listed.on_instrument(l); });
+        [&](const sim::ipc_ns::instrument_message& l) { deepplus_listed.on_instrument(l); },
+        [](const sim::ipc_ns::exchange_state_start_message&) {},
+        [](const sim::ipc_ns::exchange_state_restriction_message&) {},
+        [](const sim::ipc_ns::exchange_state_end_message&) {});
 
     auto event_emit = [&](const char* b, std::size_t n) {
         heard.ipc.emplace_back(b, n);
@@ -919,3 +1002,73 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     test(heard, send, gatewaymakerbasic, gatewaytakerbasic);
 }
 
+// rule ShortSaleTestNextDay: TakenBack
+// Says (Rule 201(b)(1)(ii) of Regulation SHO): the test applies "for the remainder of the day and the following day". The
+// restriction of the first book its listing leaves untested, said by its engine as a day ends, is kept by the exchange
+// state in a directory of the test's own; asked for the next trading day with no day before named, as a venue stating no calendar asks, it says back the
+// newest day it keeps, and the engine handed it through its link puts the book under the test as its messages start,
+// said in a Price Test of the reason Continued - once.
+BOOST_AUTO_TEST_CASE(VerifyShortSaleTestNextDayIsTakenBack) {
+    const std::string directory = (std::filesystem::temp_directory_path() / "exchange_tests_short_sale_next_day").string();
+    std::filesystem::remove_all(directory);
+    std::vector<std::string> back;   // what the exchange state says to the first engine's sequencer
+    auto to_engine = [&back](std::size_t engine, const char* b, std::size_t n) { if (engine == 0) { back.emplace_back(b, n); } };
+    sim::components::ExchangeState<decltype(to_engine)> exchange_state(to_engine, directory, std::string(), std::vector<std::string>{ "engine" }, std::vector<std::string>{  }, std::vector<sim::components::ExchangeStateTwin>{  });
+    auto heard = [&exchange_state](const char* b, std::size_t n) { exchange_state.heard(std::string_view(b, n)); };
+
+    // The engine, and the first book its listing does not put under the test already: a security the day starts under
+    // it is said nothing more.
+    std::vector<std::string> emitted;
+    auto emit = [&emitted](const char* b, std::size_t n) { emitted.emplace_back(b, n); };
+    std::atomic<std::uint64_t> trades{0};
+    sim::components::Engine<decltype(emit), sim::instruments> engine(emit, trades);
+    std::size_t kept_book = 0;
+    while (kept_book < sim::instruments.size() && engine.book(kept_book).restricted()) { ++kept_book; }
+    BOOST_REQUIRE(kept_book < sim::instruments.size());
+
+    // The first day: each engine's part said, the first carrying that book's restriction.
+    const std::vector<std::string> parts{ "engine" };
+    for (const auto& part : parts) {
+        std::vector<std::string> frames;
+        if (part == parts.front()) {
+            std::string frame;
+            auto kept = [&frame](const char* b, std::size_t n) { frame.assign(b, n); };
+            sim::exchange_state::emit_restriction(kept, sim::exchange_state::Restriction{ std::string(sim::instruments[kept_book]), part });
+            frames.push_back(frame);
+        }
+        std::uint64_t sum = sim::exchange_state::basis;
+        sim::exchange_state::emit_start(heard, 20261218, part);
+        for (const auto& frame : frames) {
+            sum = sim::exchange_state::summed(sum, frame);
+            heard(frame.data(), frame.size());
+        }
+        sim::exchange_state::emit_end(heard, 20261218, part, static_cast<std::uint32_t>(frames.size()), sum);
+    }
+
+    // The next trading day asks, naming no day before it: the newest kept, 20261218, is said back.
+    std::vector<std::string> asked;
+    auto ask = [&asked](const char* b, std::size_t n) { asked.emplace_back(b, n); };
+    sim::exchange_state::emit_asked(ask, 20261221, 0);
+    exchange_state.heard(asked.front());
+    BOOST_REQUIRE_EQUAL(back.size(), 3u);   // its start, the restriction, its end
+    BOOST_CHECK(sim::exchange_state::restriction_of(back[1]).has_value());
+
+    // The engine handed it through its link puts the book under the test as its messages start, said once.
+    for (const auto& frame : back) {
+        Handed link{ frame };
+        engine.step(link);
+    }
+    BOOST_CHECK(!engine.book(kept_book).restricted());
+    engine.restrict_kept(kept_book);
+    engine.restrict_kept(kept_book);
+    BOOST_CHECK(engine.book(kept_book).restricted());
+    std::size_t tests = 0;
+    for (auto& frame : emitted) {
+        if (frame.size() > 2 && frame[2] == sim::IpcType::PriceTest) {
+            ++tests;
+            BOOST_CHECK(static_cast<char>(sim::ipc_ns::price_test_message::parse(reinterpret_cast<std::byte*>(frame.data()) + 3)->price_test_reason.get().value()) == 'C');
+        }
+    }
+    BOOST_CHECK_EQUAL(tests, 1u);
+    std::filesystem::remove_all(directory);
+}

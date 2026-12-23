@@ -13,6 +13,7 @@
 #include "../types/Arrival.hpp"
 #include "../types/OrderState.hpp"
 #include "../types/Showing.hpp"
+#include "../types/Attribution.hpp"
 
 namespace nasdaq::nsmequities::matchingengine::ipc::v2026 {
 
@@ -34,6 +35,7 @@ struct order_replaced_message {
     ipc_matchingengine::arrival arrival;
     ipc_matchingengine::order_state order_state;
     ipc_matchingengine::showing showing;
+    ipc_matchingengine::attribution attribution;
 
     // parse method
     static order_replaced_message* parse(std::byte* buffer) {
@@ -59,7 +61,8 @@ static_assert(offsetof(order_replaced_message, display) == 49, "unexpected offse
 static_assert(offsetof(order_replaced_message, arrival) == 50, "unexpected offset of order_replaced_message::arrival");
 static_assert(offsetof(order_replaced_message, order_state) == 51, "unexpected offset of order_replaced_message::order_state");
 static_assert(offsetof(order_replaced_message, showing) == 52, "unexpected offset of order_replaced_message::showing");
-static_assert(sizeof(order_replaced_message) == 53, "unexpected sizeof order_replaced_message");
+static_assert(offsetof(order_replaced_message, attribution) == 53, "unexpected offset of order_replaced_message::attribution");
+static_assert(sizeof(order_replaced_message) == 57, "unexpected sizeof order_replaced_message");
 
 #pragma pack(pop)
 }

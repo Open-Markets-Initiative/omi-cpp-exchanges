@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <stdexcept>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
@@ -153,7 +154,7 @@ class Engine {
     struct OnAnnounced {
         Engine* self;
         std::size_t book;
-        void operator()(matching::Announcement announcement) const { sim::emit_announced(self->emit_, announcement, (*self->days_[book].announced_reason() != '\0' ? std::string_view(self->days_[book].announced_reason()) : self->server_.phase_reason()), self->server_.phase_release(), self->days_[book].collar_reference(), self->days_[book].collar_upper(), self->days_[book].collar_lower(), self->days_[book].collar_extension(), Traded[book]); }
+        void operator()(matching::Announcement announcement) const { sim::emit_announced(self->emit_, announcement, (*self->days_[book].announced_reason() != '\0' ? std::string_view(self->days_[book].announced_reason()) : self->server_.phase_reason()), self->server_.phase_release(), self->days_[book].collar_reference(), self->days_[book].collar_upper(), self->days_[book].collar_lower(), self->days_[book].collar_extension(), Traded[book]); if (announcement == matching::Announcement::StartOfMessages) { self->restrict_kept(book); } if (announcement == matching::Announcement::EndOfSystemHours) { self->keep_restrictions(book); } }
     };
 
     struct OnCrossed {
@@ -278,7 +279,7 @@ public:
     // thread to back off.
     template <typename Inbound>
     bool step(Inbound& inbound) {
-        return inbound.read([this](std::string_view message) { emit_.to.time = sim::time_of(message); arriving(); server_.on_message(message); listed(message); arrived(); if (server_.book_asked()) told(server_.book_sequence()); if (const auto asked = server_.break_asked()) broke(asked->first, asked->second); if (const auto asked = server_.withdraw_asked()) withdraw(asked->order, asked->instrument); });
+        return inbound.read([this](std::string_view message) { emit_.to.time = sim::time_of(message); arriving(); server_.on_message(message); listed(message); arrived(); if (server_.book_asked()) told(server_.book_sequence()); if (const auto asked = server_.break_asked()) broke(asked->first, asked->second); if (const auto asked = server_.withdraw_asked()) withdraw(asked->order, asked->instrument); if (std::string taken = server_.exchange_state_taken(); !taken.empty()) { took_exchange_state(taken); } });
     }
 
     // A book, for a test that puts an order in without going through a link: the venue's first
@@ -323,6 +324,115 @@ public:
     }
 
     ~Engine() { if (dump_ != nullptr) std::fclose(dump_); }
+
+    // A book's system hours have ended: counted, and as the last of the engine's books whose day started today ends, the
+    // securities put under the short sale price test today are said to the exchange state, which keeps the test in effect
+    // through the next trading day. Said once a day; a book ending again says nothing more, and one whose day never started
+    // holds nothing up.
+    void keep_restrictions(std::size_t book) {
+        if (exchange_state_ended_.empty()) {
+            exchange_state_ended_.assign(Traded.size(), false);
+        }
+        if (book >= exchange_state_ended_.size() || exchange_state_ended_[book]) {
+            return;
+        }
+        exchange_state_ended_[book] = true;
+        if (++exchange_state_ends_ < exchange_state_starts_) {
+            return;
+        }
+        say_exchange_state();
+    }
+
+    // What the engine says to the exchange state, each frame counted and summed as it is said.
+    struct Counting {
+        Engine* self;
+        void operator()(const char* frame, std::size_t size) const { self->counted(frame, size); }
+    };
+
+    void counted(const char* frame, std::size_t size) {
+        said_sum_ = sim::exchange_state::summed(said_sum_, std::string_view(frame, size));
+        ++said_count_;
+        emit_(frame, size);
+    }
+
+    // The securities put under the test today, said to the exchange state under the engine's own name: a start, a
+    // restriction for each, and an end counting them with their checksum.
+    void say_exchange_state() {
+        static constexpr std::string_view part = "engine";
+        said_count_ = 0;
+        said_sum_ = sim::exchange_state::basis;
+        if (!sim::exchange_state::emit_start(emit_, exchange_state_date_, part)) {
+            throw std::runtime_error("the engine's part engine is longer than the exchange state's Exchange State Part holds");
+        }
+        Counting counting{ this };
+        for (std::size_t book = 0; book < restricted_today_.size(); ++book) {
+            if (restricted_today_[book]) {
+                sim::exchange_state::emit_restriction(counting, sim::exchange_state::Restriction{ std::string(Traded[book]), std::string(part) });
+            }
+        }
+        sim::exchange_state::emit_end(emit_, exchange_state_date_, part, said_count_, said_sum_);
+        std::printf("EXCHANGE STATE said: %u restrictions as %.*s's\n", said_count_, static_cast<int>(part.size()), part.data());
+    }
+
+    // The book an instrument is traded in; past the last where the engine trades none of it.
+    static std::size_t restricted_book(std::string_view instrument) {
+        for (std::size_t at = 0; at < Traded.size(); ++at) {
+            if (Traded[at] == instrument) {
+                return at;
+            }
+        }
+        return Traded.size();
+    }
+
+    // A message of the exchange state, as the day starts: its start begins what is taken back, each restriction waits for its
+    // book's messages to start, and its end is held to what it counted.
+    void took_exchange_state(const std::string& frame) {
+        const char kind = sim::exchange_state::kind_of(frame);
+        if (kind == sim::IpcType::ExchangeStateStart) {
+            const auto start = sim::exchange_state::start_of(frame);
+            exchange_state_date_ = start ? start->date : 0;
+            taken_count_ = 0;
+            taken_sum_ = sim::exchange_state::basis;
+            return;
+        }
+        if (kind == sim::IpcType::ExchangeStateEnd) {
+            const auto end = sim::exchange_state::end_of(frame);
+            if (!end || end->count != taken_count_ || end->checksum != taken_sum_) {
+                throw std::runtime_error("the exchange state said " + std::to_string(taken_count_) + " messages, and its end counts " + std::to_string(end ? end->count : 0) + " or its checksum differs: refused");
+            }
+            std::printf("EXCHANGE STATE %u restrictions taken back for %u\n", taken_count_, exchange_state_date_);
+            return;
+        }
+        ++taken_count_;
+        taken_sum_ = sim::exchange_state::summed(taken_sum_, frame);
+        if (kind == sim::IpcType::ExchangeStateRestriction) {
+            if (const auto kept = sim::exchange_state::restriction_of(frame)) {
+                if (const std::size_t book = restricted_book(kept->instrument); book < restricted_kept_.size()) {
+                    restricted_kept_[book] = true;
+                }
+            }
+        }
+    }
+
+    // A book's messages have started: a security the day before kept under the short sale price test is under it today, said
+    // in a Price Test of the reason Continued - after the day's directory and its spin. One the day started under it already
+    // is said nothing more.
+    void restrict_kept(std::size_t book) {
+        if (book < exchange_state_started_.size() && !exchange_state_started_[book]) {
+            exchange_state_started_[book] = true;   // a book whose day started today, which the day's end waits for
+            ++exchange_state_starts_;
+        }
+        if (book >= restricted_kept_.size() || !restricted_kept_[book]) {
+            return;
+        }
+        restricted_kept_[book] = false;
+        auto& held = books_[book];
+        if (held.restricted()) {
+            return;
+        }
+        held.restricted(true);
+        sim::emit_price_test(emit_, 'C', Traded[book]);
+    }
 
     // An instrument the venue's store said, put in order before anything about it and taken by the Ipc server as
     // any message is, for its place in that order: one of its books, said on as it came to the gateways and the
@@ -593,7 +703,8 @@ private:
         auto& traded = books_[book];
         if (traded.restricted() || price * 10000 > triggers[sim::venue_at(Traded[book])]) return;
         traded.restricted(true);
-        sim::emit_price_test(emit_, Traded[book]);
+                restricted_today_[book] = true;   // kept through the next trading day
+        sim::emit_price_test(emit_, 'T', Traded[book]);
     }
 
     Holding<Stamping>           emit_;
@@ -617,6 +728,17 @@ private:
     }
 
     std::FILE* dump_ = nullptr;   // the file its book is also written to, where its settings name one
+    std::vector<bool> restricted_today_ = std::vector<bool>(Traded.size(), false);   // the books put under the short sale price test today
+    std::vector<bool> restricted_kept_ = std::vector<bool>(Traded.size(), false);    // the books the day before kept under it, until their messages start
+    std::uint32_t exchange_state_date_ = 0;             // the business date the exchange state said as the day started; 0 where it said none
+    std::vector<bool> exchange_state_started_ = std::vector<bool>(Traded.size(), false);   // which books' messages have started today
+    std::size_t exchange_state_starts_ = 0;             // and how many
+    std::vector<bool> exchange_state_ended_;            // which books' system hours have ended today
+    std::size_t exchange_state_ends_ = 0;               // and how many
+    std::uint32_t said_count_ = 0;                      // what it has said to the exchange state today, and its checksum
+    std::uint64_t said_sum_ = sim::exchange_state::basis;
+    std::uint32_t taken_count_ = 0;                     // what the exchange state being taken back has said so far, and its checksum
+    std::uint64_t taken_sum_ = sim::exchange_state::basis;
 };
 
 }

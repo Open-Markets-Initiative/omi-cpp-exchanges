@@ -10,7 +10,6 @@
 #include <vector>
 #include "protocols/ipc/IpcBus.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/OrderDeleteMessage.hpp"
-#include "external/totalview-itch/v5.0.2026/messages/application/RegShoShortSalePriceTestRestrictedIndicatorMessage.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/BrokenTradeMessage.hpp"
 
 namespace totalview_ns = ::nasdaq::nsmequities::totalview::itch::v5_0_2026;

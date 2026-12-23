@@ -1,0 +1,2 @@
+add_library(lseg_lse_v20260727_nativetradinggatewayrecovery_ntgi_v21_3 INTERFACE)
+target_include_directories(lseg_lse_v20260727_nativetradinggatewayrecovery_ntgi_v21_3 INTERFACE ${CMAKE_CURRENT_LIST_DIR}/../../..)

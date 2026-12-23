@@ -38,6 +38,8 @@
 #include "external/orders-ouch/v5.0/messages/application/EnableOrderEntryRequestMessage.hpp"
 #include "external/orders-ouch/v5.0/messages/application/EnableOrderEntryResponseMessage.hpp"
 #include "external/orders-ouch/v5.0/messages/application/AiqCanceledMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/MassCancelRequestMessage.hpp"
+#include "external/orders-ouch/v5.0/messages/application/MassCancelResponseMessage.hpp"
 #include "external/orders-ouch/v5.0/messages/session/UnsequencedDataPacket.hpp"
 #include "external/orders-ouch/v5.0/messages/session/SequencedDataPacket.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/AddOrderNoMpidAttributionMessage.hpp"
@@ -45,6 +47,8 @@
 #include "external/totalview-itch/v5.0.2026/messages/application/CrossTradeMessage.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/SystemEventMessage.hpp"
 #include "external/totalview-itch/v5.0.2026/messages/application/OrderExecutedWithPriceMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/AddOrderWithMpidAttributionMessage.hpp"
+#include "external/totalview-itch/v5.0.2026/messages/application/OperationalHaltMessage.hpp"
 
 namespace entry = ::nasdaq::nsmequities::orders::ouch::v5_0;
 namespace totalview_ns = ::nasdaq::nsmequities::totalview::itch::v5_0_2026;

@@ -1,5 +1,11 @@
 Generate Omi C++ Exchanges GitHub Repository
-  Exchanges:    5, as 15 simulators
+  Exchanges:    8, as 21 simulators
+  Exchange:   Cme Globex Complete
+    Untraded: engine 61: none of its instruments (GFF7 C3400 in group F0) is in a group whose schedule opens - none of the schedule's changes takes its groups to a phase crossing an arriving order - for its traders (MakerBasic61, TakerBasic61) to trade
+    Untraded: engine 71: none of its instruments (PRKZ6 in group PF, HEZ6 in group HE) is in a group whose schedule opens - none of the schedule's changes takes its groups to a phase crossing an arriving order - for its traders (MakerBasic71, TakerBasic71) to trade
+    Unrouted: Cme.Globex.MatchingEngine.Ipc.v1.0's Order Rested Message marks the end of an event, which no route's Ipc marks for itself yet
+  Exchange:   Cme Globex Open
+    Unrouted: Cme.Globex.MatchingEngine.Ipc.v1.0's Order Rested Message marks the end of an event, which no route's Ipc marks for itself yet
   Exchange:   Investors Exchange Equities Basic
   Exchange:   Investors Exchange Equities Complete
     Unrouted: Iex.IexEquities.MatchingEngine.Ipc.v2026's Order Rested Message marks the end of an event, which no route's Ipc marks for itself yet
@@ -7,6 +13,9 @@ Generate Omi C++ Exchanges GitHub Repository
     Unrouted: Iex.IexEquities.MatchingEngine.Ipc.v2026's Order Rested Message marks the end of an event, which no route's Ipc marks for itself yet
   Exchange:   Investors Exchange Equities Production
     Unrouted: Iex.IexEquities.MatchingEngine.Ipc.v2026's Order Rested Message marks the end of an event, which no route's Ipc marks for itself yet
+  Exchange:   IEX Options Basic
+  Exchange:   London Stock Exchange Basic
+  Exchange:   London Stock Exchange Open
   Exchange:   Nasdaq Stock Market Basic
   Exchange:   Nasdaq Stock Market Complete
   Exchange:   Nasdaq Stock Market Open
@@ -14,8 +23,9 @@ Generate Omi C++ Exchanges GitHub Repository
   Exchange:   Nse Futures and Options Basic
   Exchange:   Nse Futures and Options Complete
   Exchange:   Nse Futures and Options
+  Exchange:   Nse Futures and Options Production
   Exchange:   Odx Equities Complete
   Exchange:   Odx Equities Open
   Exchange:   Odx Security Token Complete
   Exchange:   Odx Security Token Open
-  Done:         8881 generated files across 15 simulators of 5 exchanges and 0 replays + ReadMe.md + CMakeLists.txt + .github/workflows/build.yml
+  Done:         13918 generated files across 21 simulators of 8 exchanges and 0 replays + ReadMe.md + CMakeLists.txt + .github/workflows/build.yml

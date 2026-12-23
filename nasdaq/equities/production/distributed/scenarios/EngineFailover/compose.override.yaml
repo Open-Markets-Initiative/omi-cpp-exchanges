@@ -84,6 +84,11 @@ services:
         build: !reset null
         ports: !reset []
 
+    exchangestate:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
     standbya:
         image: nasdaq-scenario:latest
         build: !reset null
@@ -110,6 +115,11 @@ services:
         ports: !reset []
 
     totalviewtcp:
+        image: nasdaq-scenario:latest
+        build: !reset null
+        ports: !reset []
+
+    totalviewrerequest:
         image: nasdaq-scenario:latest
         build: !reset null
         ports: !reset []

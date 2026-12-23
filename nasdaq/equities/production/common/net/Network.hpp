@@ -165,6 +165,10 @@ public:
         }
     }
 
+    // Has everything sent to a client gone to its socket? A caller ending a session it has served
+    // closes the connection only then, so nothing it served is cut short.
+    bool drained(int client) const { return pending_.find(client) == pending_.end(); }
+
     // For a caller that keeps nothing per connection.
     template <typename Handler>
     bool poll(Handler handler) { return poll(handler, [](int) {}); }
@@ -235,4 +239,92 @@ private:
     std::vector<int> clients_;
 };
 
+// A Udp server for a service a datagram asks of, answered by datagrams sent back to the source that asked. Each source - an
+// address and a port - it hears from is known by a number of its own, as a TcpServer knows a connection, so a caller keeps a
+// session for each; each datagram is handed on whole, and what is sent goes back to its source alone. A source never hangs
+// up: close() forgets it, nothing sent, and its next datagram opens a session anew.
+class UdpServer {
+public:
+    UdpServer(const std::string& host, std::uint16_t port) {
+        fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);
+        int one = 1;
+        ::setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_port   = htons(port);
+        ::inet_pton(AF_INET, host.c_str(), &addr.sin_addr);
+        if (::bind(fd_, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) { ::close(fd_); fd_ = -1; return; }
+        ::fcntl(fd_, F_SETFL, ::fcntl(fd_, F_GETFL, 0) | O_NONBLOCK);
+    }
+    ~UdpServer() { if (fd_ >= 0) ::close(fd_); }
+
+    UdpServer(const UdpServer&)            = delete;
+    UdpServer& operator=(const UdpServer&) = delete;
+
+    bool listening() const { return fd_ >= 0; }
+
+    // The port it listens on: the one asked for, or the one the system gave where it was asked for any (0).
+    std::uint16_t port() const {
+        if (fd_ < 0) return 0;
+        sockaddr_in bound{};
+        socklen_t length = sizeof bound;
+        if (::getsockname(fd_, reinterpret_cast<sockaddr*>(&bound), &length) < 0) return 0;
+        return ntohs(bound.sin_port);
+    }
+
+    // Read the datagrams waiting, a turn's worth: a source heard from for the first time is `opened`, then each datagram
+    // is handed to `handler` whole. `gone` is never told: a source does not hang up. Returns whether anything arrived.
+    template <typename Handler, typename Gone, typename Opened>
+    bool poll(Handler handler, Gone gone, Opened opened) {
+        (void)gone;
+        if (fd_ < 0) return false;
+        bool worked = false;
+        for (int turn = 0; turn < 64; ++turn) {
+            sockaddr_in from{};
+            socklen_t length = sizeof from;
+            const auto n = ::recvfrom(fd_, buffer_, sizeof buffer_, 0, reinterpret_cast<sockaddr*>(&from), &length);
+            if (n < 0) break;   // EWOULDBLOCK: nothing waiting
+            const std::uint64_t key = (std::uint64_t{ from.sin_addr.s_addr } << 16) | from.sin_port;
+            auto known = sources_.find(key);
+            if (known == sources_.end()) {
+                const int source = next_++;
+                known = sources_.emplace(key, source).first;
+                addresses_.emplace(source, from);
+                opened(source);
+            }
+            handler(known->second, std::string_view(buffer_, static_cast<std::size_t>(n)));
+            worked = true;
+        }
+        return worked;
+    }
+
+    // For a caller that starts nothing as a source is first heard from.
+    template <typename Handler, typename Gone>
+    bool poll(Handler handler, Gone gone) { return poll(handler, gone, [](int) {}); }
+
+    // Send one datagram to a source: as written, nothing kept.
+    void send(int source, const char* data, std::size_t len) {
+        const auto to = addresses_.find(source);
+        if (fd_ < 0 || to == addresses_.end()) return;
+        (void)::sendto(fd_, data, len, 0, reinterpret_cast<const sockaddr*>(&to->second), sizeof to->second);
+    }
+
+    // Nothing is ever kept for a source: each datagram goes as it is sent.
+    bool drained(int) const { return true; }
+
+    // Forget a source, nothing sent: its session is over, and its next datagram opens another.
+    void close(int source) {
+        const auto at = addresses_.find(source);
+        if (at == addresses_.end()) return;
+        sources_.erase((std::uint64_t{ at->second.sin_addr.s_addr } << 16) | at->second.sin_port);
+        addresses_.erase(at);
+    }
+
+private:
+    int                            fd_ = -1;
+    int                            next_ = 0;    // the number the next source heard from is known by
+    std::map<std::uint64_t, int>   sources_;     // each source's number, by its address and port
+    std::map<int, sockaddr_in>     addresses_;   // where each source is, by its number
+    char                           buffer_[65536];   // a datagram as it arrives
+};
 }

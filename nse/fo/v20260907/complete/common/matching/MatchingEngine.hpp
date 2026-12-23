@@ -8,6 +8,7 @@
 #include <limits>
 #include <map>
 #include <utility>
+#include <string_view>
 #include <vector>
 
 namespace matching {
@@ -43,7 +44,7 @@ struct Prevented {
 
 // Why the engine eliminated an order, where the day says: Unstated is as its time in force or
 // its cross says, and each other is the reason a change of phase gave.
-enum class Elimination : std::uint8_t { Unstated, Expired, Bounded, Band };
+enum class Elimination : std::uint8_t { Unstated, Expired, Withdrawn, Bounded, Band, Limit };
 
 struct Order {
     std::uint64_t id;
@@ -62,6 +63,8 @@ struct Order {
     bool          published = false;   // was the feed told of it
     bool          carried = false;   // a market order an auction carried on, or the book rested what was left of, as a limit order
     std::int64_t  trigger = 0;   // the price the book's last trade is to reach before it is released into the book, held aside until then; 0 for none
+    std::uint64_t client = 0;   // whom it is for, by its client's code (key_of), 0 for none: what a flex of the daily price range counts
+    std::uint64_t member = 0;   // and the member entering it, so
 };
 
 // How much of a resting order the book shows: its floor's worth where it shows one, all of it otherwise.
@@ -191,6 +194,17 @@ struct PriceRange {
         return in->hundredths > 0 ? price * in->hundredths / 10000 : in->amount;   // a part of a price unit is dropped: within it
     }
 };
+// The number a client's or a member's code is counted by: the same code always the same number (FNV-1a, 64 bits); a
+// blank code, none.
+inline std::uint64_t key_of(std::string_view code) {
+    if (code.empty()) return 0;
+    std::uint64_t key = 14695981039346656037ull;
+    for (const char c : code) {
+        key ^= static_cast<unsigned char>(c);
+        key *= 1099511628211ull;
+    }
+    return key == 0 ? 1 : key;
+}
 // Continuous price-time-priority matching engine for one instrument.
 //   on_trade(Trade)             — a fill was generated (aggressor vs resting)
 //   on_rest(const Order&)       — residual quantity now rests in the book
@@ -347,10 +361,11 @@ public:
 
     Trade held_trade_{};
     bool  held_ = false;   // is a fill held, that the next of the same resting order adds to
-    bool on_cancel(std::uint64_t id) {
+    bool on_cancel(std::uint64_t id, Elimination reason = Elimination::Unstated) {
         Order removed{};
         if (unstop(id, removed)) { on_canceled_(removed); return true; }   // held aside by its trigger: it leaves there
         if (!erase(bids_, id, removed) && !erase(asks_, id, removed)) return false;
+        removed.eliminated = reason;   // why, where the day cancels it for a reason of its own
         on_canceled_(removed);
         return true;
     }
@@ -457,6 +472,37 @@ public:
     // The last price the book traded at, as an order arrived or in a cross, 0 before it has.
     std::int64_t traded() const { return traded_; }
 
+
+    // The next day's base by the average of a window at the end of the day (Send.Book.Average, Send.Book.Rebase): from the
+    // window's opening the fills are summed by value and by quantity; as the day ends the base is their average by volume,
+    // to the nearest price unit, else the last price traded at since the base was last set, else the base as it was.
+    void average_open() {
+        averaging_ = true;
+        average_value_ = 0;
+        average_quantity_ = 0;
+    }
+
+    void average_traded(std::int64_t price, std::uint64_t quantity) {
+        average_last_ = price;
+        if (!averaging_) return;
+        average_value_ += price * static_cast<std::int64_t>(quantity);
+        average_quantity_ += static_cast<std::int64_t>(quantity);
+    }
+
+    std::int64_t rebased_average(std::int64_t base) {
+        const std::int64_t next = average_quantity_ > 0 ? (average_value_ + average_quantity_ / 2) / average_quantity_
+                                : average_last_ > 0 ? average_last_ : base;
+        averaging_ = false;
+        average_value_ = 0;
+        average_quantity_ = 0;
+        average_last_ = 0;
+        return next;
+    }
+
+    bool          averaging_ = false;   // is the window the next base is averaged over open
+    std::int64_t  average_value_ = 0;   // its fills, by value
+    std::int64_t  average_quantity_ = 0;   // and by quantity
+    std::int64_t  average_last_ = 0;   // the last price traded at since the base was last set, 0 where none
     // The ticks this book's prices step by - its instrument's tick table - which an auction's
     // average is rounded to and a market order sweeps through. A book handed none steps by one.
     void ticked(Ticks ticks) { ticks_ = std::move(ticks); }
@@ -557,6 +603,11 @@ public:
     void release(Order order) {
         if (on_triggered_) on_triggered_(order);
         order.trigger = 0;
+        if (beyond(order)) {   // a stop's limit is held to the daily price range as it is released, flexed since it was entered: it goes untraded
+            order.eliminated = Elimination::Limit;
+            on_eliminated_(order);
+            return;
+        }
         if (beyond_band(order)) {   // a stop's limit is held to the price band as it is released: it goes untraded
             order.eliminated = Elimination::Band;
             on_eliminated_(order);
@@ -763,6 +814,233 @@ public:
     }
 
     PriceRange stop_range_;
+    // The flexing of the daily price range (Trade.BandFlexing OnTrades). While the day runs it - from its Send.Flex.Start to
+    // its Send.Flex.Stop - the book counts each way the fills made at or beyond a trigger point inside that end of its range,
+    // and the different clients and members on each side of them, since the range last moved. Once they reach what is asked
+    // a flex that way is impending; with the first message after its cooling off both ends move by its step, the other end
+    // sliding as far, and every order resting at a limit price outside the range then is eliminated. Fills at or through the
+    // range's midpoint the other way, reaching the same counts first, drop it. An order held aside by a trigger is left, and
+    // held to the range as it is released. Trigger and steps are hundredths of a percent of the reference; coolings,
+    // nanoseconds of the venue's time, as the day hands it with each message.
+
+    // A way's evidence: its fills, and on each side the different clients and members, each noted up to what is asked.
+    struct FlexEvidence {
+        std::uint64_t fills = 0;
+        std::vector<std::uint64_t> buyers;
+        std::vector<std::uint64_t> sellers;
+        std::vector<std::uint64_t> buying_members;
+        std::vector<std::uint64_t> selling_members;
+    };
+
+    // The cooling offs, in nanoseconds of the venue's time: a run's own, where it sets them.
+    void flex_times(std::int64_t first, std::int64_t first_late, std::int64_t second, std::int64_t later) {
+        flex_first_cooling_ = first;
+        flex_first_late_cooling_ = first_late;
+        flex_second_cooling_ = second;
+        flex_later_cooling_ = later;
+    }
+
+    void flex_start() {
+        flexing_ = true;
+        flex_late_ = false;
+        flexes_ = 0;
+        flex_upper_ = static_cast<std::int64_t>(daily_) * 100;
+        flex_lower_ = -static_cast<std::int64_t>(daily_) * 100;
+        flex_way_ = 0;
+        flex_cleared();
+    }
+
+    // The last half hour of trading: a flex whose conditions are met from now cools off for less.
+    void flex_late() { flex_late_ = true; }
+
+    // The closing range (Send.Flex.Window, Send.Flex.Close), of a book handed one: as the window opens the fills are averaged
+    // from then, by volume; as it closes the flexing stops, and the range is held that percent either side of the average,
+    // or the last price traded at where the window saw no fill, or the reference where the book has not traded. Every order
+    // resting at a limit price outside it then is eliminated, one after another, and the price band's reference is set to the same, its periods counted afresh.
+    void closing(int percent) { closing_ = percent; }
+    int closing() const { return closing_; }
+    std::int64_t closing_reference() const { return closing_reference_; }
+
+    // A book handed a closing range told the last half hour of trading has begun, which is its own.
+    void flex_late_closing() {
+        if (closing_ > 0) flex_late_ = true;
+    }
+
+    void flex_window() {
+        if (closing_ <= 0) return;
+        closing_window_ = true;
+        closing_value_ = 0;
+        closing_quantity_ = 0;
+    }
+
+    void flex_close() {
+        if (closing_ <= 0) return;
+        closing_window_ = false;
+        flexing_ = false;
+        flex_way_ = 0;
+        flex_cleared();
+        const std::int64_t reference = closing_quantity_ > 0 ? (closing_value_ + closing_quantity_ / 2) / closing_quantity_   // to the nearest price unit
+                                     : flex_last_ > 0 ? flex_last_ : daily_reference_;
+        if (reference <= 0) return;
+        closing_reference_ = reference;
+        daily_lower_ = std::max(ticks_.above((reference * (100 - closing_) + 99) / 100), ticks_.above(1));   // the ends inward to a tick, as the range's own
+        daily_upper_ = ticks_.below(reference * (100 + closing_) / 100);
+        flex_outside(bids_);
+        flex_outside(asks_);
+        band_reference_ = reference;   // the price band recalibrated about the same reference
+        band_since_ = band_now_;
+        band_next_ = band_now_ + band_period_;
+        band_sum_ = 0;
+        band_trades_ = 0;
+        rebound();
+    }
+
+    void flex_stop() {
+        flexing_ = false;
+        flex_way_ = 0;
+        flex_cleared();
+    }
+
+    // The venue's time, as the day hands it with each message: an impending flex whose cooling off is over is made.
+    void flex_at(std::int64_t now) {
+        flex_now_ = now;
+        if (!flexing_ || flex_way_ == 0 || now < flex_due_) return;
+        flex_upper_ += flex_way_ * flex_step_;
+        flex_lower_ += flex_way_ * flex_step_;
+        ++flexes_;
+        flex_way_ = 0;
+        flex_cleared();
+        const std::int64_t price = daily_reference_;
+        daily_lower_ = std::max(ticks_.above((price * (10000 + flex_lower_) + 9999) / 10000), ticks_.above(1));   // the ends inward to a tick, as the range's own
+        daily_upper_ = ticks_.below(price * (10000 + flex_upper_) / 10000);
+        flex_outside(bids_);
+        flex_outside(asks_);
+    }
+
+    // How many times the range has been flexed today.
+    int flexes() const { return flexes_; }
+
+    // A fill the book made as an order arrived, of its buy and its sell: evidence for a flex, or against the one impending.
+    void flex_traded(std::int64_t price, const Order& buy, const Order& sell, std::uint64_t quantity) {
+        flex_last_ = price;   // the last price traded at, the closing range's reference where its window saw no fill
+        if (closing_window_) {
+            closing_value_ += price * static_cast<std::int64_t>(quantity);
+            closing_quantity_ += static_cast<std::int64_t>(quantity);
+        }
+        if (!flexing_ || daily_ <= 0 || daily_reference_ <= 0) return;
+        const std::int64_t at = price * 10000;   // weighed against the reference in hundredths of a percent
+        const std::int64_t base = daily_reference_;
+        if (flex_way_ == 0) {
+            if (at >= base * (10000 + flex_upper_ - flex_trigger_)) {
+                if (flex_counted(flex_up_, buy, sell)) flex_impending(1);
+            } else if (at <= base * (10000 + flex_lower_ + flex_trigger_)) {
+                if (flex_counted(flex_down_, buy, sell)) flex_impending(-1);
+            }
+            return;
+        }
+        // a flex impending: the fills at or through the midpoint, the other way, drop it once they reach the counts
+        const std::int64_t middle = (daily_lower_ + daily_upper_) / 2;
+        if (flex_way_ > 0 ? price <= middle : price >= middle) {
+            if (flex_counted(flex_back_, buy, sell)) {
+                flex_way_ = 0;
+                flex_cleared();
+            }
+        }
+    }
+
+    // A fill counted as a way's evidence: has the way now all it asks?
+    bool flex_counted(FlexEvidence& way, const Order& buy, const Order& sell) const {
+        ++way.fills;
+        flex_noted(way.buyers, buy.client, flex_clients_);
+        flex_noted(way.sellers, sell.client, flex_clients_);
+        flex_noted(way.buying_members, buy.member, flex_members_);
+        flex_noted(way.selling_members, sell.member, flex_members_);
+        return way.fills >= flex_trades_
+            && way.buyers.size() >= flex_clients_ && way.sellers.size() >= flex_clients_
+            && way.buying_members.size() >= flex_members_ && way.selling_members.size() >= flex_members_;
+    }
+
+    // One client or member noted, where it is none noted yet and fewer are noted than asked; one stating none is none.
+    static void flex_noted(std::vector<std::uint64_t>& noted, std::uint64_t who, std::size_t asked) {
+        if (who == 0 || noted.size() >= asked) return;
+        if (std::find(noted.begin(), noted.end(), who) == noted.end()) noted.push_back(who);
+    }
+
+    // A flex that way impending, by the step its turn takes, after the cooling off its turn takes from now.
+    void flex_impending(std::int64_t way) {
+        const int turn = flexes_ + 1;
+        flex_way_ = way;
+        if (turn <= flex_first_steps_) {
+            flex_step_ = flex_first_step_;
+            flex_due_ = flex_now_ + (flex_late_ ? flex_first_late_cooling_ : flex_first_cooling_);
+        } else if (turn <= flex_first_steps_ + flex_second_steps_) {
+            flex_step_ = flex_second_step_;
+            flex_due_ = flex_now_ + flex_second_cooling_;
+        } else {
+            flex_step_ = flex_later_step_;
+            flex_due_ = flex_now_ + flex_later_cooling_;
+        }
+        flex_cleared();
+    }
+
+    // Every way's evidence set aside: counted afresh from now.
+    void flex_cleared() {
+        flex_up_ = FlexEvidence{};
+        flex_down_ = FlexEvidence{};
+        flex_back_ = FlexEvidence{};
+    }
+
+    // Every order of a side resting at a limit price outside the range as it now stands, eliminated: a market order
+    // resting at no price of its own is left.
+    template <typename Book>
+    void flex_outside(Book& book) {
+        for (auto level = book.begin(); level != book.end(); ) {
+            if (level->first == market(Side::Buy) || level->first == market(Side::Sell) || (level->first >= daily_lower_ && level->first <= daily_upper_)) {
+                ++level;
+                continue;
+            }
+            auto& queue = level->second;
+            while (!queue.empty()) {
+                Order gone = queue.front();
+                gone.eliminated = Elimination::Limit;
+                queue.pop_front();
+                on_eliminated_(gone);
+            }
+            level = book.erase(level);
+        }
+    }
+
+    bool          flexing_ = false;   // does the day run the flexing now
+    bool          flex_late_ = false;   // is it the last half hour of trading
+    int           flexes_ = 0;   // how many times the range was flexed today
+    std::int64_t  flex_now_ = 0;   // the venue's time, as the day last handed it
+    std::int64_t  flex_upper_ = 0;   // the range's ends, in hundredths of a percent either side of the reference
+    std::int64_t  flex_lower_ = 0;
+    std::int64_t  flex_way_ = 0;   // the way a flex is impending, up 1 or down -1; 0 for none
+    std::int64_t  flex_step_ = 0;   // and its step
+    std::int64_t  flex_due_ = 0;   // and when its cooling off is over
+    FlexEvidence  flex_up_;
+    FlexEvidence  flex_down_;
+    FlexEvidence  flex_back_;   // against the flex impending
+    std::int64_t  flex_trigger_ = 10LL;   // the trigger point inside each end
+    std::uint64_t flex_trades_ = 50u;   // the fills a flex is made on
+    std::size_t   flex_clients_ = 10u;   // and the different clients on each side of them
+    std::size_t   flex_members_ = 3u;   // and the different members
+    int           flex_first_steps_ = 2;   // how many flexes the first step makes
+    std::int64_t  flex_first_step_ = 500LL;
+    std::int64_t  flex_first_cooling_ = 900000000000LL;
+    std::int64_t  flex_first_late_cooling_ = 300000000000LL;   // where its conditions are met in the last half hour
+    int           flex_second_steps_ = 2;   // how many the second step makes
+    std::int64_t  flex_second_step_ = 300LL;
+    std::int64_t  flex_second_cooling_ = 1800000000000LL;
+    std::int64_t  flex_later_step_ = 200LL;   // and every later one
+    std::int64_t  flex_later_cooling_ = 3600000000000LL;
+    int           closing_ = 0;   // the closing range, in percent either side of its reference; 0 for none
+    bool          closing_window_ = false;   // is the window its reference is averaged over open
+    std::int64_t  closing_value_ = 0;   // the fills made in the window, by value
+    std::int64_t  closing_quantity_ = 0;   // and by quantity
+    std::int64_t  flex_last_ = 0;   // the last price traded at in the normal market, 0 before it has
+    std::int64_t  closing_reference_ = 0;   // the reference the range was closed about, 0 before it was
     // Would this order trade with one of its owner's, as the other side now stands? What an auction collects is asked so
     // as an order arrives: nothing is prevented as it uncrosses.
     const Order* met(const Order& in) const {
@@ -874,6 +1152,7 @@ public:
             on_trade_(Trade{ buy.id, sell.id, at.price, fill, ++matches_, cross });
             traded_ = at.price;   // the last price it traded at, which a cross's price may be tested against
             stop_last_ = at.price;   // the book's last trade, which a stop's trigger is reached by
+            average_traded(at.price, fill);   // the last price traded at, and a fill of the window the next base is averaged over
             buy.qty  -= fill;
             sell.qty -= fill;
             left     -= fill;
@@ -948,6 +1227,8 @@ private:
                 }
                 traded_ = best->first;   // the last price it traded at, which a cross's price may be tested against
                 stop_last_ = best->first;   // the book's last trade, which a stop's trigger is reached by
+                flex_traded(best->first, in.side == Side::Buy ? in : resting, in.side == Side::Buy ? resting : in, fill);   // evidence for a flex of the daily price range, and a fill its closing range is averaged from
+                average_traded(best->first, fill);   // the last price traded at, and a fill of the window the next base is averaged over
                 in.qty -= fill;
                 resting.qty -= fill;
                 if (resting.floor > 0) resting.display -= std::min(resting.display, fill);

@@ -37,6 +37,11 @@
 #include "protocols/ipc/structs/SwitchOverMessage.hpp"
 #include "protocols/ipc/structs/PriceTestMessage.hpp"
 #include "protocols/ipc/structs/InstrumentMessage.hpp"
+#include <string>
+#include "protocols/ipc/structs/ExchangeStateAskedMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateStartMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateRestrictionMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateEndMessage.hpp"
 #include "protocols/ipc/structs/CancelPendingMessage.hpp"
 #include "protocols/ipc/structs/ReduceRefusedMessage.hpp"
 #include "protocols/ipc/structs/OrderRefusedMessage.hpp"
@@ -308,39 +313,43 @@ inline std::string firm_named(std::string_view text) {
     return std::string(text);
 }// Ipc message type codes (ascii) — mirror the Ipc specification.
 struct IpcType {
-    static constexpr char Heartbeat          = 'H';
-    static constexpr char NewOrder           = 'N';
-    static constexpr char CancelOrder        = 'C';
-    static constexpr char OrderRested        = 'R';
-    static constexpr char OrderCanceled      = 'X';
-    static constexpr char Trade              = 'T';
-    static constexpr char OrderRefused       = 'J';
-    static constexpr char PhaseAnnounced     = 'S';
-    static constexpr char PhaseRequest       = 'P';
-    static constexpr char CrossCompleted     = 'U';
-    static constexpr char ImbalanceRequest   = 'Q';
-    static constexpr char ImbalanceIndicated = 'I';
-    static constexpr char OrderEliminated    = 'E';
-    static constexpr char OrderAccepted      = 'A';
-    static constexpr char ReplaceOrder       = 'M';
-    static constexpr char OrderReplaced      = 'W';
-    static constexpr char ReduceOrder        = 'D';
-    static constexpr char OrderReduced       = 'Y';
-    static constexpr char CancelPending      = 'G';
-    static constexpr char ReduceRefused      = 'Z';
-    static constexpr char Clock              = 'L';
-    static constexpr char BookRequest        = 'O';
-    static constexpr char BookOrder          = 'F';
-    static constexpr char BookEnd            = 'V';
-    static constexpr char BreakTrade         = 'k';
-    static constexpr char TradeBroken        = 'b';
-    static constexpr char PriceTest          = 'r';
-    static constexpr char Instrument         = 'i';
-    static constexpr char EngineBreakTrade   = 'e';
-    static constexpr char AdjustSchedule     = 's';
-    static constexpr char WithdrawOrders     = 'c';
-    static constexpr char SwitchOver         = 'w';
-    static constexpr char MakeChange         = 'h';
+    static constexpr char Heartbeat                = 'H';
+    static constexpr char NewOrder                 = 'N';
+    static constexpr char CancelOrder              = 'C';
+    static constexpr char OrderRested              = 'R';
+    static constexpr char OrderCanceled            = 'X';
+    static constexpr char Trade                    = 'T';
+    static constexpr char OrderRefused             = 'J';
+    static constexpr char PhaseAnnounced           = 'S';
+    static constexpr char PhaseRequest             = 'P';
+    static constexpr char CrossCompleted           = 'U';
+    static constexpr char ImbalanceRequest         = 'Q';
+    static constexpr char ImbalanceIndicated       = 'I';
+    static constexpr char OrderEliminated          = 'E';
+    static constexpr char OrderAccepted            = 'A';
+    static constexpr char ReplaceOrder             = 'M';
+    static constexpr char OrderReplaced            = 'W';
+    static constexpr char ReduceOrder              = 'D';
+    static constexpr char OrderReduced             = 'Y';
+    static constexpr char CancelPending            = 'G';
+    static constexpr char ReduceRefused            = 'Z';
+    static constexpr char Clock                    = 'L';
+    static constexpr char BookRequest              = 'O';
+    static constexpr char BookOrder                = 'F';
+    static constexpr char BookEnd                  = 'V';
+    static constexpr char BreakTrade               = 'k';
+    static constexpr char TradeBroken              = 'b';
+    static constexpr char PriceTest                = 'r';
+    static constexpr char Instrument               = 'i';
+    static constexpr char EngineBreakTrade         = 'e';
+    static constexpr char AdjustSchedule           = 's';
+    static constexpr char WithdrawOrders           = 'c';
+    static constexpr char SwitchOver               = 'w';
+    static constexpr char MakeChange               = 'h';
+    static constexpr char ExchangeStateAsked       = 'q';
+    static constexpr char ExchangeStateStart       = 'd';
+    static constexpr char ExchangeStateRestriction = '5';
+    static constexpr char ExchangeStateEnd         = 'l';
 };
 
 // The instruments the engine trades, a book for each, in the order the venue declares them:
@@ -423,6 +432,9 @@ inline bool stamp_sequence(char* frame, std::size_t length, std::uint64_t sequen
         case IpcType::EngineBreakTrade: { if (length < 3 + sizeof(ipc_ns::engine_break_trade_message)) return false; auto* m = ipc_ns::engine_break_trade_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::AdjustSchedule: { if (length < 3 + sizeof(ipc_ns::adjust_schedule_message)) return false; auto* m = ipc_ns::adjust_schedule_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         case IpcType::MakeChange: { if (length < 3 + sizeof(ipc_ns::make_change_message)) return false; auto* m = ipc_ns::make_change_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
+        case IpcType::ExchangeStateStart: { if (length < 3 + sizeof(ipc_ns::exchange_state_start_message)) return false; auto* m = ipc_ns::exchange_state_start_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
+        case IpcType::ExchangeStateRestriction: { if (length < 3 + sizeof(ipc_ns::exchange_state_restriction_message)) return false; auto* m = ipc_ns::exchange_state_restriction_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
+        case IpcType::ExchangeStateEnd: { if (length < 3 + sizeof(ipc_ns::exchange_state_end_message)) return false; auto* m = ipc_ns::exchange_state_end_message::parse(data); m->sequence.set(sequence); m->timestamp.set(time); return true; }
         default: return false;
     }
 }
@@ -447,6 +459,9 @@ inline std::uint64_t sequence_of(std::string_view bytes) {
         case IpcType::EngineBreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::engine_break_trade_message) ? 0 : ipc_ns::engine_break_trade_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::AdjustSchedule: return bytes.size() < 3 + sizeof(ipc_ns::adjust_schedule_message) ? 0 : ipc_ns::adjust_schedule_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         case IpcType::MakeChange: return bytes.size() < 3 + sizeof(ipc_ns::make_change_message) ? 0 : ipc_ns::make_change_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
+        case IpcType::ExchangeStateStart: return bytes.size() < 3 + sizeof(ipc_ns::exchange_state_start_message) ? 0 : ipc_ns::exchange_state_start_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
+        case IpcType::ExchangeStateRestriction: return bytes.size() < 3 + sizeof(ipc_ns::exchange_state_restriction_message) ? 0 : ipc_ns::exchange_state_restriction_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
+        case IpcType::ExchangeStateEnd: return bytes.size() < 3 + sizeof(ipc_ns::exchange_state_end_message) ? 0 : ipc_ns::exchange_state_end_message::parse(const_cast<std::byte*>(data))->sequence.get().value();
         default: return 0;
     }
 }
@@ -470,6 +485,9 @@ inline std::int64_t time_of(std::string_view bytes) {
         case IpcType::EngineBreakTrade: return bytes.size() < 3 + sizeof(ipc_ns::engine_break_trade_message) ? 0 : static_cast<std::int64_t>(ipc_ns::engine_break_trade_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::AdjustSchedule: return bytes.size() < 3 + sizeof(ipc_ns::adjust_schedule_message) ? 0 : static_cast<std::int64_t>(ipc_ns::adjust_schedule_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         case IpcType::MakeChange: return bytes.size() < 3 + sizeof(ipc_ns::make_change_message) ? 0 : static_cast<std::int64_t>(ipc_ns::make_change_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
+        case IpcType::ExchangeStateStart: return bytes.size() < 3 + sizeof(ipc_ns::exchange_state_start_message) ? 0 : static_cast<std::int64_t>(ipc_ns::exchange_state_start_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
+        case IpcType::ExchangeStateRestriction: return bytes.size() < 3 + sizeof(ipc_ns::exchange_state_restriction_message) ? 0 : static_cast<std::int64_t>(ipc_ns::exchange_state_restriction_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
+        case IpcType::ExchangeStateEnd: return bytes.size() < 3 + sizeof(ipc_ns::exchange_state_end_message) ? 0 : static_cast<std::int64_t>(ipc_ns::exchange_state_end_message::parse(const_cast<std::byte*>(data))->timestamp.get().value());
         default: return 0;
     }
 }
@@ -498,6 +516,10 @@ inline void stamp_time(char* frame, std::size_t length, std::int64_t time) {
         case IpcType::BookEnd: { if (length < 3 + sizeof(ipc_ns::book_end_message)) return; ipc_ns::book_end_message::parse(data)->timestamp.set(time); return; }
         case IpcType::TradeBroken: { if (length < 3 + sizeof(ipc_ns::trade_broken_message)) return; ipc_ns::trade_broken_message::parse(data)->timestamp.set(time); return; }
         case IpcType::PriceTest: { if (length < 3 + sizeof(ipc_ns::price_test_message)) return; ipc_ns::price_test_message::parse(data)->timestamp.set(time); return; }
+        case IpcType::ExchangeStateAsked: { if (length < 3 + sizeof(ipc_ns::exchange_state_asked_message)) return; ipc_ns::exchange_state_asked_message::parse(data)->timestamp.set(time); return; }
+        case IpcType::ExchangeStateStart: { if (length < 3 + sizeof(ipc_ns::exchange_state_start_message)) return; ipc_ns::exchange_state_start_message::parse(data)->timestamp.set(time); return; }
+        case IpcType::ExchangeStateRestriction: { if (length < 3 + sizeof(ipc_ns::exchange_state_restriction_message)) return; ipc_ns::exchange_state_restriction_message::parse(data)->timestamp.set(time); return; }
+        case IpcType::ExchangeStateEnd: { if (length < 3 + sizeof(ipc_ns::exchange_state_end_message)) return; ipc_ns::exchange_state_end_message::parse(data)->timestamp.set(time); return; }
         default: return;
     }
 }
@@ -811,6 +833,21 @@ public:
                 withdraw_asked_ = Withdrawal{ m->order_id.get().value(), std::string(m->symbol.get_trimmed().value()) };
                 return true;
             }
+            case IpcType::ExchangeStateStart: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::exchange_state_start_message)) return false;
+                exchange_state_taken_.assign(bytes.data(), bytes.size());
+                return true;
+            }
+            case IpcType::ExchangeStateRestriction: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::exchange_state_restriction_message)) return false;
+                exchange_state_taken_.assign(bytes.data(), bytes.size());
+                return true;
+            }
+            case IpcType::ExchangeStateEnd: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::exchange_state_end_message)) return false;
+                exchange_state_taken_.assign(bytes.data(), bytes.size());
+                return true;
+            }
             default:
                 return false;
         }
@@ -825,6 +862,8 @@ public:
     std::optional<std::pair<std::uint64_t, char>> break_asked() { auto asked = break_asked_; break_asked_.reset(); return asked; }
     // What the message just read asked to be withdrawn; asked once, answered once.
     std::optional<Withdrawal> withdraw_asked() { auto asked = withdraw_asked_; withdraw_asked_.reset(); return asked; }
+    // The exchange state's frame the message just read was; empty for any other. Asked once, answered once.
+    std::string exchange_state_taken() { std::string taken; taken.swap(exchange_state_taken_); return taken; }
     // Why the change of phase being made is made, as its request said; nothing while none is.
     std::string_view phase_reason() const { return phase_reason_; }
 
@@ -838,6 +877,7 @@ private:
     bool book_asked_ = false;   // the message just read asked for the engine's book
     std::optional<std::pair<std::uint64_t, char>> break_asked_;   // the match the message just read asked to be broken, and why
     std::optional<Withdrawal> withdraw_asked_;   // what the message just read asked to be withdrawn
+    std::string exchange_state_taken_;   // the exchange state's frame the message just read was, copied; empty for any other
     OnRefused on_refused_;
     std::uint64_t sequenced_ = 0;   // the last place in its sequencer's order it read
     bool          gapped_ = false;  // INTERIM (Replay.md case 2): a place came that was not the next, so it applies nothing more
@@ -851,7 +891,7 @@ struct IgnoreEvent {
 
 // Event-side endpoint: decodes engine events off the bus and hands them to the
 // consumers (feed publishers / gateway exec reports) as matching types.
-template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent, typename OnCrossed = IgnoreEvent, typename OnIndicated = IgnoreEvent, typename OnReplaced = IgnoreEvent, typename OnReduced = IgnoreEvent, typename OnCancelPending = IgnoreEvent, typename OnReduceRefused = IgnoreEvent, typename OnBroken = IgnoreEvent, typename OnPriceTest = IgnoreEvent, typename OnInstrument = IgnoreEvent>
+template <typename OnTrade, typename OnRest, typename OnCanceled = IgnoreEvent, typename OnAccepted = IgnoreEvent, typename OnEliminated = IgnoreEvent, typename OnRefused = IgnoreEvent, typename OnAnnounced = IgnoreEvent, typename OnCrossed = IgnoreEvent, typename OnIndicated = IgnoreEvent, typename OnReplaced = IgnoreEvent, typename OnReduced = IgnoreEvent, typename OnCancelPending = IgnoreEvent, typename OnReduceRefused = IgnoreEvent, typename OnBroken = IgnoreEvent, typename OnPriceTest = IgnoreEvent, typename OnInstrument = IgnoreEvent, typename OnExchangeStateStart = IgnoreEvent, typename OnExchangeStateRestriction = IgnoreEvent, typename OnExchangeStateEnd = IgnoreEvent>
 class IpcEventServer {
 public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest)
@@ -860,8 +900,8 @@ public:
     IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled)
         : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled) {}
 
-    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced, OnCrossed on_crossed, OnIndicated on_indicated, OnReplaced on_replaced, OnReduced on_reduced, OnCancelPending on_cancel_pending, OnReduceRefused on_reduce_refused, OnBroken on_broken, OnPriceTest on_price_test, OnInstrument on_instrument)
-        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced), on_crossed_(on_crossed), on_indicated_(on_indicated), on_replaced_(on_replaced), on_reduced_(on_reduced), on_cancel_pending_(on_cancel_pending), on_reduce_refused_(on_reduce_refused), on_broken_(on_broken), on_price_test_(on_price_test), on_instrument_(on_instrument) {}
+    IpcEventServer(OnTrade on_trade, OnRest on_rest, OnCanceled on_canceled, OnAccepted on_accepted, OnEliminated on_eliminated, OnRefused on_refused, OnAnnounced on_announced, OnCrossed on_crossed, OnIndicated on_indicated, OnReplaced on_replaced, OnReduced on_reduced, OnCancelPending on_cancel_pending, OnReduceRefused on_reduce_refused, OnBroken on_broken, OnPriceTest on_price_test, OnInstrument on_instrument, OnExchangeStateStart on_exchange_state_start, OnExchangeStateRestriction on_exchange_state_restriction, OnExchangeStateEnd on_exchange_state_end)
+        : on_trade_(on_trade), on_rest_(on_rest), on_canceled_(on_canceled), on_accepted_(on_accepted), on_eliminated_(on_eliminated), on_refused_(on_refused), on_announced_(on_announced), on_crossed_(on_crossed), on_indicated_(on_indicated), on_replaced_(on_replaced), on_reduced_(on_reduced), on_cancel_pending_(on_cancel_pending), on_reduce_refused_(on_reduce_refused), on_broken_(on_broken), on_price_test_(on_price_test), on_instrument_(on_instrument), on_exchange_state_start_(on_exchange_state_start), on_exchange_state_restriction_(on_exchange_state_restriction), on_exchange_state_end_(on_exchange_state_end) {}
     bool on_message(std::string_view bytes) {
         if (bytes.size() < 3) return false;
         const std::byte* data = reinterpret_cast<const std::byte*>(bytes.data()) + 3;
@@ -947,6 +987,21 @@ public:
                 on_instrument_(*ipc_ns::instrument_message::parse(const_cast<std::byte*>(data)));
                 return true;
             }
+            case IpcType::ExchangeStateStart: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::exchange_state_start_message)) return false;
+                on_exchange_state_start_(*ipc_ns::exchange_state_start_message::parse(const_cast<std::byte*>(data)));
+                return true;
+            }
+            case IpcType::ExchangeStateRestriction: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::exchange_state_restriction_message)) return false;
+                on_exchange_state_restriction_(*ipc_ns::exchange_state_restriction_message::parse(const_cast<std::byte*>(data)));
+                return true;
+            }
+            case IpcType::ExchangeStateEnd: {
+                if (bytes.size() < 3 + sizeof(ipc_ns::exchange_state_end_message)) return false;
+                on_exchange_state_end_(*ipc_ns::exchange_state_end_message::parse(const_cast<std::byte*>(data)));
+                return true;
+            }
             default:
                 return false;
         }
@@ -969,6 +1024,9 @@ private:
     OnBroken    on_broken_;
     OnPriceTest on_price_test_;
     OnInstrument on_instrument_;
+    OnExchangeStateStart on_exchange_state_start_;
+    OnExchangeStateRestriction on_exchange_state_restriction_;
+    OnExchangeStateEnd on_exchange_state_end_;
 };
 
 // The callbacks of a component's events, called by the message each takes.
@@ -1003,6 +1061,9 @@ public:
             case IpcType::TradeBroken: return handed<ipc_ns::trade_broken_message>(bytes);
             case IpcType::PriceTest: return handed<ipc_ns::price_test_message>(bytes);
             case IpcType::Instrument: return handed<ipc_ns::instrument_message>(bytes);
+            case IpcType::ExchangeStateStart: return handed<ipc_ns::exchange_state_start_message>(bytes);
+            case IpcType::ExchangeStateRestriction: return handed<ipc_ns::exchange_state_restriction_message>(bytes);
+            case IpcType::ExchangeStateEnd: return handed<ipc_ns::exchange_state_end_message>(bytes);
             default: return false;
         }
     }
@@ -1117,7 +1178,8 @@ inline void emit_replaced(Emit& emit, std::uint64_t replaced, const matching::Or
     m.price.set((order.peg == matching::Peg::None ? order.price : order.limit) == matching::market(order.side) ? std::nullopt : std::make_optional(static_cast<std::remove_cvref_t<decltype(m.price.get().value())>>((order.peg == matching::Peg::None ? order.price : order.limit))));
     m.quantity.set(static_cast<std::uint32_t>(matching::showing(order)));
     m.open_quantity.set(static_cast<std::uint32_t>(order.qty));
-    m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.shown ? 'Y' : 'N'));
+    m.display.set(static_cast<std::remove_cvref_t<decltype(m.display.get().value())>>(order.shown ? (order.attributed ? 'A' : 'Y') : 'N'));
+    m.attribution.set(std::string_view{ order.attribution.data(), order.attribution.size() });
     m.arrival.set(static_cast<std::remove_cvref_t<decltype(m.arrival.get().value())>>(order.traded_arriving ? 'Y' : 'N'));
     m.order_state.set(static_cast<std::remove_cvref_t<decltype(m.order_state.get().value())>>(done ? 'D' : 'L'));
     m.showing.set(static_cast<std::remove_cvref_t<decltype(m.showing.get().value())>>(showing == matching::Showing::Continued ? 'C' : showing == matching::Showing::Withdrawn ? 'W' : showing == matching::Showing::Added ? 'A' : showing == matching::Showing::Moved ? 'M' : 'U'));
@@ -1183,6 +1245,199 @@ inline std::optional<std::uint64_t> book_end_of(std::string_view bytes) {
     const auto* m = ipc_ns::book_end_message::parse(const_cast<std::byte*>(reinterpret_cast<const std::byte*>(bytes.data()) + 3));
     return static_cast<std::uint64_t>(m->book_sequence.get().value());
 }
+
+// The exchange state (Exchange.ExchangeState): what a trading day leaves for the next. As each board's day ends its engine says its
+// open good-till orders - each with its place in its book, its firm, and whether it is held deactivated - and each book's
+// reference for the next day, and the gateway says whose each order is; the exchange state keeps them. As the next day starts the
+// trading day asks for the day before, and the exchange state says each engine's back, through its sequencer. An exchange state starts and
+// ends: its end counts what it holds, and a checksum of it, so an exchange state cut short is known.
+namespace exchange_state {
+
+// The start of an exchange state: the business date it is of, and whose it is - the board or the gateway saying it as a day ends;
+// blank as a day starts.
+struct Start {
+    std::uint32_t date = 0;
+    std::string   part;
+};
+
+// The end of an exchange state: how many orders, references and owners it holds, and their checksum.
+struct End {
+    std::uint32_t date = 0;
+    std::string   part;
+    std::uint32_t count = 0;
+    std::uint64_t checksum = 0;
+};
+
+// The trading day's question: the date it serves, and the trading day before it, whose exchange state it takes.
+struct Asked {
+    std::uint32_t date = 0;
+    std::uint32_t previous = 0;
+};
+
+// A restriction a book was put under during the day, kept through the next trading day: the instrument it is of, and the
+// board saying it as its day ends; blank as the next day starts.
+struct Restriction {
+    std::string instrument;
+    std::string   part;
+};
+
+// Is a frame one of the exchange state's?
+inline bool is_exchange_state(std::string_view bytes) {
+    if (bytes.size() < 3) {
+        return false;
+    }
+    const char type = bytes[2];
+    return type == IpcType::ExchangeStateAsked || type == IpcType::ExchangeStateStart || type == IpcType::ExchangeStateRestriction || type == IpcType::ExchangeStateEnd;
+}
+
+// A day as the exchange state's messages date it: YYYYMMDD.
+inline std::uint32_t dated(std::chrono::sys_days day) {
+    const std::chrono::year_month_day ymd{ day };
+    return static_cast<std::uint32_t>(static_cast<int>(ymd.year())) * 10000 + static_cast<unsigned>(ymd.month()) * 100 + static_cast<unsigned>(ymd.day());
+}
+
+// The kind of a frame: its type code.
+inline char kind_of(std::string_view bytes) { return bytes.size() < 3 ? '\0' : bytes[2]; }
+
+// A checksum of the frames an exchange state holds, each added in turn: FNV-1a over their bytes. Start it at `basis`.
+inline constexpr std::uint64_t basis = 14695981039346656037ULL;
+inline std::uint64_t checksum(std::uint64_t sum, std::string_view bytes) {
+    for (const char byte : bytes) {
+        sum ^= static_cast<unsigned char>(byte);
+        sum *= 1099511628211ULL;
+    }
+    return sum;
+}
+
+// What a frame says, added to a checksum: its type and everything it holds but its timestamp and its sequence, which
+// each component it passes through stamps anew - so an exchange state is summed alike as it is said, kept and said back.
+inline std::uint64_t summed(std::uint64_t sum, std::string_view frame) {
+    if (frame.size() < 3) {
+        return sum;
+    }
+    sum = checksum(sum, frame.substr(2, 1));
+    constexpr std::size_t from = 3 + 16;
+    return frame.size() > from ? checksum(sum, frame.substr(from)) : sum;
+}
+
+// A text field as a message carries it, without its padding.
+inline std::string text(std::string_view field) {
+    while (!field.empty() && (field.back() == '\0' || field.back() == ' ')) {
+        field.remove_suffix(1);
+    }
+    return std::string(field);
+}
+
+// A text field one character long, which a message carries as a char: blank where it holds nothing.
+inline std::string text(char field) {
+    return field == '\0' || field == ' ' ? std::string{} : std::string(1, field);
+}
+
+// Sets a text field: one that holds text takes it whole; one a character long, which holds a char, takes its one character.
+template <typename Field>
+inline void set_text(Field& field, std::string_view value) {
+    if constexpr (requires { field.set(value); }) {
+        field.set(value);
+    } else {
+        field.set(value.empty() ? '\0' : value.front());
+    }
+}
+
+template <typename Struct>
+inline const Struct* read_as(std::string_view bytes, char type) {
+    if (bytes.size() < 3 + sizeof(Struct) || bytes[2] != type) {
+        return nullptr;
+    }
+    return Struct::parse(const_cast<std::byte*>(reinterpret_cast<const std::byte*>(bytes.data()) + 3));
+}
+
+// The trading day's question, said as it starts.
+template <typename Emit>
+inline void emit_asked(Emit& emit, std::uint32_t date, std::uint32_t previous) {
+    ipc_ns::exchange_state_asked_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.business_date.set(static_cast<std::remove_cvref_t<decltype(m.business_date.get().value())>>(date));
+    m.previous_day.set(static_cast<std::remove_cvref_t<decltype(m.previous_day.get().value())>>(previous));
+    detail_ipc::emit_framed(emit, IpcType::ExchangeStateAsked, m);
+}
+
+// The start of an exchange state; false, and nothing said, where its part is longer than the message holds.
+template <typename Emit>
+inline bool emit_start(Emit& emit, std::uint32_t date, std::string_view part) {
+    ipc_ns::exchange_state_start_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.business_date.set(static_cast<std::remove_cvref_t<decltype(m.business_date.get().value())>>(date));
+    if (part.size() > decltype(m.exchange_state_part)::size) { return false; }
+    set_text(m.exchange_state_part, part);
+    detail_ipc::emit_framed(emit, IpcType::ExchangeStateStart, m);
+    return true;
+}
+
+// A restriction kept through the next trading day; false, and nothing said, where its part is longer than the message holds.
+template <typename Emit>
+inline bool emit_restriction(Emit& emit, const Restriction& kept) {
+    ipc_ns::exchange_state_restriction_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.symbol.set(kept.instrument);
+    if (kept.part.size() > decltype(m.exchange_state_part)::size) { return false; }
+    set_text(m.exchange_state_part, kept.part);
+    detail_ipc::emit_framed(emit, IpcType::ExchangeStateRestriction, m);
+    return true;
+}
+
+// The end of an exchange state; false, and nothing said, where its part is longer than the message holds.
+template <typename Emit>
+inline bool emit_end(Emit& emit, std::uint32_t date, std::string_view part, std::uint32_t count, std::uint64_t sum) {
+    ipc_ns::exchange_state_end_message m{};
+    m.timestamp.set(send_time_nanos());
+    m.business_date.set(static_cast<std::remove_cvref_t<decltype(m.business_date.get().value())>>(date));
+    if (part.size() > decltype(m.exchange_state_part)::size) { return false; }
+    set_text(m.exchange_state_part, part);
+    m.exchange_state_count.set(static_cast<std::remove_cvref_t<decltype(m.exchange_state_count.get().value())>>(count));
+    m.exchange_state_checksum.set(static_cast<std::remove_cvref_t<decltype(m.exchange_state_checksum.get().value())>>(sum));
+    detail_ipc::emit_framed(emit, IpcType::ExchangeStateEnd, m);
+    return true;
+}
+
+// Each read from its message, and from its frame: none for a frame of another kind, or one too short.
+inline Asked asked_from(const ipc_ns::exchange_state_asked_message& m) {
+    return Asked{ static_cast<std::uint32_t>(m.business_date.get().value()), static_cast<std::uint32_t>(m.previous_day.get().value()) };
+}
+
+inline Start start_from(const ipc_ns::exchange_state_start_message& m) {
+    return Start{ static_cast<std::uint32_t>(m.business_date.get().value()), text(m.exchange_state_part.get().value()) };
+}
+
+inline Restriction restriction_from(const ipc_ns::exchange_state_restriction_message& m) {
+    return Restriction{ text(m.symbol.get().value()), text(m.exchange_state_part.get().value()) };
+}
+
+inline End end_from(const ipc_ns::exchange_state_end_message& m) {
+    return End{ static_cast<std::uint32_t>(m.business_date.get().value()), text(m.exchange_state_part.get().value()),
+                static_cast<std::uint32_t>(m.exchange_state_count.get().value()), static_cast<std::uint64_t>(m.exchange_state_checksum.get().value()) };
+}
+
+inline std::optional<Asked> asked_of(std::string_view bytes) {
+    const auto* m = read_as<ipc_ns::exchange_state_asked_message>(bytes, IpcType::ExchangeStateAsked);
+    return m == nullptr ? std::nullopt : std::optional<Asked>(asked_from(*m));
+}
+
+inline std::optional<Start> start_of(std::string_view bytes) {
+    const auto* m = read_as<ipc_ns::exchange_state_start_message>(bytes, IpcType::ExchangeStateStart);
+    return m == nullptr ? std::nullopt : std::optional<Start>(start_from(*m));
+}
+
+inline std::optional<Restriction> restriction_of(std::string_view bytes) {
+    const auto* m = read_as<ipc_ns::exchange_state_restriction_message>(bytes, IpcType::ExchangeStateRestriction);
+    return m == nullptr ? std::nullopt : std::optional<Restriction>(restriction_from(*m));
+}
+
+inline std::optional<End> end_of(std::string_view bytes) {
+    const auto* m = read_as<ipc_ns::exchange_state_end_message>(bytes, IpcType::ExchangeStateEnd);
+    return m == nullptr ? std::nullopt : std::optional<End>(end_from(*m));
+}
+
+}   // namespace exchange_state
 
 // The codes a match may be broken for, as the venue's Ipc gives them.
 inline constexpr std::string_view break_reasons = "ECSX";
@@ -1300,12 +1555,14 @@ inline std::optional<std::size_t> switched(std::string_view frame) {
     return static_cast<std::size_t>(m->engine.get().value());
 }
 
-// A security the engine put under its short sale price test: a trade printed at or below its declared trigger.
+// A security the engine put under its short sale price test: a trade printed at or below its declared trigger, or the day
+// before kept it under the test through this one: why, in its reason.
 template <typename Emit>
-inline void emit_price_test(Emit& emit, std::string_view instrument = instrument_symbol) {
+inline void emit_price_test(Emit& emit, char reason, std::string_view instrument = instrument_symbol) {
     ipc_ns::price_test_message m{};
     m.timestamp.set(send_time_nanos());
     m.symbol.set(instrument);
+    m.price_test_reason.set(static_cast<std::remove_cvref_t<decltype(m.price_test_reason.get().value())>>(reason));
     detail_ipc::emit_framed(emit, IpcType::PriceTest, m);
 }
 // The trading day's events: an order the engine did not take - the phase it arrived in does not,

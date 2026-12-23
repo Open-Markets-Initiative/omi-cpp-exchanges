@@ -37,6 +37,10 @@
 #include "protocols/ipc/structs/WithdrawOrdersMessage.hpp"
 #include "protocols/ipc/structs/SwitchOverMessage.hpp"
 #include "protocols/ipc/structs/MakeChangeMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateAskedMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateStartMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateRestrictionMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateEndMessage.hpp"
 #include "internal/openinboundsequencermatchingengine-ipc/v2026/structs/NewOrderMessage.hpp"
 #include "internal/openinboundsequencermatchingengine-ipc/v2026/structs/CancelOrderMessage.hpp"
 #include "internal/openinboundsequencermatchingengine-ipc/v2026/structs/ReplaceOrderMessage.hpp"
@@ -103,6 +107,10 @@ struct open_inbound_sequencer_matching_engine {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -151,6 +159,10 @@ struct open_instruments_store_inbound_sequencer {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -185,6 +197,10 @@ struct open_matching_engine_ouch_gateway {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -234,6 +250,10 @@ struct open_matching_engine_total_view_feed {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -280,6 +300,10 @@ struct open_ouch_gateway_inbound_sequencer {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;

@@ -177,6 +177,15 @@ services:
         labels:
             nasdaq.tier: "matching"
 
+    # The exchange state: what each trading day leaves for the next - its open good-till orders, each book's
+    # close and whose each order is - kept in a directory of its own, and said back to each engine's
+    # sequencer as the next day starts. It serves no one outside.
+    exchangestate:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_exchangestate"]
+        labels:
+            nasdaq.tier: "matching"
+
     # The venue's market operations: it takes the supervisor's requests on a port of its own and puts
     # each in order with the orders bound for the engines, through their sequencers. It keeps no book.
     operations:

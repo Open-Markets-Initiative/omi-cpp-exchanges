@@ -1,5 +1,4 @@
-// The exchange tests of ouch_order_accepted, ouch_eliminated, ouch_order_accepted_dead, ouch_order_replaced_dead, ouch_replace_order, ouch_rejected_quantity, ouch_rejected_price, ouch_rejected_orderbook, ouch_enter_order, as Odx.OdxEquities.Equities.MatchingEngine.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Odx.OdxEquities.Equities.MatchingEngine.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

@@ -18,3 +18,8 @@ shared:
 | 10014 | every gateway | - |
 | 10015 | every gateway | - |
 | 10016 | every gateway | - |
+| 10021 | every gateway | - |
+| 10022 | every gateway | - |
+| 10023 | every gateway | - |
+| 10024 | every gateway | - |
+| 10031 | every gateway | - |

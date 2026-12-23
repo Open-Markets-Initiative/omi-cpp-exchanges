@@ -40,6 +40,7 @@ struct Runner {
 
         // The links, attached the way their names say.
         sim::IpcRing from_storea("store -> sequencera", sim::IpcRing::End::Reads);
+        sim::IpcRing from_exchangestatea("exchangestate -> sequencera", sim::IpcRing::End::Reads);
         sim::IpcRing to_sequencera_gatewaymakerbasic("gatewaymakerbasic -> sequencera", sim::IpcRing::End::Reads);
         sim::IpcRing to_sequencera_gatewaytakerbasic("gatewaytakerbasic -> sequencera", sim::IpcRing::End::Reads);
         sim::IpcRing to_sequencera_gatewayreplay("gatewayreplay -> sequencera", sim::IpcRing::End::Reads);
@@ -50,6 +51,7 @@ struct Runner {
         sim::IpcRing to_sequencera_gatewayfixtakerorders("gatewayfixtakerorders -> sequencera", sim::IpcRing::End::Reads);
         sim::IpcRing from_outbounda("outbound -> sequencera", sim::IpcRing::End::Reads);
         sim::IpcRing sequenceda("sequencera -> boarda", sim::IpcRing::End::Writes);
+        sim::IpcRing to_exchangestate_sequencera("sequencera -> exchangestate", sim::IpcRing::End::Writes);
 
         // What it puts in order goes to its engine.
         auto emit = [&](const char* bytes, std::size_t length) {
@@ -57,6 +59,12 @@ struct Runner {
         };
 
         sim::components::Sequencer<decltype(emit)> sequencer(emit);
+        // It asks the exchange state for the day before, there being no day of the venue's own to ask: the
+        // business date served, and the day before it. The exchange state says the day once, however many ask.
+        struct ExchangeStateAsk { decltype(to_exchangestate_sequencera)* link; void operator()(const char* b, std::size_t n) const { sim::routes::carry<sim::routes::complete_inbound_sequencer_exchange_state>(*link, b, n); } };
+        ExchangeStateAsk exchange_state_ask{ &to_exchangestate_sequencera };
+        const auto today = std::chrono::floor<std::chrono::days>(sim::restart::day_started(cfg.restart_day));
+        sim::exchange_state::emit_asked(exchange_state_ask, sim::exchange_state::dated(today), 0);
         // It keeps everything it hands the engine, and carries on the day a journal already there
         // holds, handed to the engine on its first pass.
         sequencer.keep(cfg.restart_journal + ".sequencera");
@@ -71,12 +79,13 @@ struct Runner {
         sequencer.serve(cfg.day_at, sim::restart::day_started(cfg.restart_day));
         std::printf("nasdaq-sequencera: serving the schedule once every instrument is in order\n");
 
-        std::printf("nasdaq-sequencera: sequencing, 10 in, 1 out\n");
+        std::printf("nasdaq-sequencera: sequencing, 11 in, 2 out\n");
 
         // A message off each producer in turn; nothing to do means back off rather than spin a core.
         sim::Stopping stopping("nasdaq-sequencera");
         auto finished = [&] {
             return from_storea.finished(true)
+                && from_exchangestatea.finished(false)
                 && to_sequencera_gatewaymakerbasic.finished(false)
                 && to_sequencera_gatewaytakerbasic.finished(false)
                 && to_sequencera_gatewayreplay.finished(false)
@@ -86,12 +95,14 @@ struct Runner {
                 && to_sequencera_gatewayfixmakerorders.finished(false)
                 && to_sequencera_gatewayfixtakerorders.finished(false)
                 && from_outbounda.finished(false)
-                && sequenceda.flushed();
+                && sequenceda.flushed()
+                && to_exchangestate_sequencera.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
-            const bool worked = sequencer.step(from_storea, to_sequencera_gatewaymakerbasic, to_sequencera_gatewaytakerbasic, to_sequencera_gatewayreplay, to_sequencera_gatewayrequests, to_sequencera_gatewaymakersecond, to_sequencera_gatewaytakersecond, to_sequencera_gatewayfixmakerorders, to_sequencera_gatewayfixtakerorders, from_outbounda);
+            const bool worked = sequencer.step(from_storea, from_exchangestatea, to_sequencera_gatewaymakerbasic, to_sequencera_gatewaytakerbasic, to_sequencera_gatewayreplay, to_sequencera_gatewayrequests, to_sequencera_gatewaymakersecond, to_sequencera_gatewaytakersecond, to_sequencera_gatewayfixmakerorders, to_sequencera_gatewayfixtakerorders, from_outbounda);
             sequenceda.deliver();
+            to_exchangestate_sequencera.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
 

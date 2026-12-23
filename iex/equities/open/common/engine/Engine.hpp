@@ -55,7 +55,12 @@ class Engine {
         void operator()(std::uint64_t replaced, const matching::Order& order) const { sim::emit_replaced(self->emit_, replaced, order, self->session()); }
     };
 
-    using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnEliminated, OnAccepted, OnReplaced>;
+    struct OnReduced {
+        Engine* self;
+        void operator()(const matching::Order& order, std::uint64_t taken) const { sim::emit_reduced(self->emit_, order, taken, self->session()); }
+    };
+
+    using Book = matching::MatchingEngine<OnTrade, OnRested, OnCanceled, OnEliminated, OnAccepted, OnReplaced, OnReduced>;
 
     // The day's callback: an order the phase it arrived in does not accept, framed onto the Ipc
     // for the gateway.
@@ -80,7 +85,7 @@ public:
     Engine(Emit emit, std::atomic<std::uint64_t>& trades)
         : emit_(std::move(emit)),
           trades_(trades),
-          book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnEliminated{this}, OnAccepted{this}, OnReplaced{this}),
+          book_(OnTrade{this}, OnRested{this}, OnCanceled{this}, OnEliminated{this}, OnAccepted{this}, OnReplaced{this}, OnReduced{this}),
           day_(book_, OnRefused{this}),
           server_(day_, OnRefused{ this }) { book_.ticked(matching::Ticks{ { { 0, 1 }, { 10000, 100 } } }); }
 
@@ -234,6 +239,7 @@ private:
         int shown = 1;
         if constexpr (requires { order.shown; }) shown = order.shown ? 1 : 0;
         unsigned long long showing = shown ? static_cast<unsigned long long>(order.qty) : 0;
+        if (shown) showing = static_cast<unsigned long long>(matching::showing(order));   // a reserve order shows its floor's worth
         std::fprintf(dump_, "%llu,%zu,%c,%c,%lld,%llu,%llu,%d,%llu\n", static_cast<unsigned long long>(sequence), book, where,
                      order.side == matching::Side::Buy ? 'B' : 'S', static_cast<long long>(order.price),
                      static_cast<unsigned long long>(order.qty), static_cast<unsigned long long>(order.id), shown, showing);

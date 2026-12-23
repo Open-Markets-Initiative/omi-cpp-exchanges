@@ -1,5 +1,4 @@
-// The exchange tests of fix_filled_resting, as Odx.OdxSecurityToken.SecurityToken.MatchingEngine.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Odx.OdxSecurityToken.SecurityToken.MatchingEngine.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

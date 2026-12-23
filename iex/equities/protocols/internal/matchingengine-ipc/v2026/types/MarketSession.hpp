@@ -16,14 +16,18 @@ struct market_session {
         premarket_session = 'P',
         regular_market_session = 'R',
         postmarket_session = 'A',
+        regular_market_session_halted = 'H',
+        pre_or_post_market_session_halted = 'X',
         outside_system_hours = 'C'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 4> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 6> from_string_map = {{
         {"Outside System Hours", enum_type::outside_system_hours},
         {"Postmarket Session", enum_type::postmarket_session},
+        {"Pre Or Post Market Session Halted", enum_type::pre_or_post_market_session_halted},
         {"Premarket Session", enum_type::premarket_session},
-        {"Regular Market Session", enum_type::regular_market_session}
+        {"Regular Market Session", enum_type::regular_market_session},
+        {"Regular Market Session Halted", enum_type::regular_market_session_halted}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
@@ -31,6 +35,8 @@ struct market_session {
             case enum_type::premarket_session: return "Premarket Session";
             case enum_type::regular_market_session: return "Regular Market Session";
             case enum_type::postmarket_session: return "Postmarket Session";
+            case enum_type::regular_market_session_halted: return "Regular Market Session Halted";
+            case enum_type::pre_or_post_market_session_halted: return "Pre Or Post Market Session Halted";
             case enum_type::outside_system_hours: return "Outside System Hours";
             default: return "unknown";
         }

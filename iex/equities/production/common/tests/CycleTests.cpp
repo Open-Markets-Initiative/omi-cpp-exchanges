@@ -25,7 +25,7 @@ struct Joined {
     std::string_view to;
 };
 
-const std::array<Joined, 21> links{
+const std::array<Joined, 24> links{
     Joined{ "gatewaymakerbasic -> sequencer", "gatewaymakerbasic", "sequencer" },
     Joined{ "gatewaytakerbasic -> sequencer", "gatewaytakerbasic", "sequencer" },
     Joined{ "operations -> sequencer", "operations", "sequencer" },
@@ -43,6 +43,9 @@ const std::array<Joined, 21> links{
     Joined{ "deep -> deepgapfill", "deep", "deepgapfill" },
     Joined{ "tops -> topsgapfill", "tops", "topsgapfill" },
     Joined{ "deepplus -> deepplusgapfill", "deepplus", "deepplusgapfill" },
+    Joined{ "sequencer -> exchangestate", "sequencer", "exchangestate" },
+    Joined{ "engine -> exchangestate", "engine", "exchangestate" },
+    Joined{ "exchangestate -> sequencer", "exchangestate", "sequencer" },
     Joined{ "gatewaymakerbasic -> makerbasic", "gatewaymakerbasic", "makerbasic" },
     Joined{ "makerbasic -> gatewaymakerbasic", "makerbasic", "gatewaymakerbasic" },
     Joined{ "gatewaytakerbasic -> takerbasic", "gatewaytakerbasic", "takerbasic" },

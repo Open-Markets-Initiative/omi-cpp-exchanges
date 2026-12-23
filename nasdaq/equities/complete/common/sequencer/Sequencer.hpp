@@ -99,8 +99,8 @@ public:
     // The instrument store's link is the first it is handed, and it reads that link alone until it has put
     // every instrument the store lists for its engine in order - as many as each of them says, none known
     // before the first: nothing else reaches the engine before them, whichever component came up first.
-    template <typename Listed, typename... Inbound>
-    bool step(Listed& listed, Inbound&... inbound) {
+    template <typename Listed, typename ExchangeStateLink, typename... Inbound>
+    bool step(Listed& listed, ExchangeStateLink& exchange_state, Inbound&... inbound) {
         if (journal_ && !carried_) return carry_on();
         if (listing_ == 0 || listed_ < listing_) {
             if (!take(listed)) return false;
@@ -108,7 +108,12 @@ public:
             say();
             return true;
         }
-        return each(listed, inbound...);
+        if (!exchange_state_in_) {
+            const bool worked = take(exchange_state);
+            say();
+            return worked;
+        }
+        return each(listed, exchange_state, inbound...);
     }
 
     // Every link in turn, once every instrument is in order.
@@ -134,6 +139,7 @@ private:
             if (frame[2] == IpcType::PhaseRequest) ++asked_again_;
             else if (frame[2] == IpcType::MakeChange && asked_again_ > 0) --asked_again_;   // the change before it was an operator's, which the day does not ask again
             if (const std::uint64_t place = sim::sequence_of(std::string_view(frame, length)); place != 0) sequence_ = place;
+            if (frame[2] == IpcType::ExchangeStateEnd) exchange_state_in_ = true;   // the day's exchange state, in already
             emit_(frame, length);
         });
         if (held > 0)
@@ -197,7 +203,14 @@ private:
             schedule_.make(made->change, made->reason, made->instrument);
             making_ = false;
         }
+        if (exchange_state_in_ && sim::exchange_state::is_exchange_state(message)) {
+            std::printf("EXCHANGE STATE said again after one was in: left out\n");
+            return;
+        }
         frame_.assign(message.data(), message.size());
+        if (frame_.size() > 2 && frame_[2] == IpcType::ExchangeStateEnd) {
+            exchange_state_in_ = true;
+        }
         if (asked_again_ > 0 && !making_ && frame_[2] == IpcType::PhaseRequest) {
             // A change of phase the journal holds, asked for again by a day started again: the
             // engine made it before the venue stopped, and has made it again from the journal.
@@ -222,6 +235,7 @@ private:
     std::uint64_t sequence_ = 0;   // the last place it gave
     std::size_t   listing_ = 0;    // the instruments the store lists for its engine, as its messages say: none known before the first
     std::size_t   listed_ = 0;     // how many of them it has put in order
+    bool          exchange_state_in_ = false;   // the exchange state's end is in order: what it carried is in
     std::optional<sim::restart::Journal> journal_;   // where a served venue keeps what it hands its engine
     sim::restart::Unsaid unsaid_;    // what the pass put in order, until its journal is with the system
     bool          carried_ = false;  // the day its journal held is handed on

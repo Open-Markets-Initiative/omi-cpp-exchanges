@@ -36,6 +36,8 @@ struct RuntimeConfig {
     Endpoint to_sequencer_gatewaynnfdirect_link;
     Endpoint from_day_link;
     Endpoint from_operations_link;
+    Endpoint from_operations_day_link;
+    Endpoint from_day_operations_link;
     Endpoint sequenced_link;
     Endpoint to_clients_link;
     Endpoint to_clients_gatewaynnfdirect_link;
@@ -50,14 +52,18 @@ struct RuntimeConfig {
     Endpoint from_directmaker_link;
     // What the settings give each change of the trading day, as written: the seconds after a served venue
     // starts that it is asked for, off, or another change's key and seconds after or before it.
-    std::array<std::string, 6> day_given;
+    std::array<std::string, 10> day_given;
     // Those resolved, once, as the venue starts: the seconds each change is asked for, and whether it is off.
-    std::array<int, 6> day_at{};
-    std::array<bool, 6> day_off{};
+    std::array<int, 10> day_at{};
+    std::array<bool, 10> day_off{};
     // And within how many seconds past that each may be asked for at random.
-    std::array<int, 6> day_within;
+    std::array<int, 10> day_within;
     int price_band_period_seconds;   // the seconds each reference is the average of the book's trades of
     int price_band_stale_seconds;   // the seconds a reference stands with no trade
+    int band_flexing_first_cooling_seconds;   // the seconds each of the first flexes cools off for
+    int band_flexing_first_late_cooling_seconds;   // and where its conditions are met in the last half hour of trading
+    int band_flexing_second_cooling_seconds;   // the seconds each of the next flexes cools off for
+    int band_flexing_later_cooling_seconds;   // the seconds every later flex cools off for
     // Where a served venue keeps what carries its day on when it is started again.
     std::string restart_journal;   // every message its sequencer put in order
     std::string restart_day;   // when its day started
@@ -73,7 +79,7 @@ struct RuntimeConfig {
 };
 
 // Each change of the trading day's key in the [day] settings, in the order the day declares them.
-inline constexpr std::array<std::string_view, 6> day_keys{ { "preopen", "limitonly", "entryclose", "ordermatching", "open", "close" } };
+inline constexpr std::array<std::string_view, 10> day_keys{ { "preopen", "limitonly", "entryclose", "ordermatching", "open", "closingrangehalfhour", "closingrangewindow", "lasthalfhour", "closingrange", "close" } };
 
 // The trading day's times as the settings give them, one a change: the seconds after a served venue starts that
 // it is asked for; a time of day, HH:MM or HH:MM:SS, the seconds after the [clock] start `start` it falls - where the
@@ -241,30 +247,34 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("link-from_day.port", po::value<unsigned short>(&c.from_day_link.port)->default_value(19002))
         ("link-from_operations.host", po::value<std::string>(&c.from_operations_link.host)->default_value("sequencer"))
         ("link-from_operations.port", po::value<unsigned short>(&c.from_operations_link.port)->default_value(19003))
+        ("link-from_operations_day.host", po::value<std::string>(&c.from_operations_day_link.host)->default_value("scheduler"))
+        ("link-from_operations_day.port", po::value<unsigned short>(&c.from_operations_day_link.port)->default_value(19004))
+        ("link-from_day_operations.host", po::value<std::string>(&c.from_day_operations_link.host)->default_value("operations"))
+        ("link-from_day_operations.port", po::value<unsigned short>(&c.from_day_operations_link.port)->default_value(19005))
         ("link-sequenced.host", po::value<std::string>(&c.sequenced_link.host)->default_value("engine"))
-        ("link-sequenced.port", po::value<unsigned short>(&c.sequenced_link.port)->default_value(19004))
+        ("link-sequenced.port", po::value<unsigned short>(&c.sequenced_link.port)->default_value(19006))
         ("link-to_clients.host", po::value<std::string>(&c.to_clients_link.host)->default_value("gateway"))
-        ("link-to_clients.port", po::value<unsigned short>(&c.to_clients_link.port)->default_value(19005))
+        ("link-to_clients.port", po::value<unsigned short>(&c.to_clients_link.port)->default_value(19007))
         ("link-to_clients_gatewaynnfdirect.host", po::value<std::string>(&c.to_clients_gatewaynnfdirect_link.host)->default_value("gatewaynnfdirect"))
-        ("link-to_clients_gatewaynnfdirect.port", po::value<unsigned short>(&c.to_clients_gatewaynnfdirect_link.port)->default_value(19006))
+        ("link-to_clients_gatewaynnfdirect.port", po::value<unsigned short>(&c.to_clients_gatewaynnfdirect_link.port)->default_value(19008))
         ("link-to_mtbt.host", po::value<std::string>(&c.to_mtbt_link.host)->default_value("mtbt"))
-        ("link-to_mtbt.port", po::value<unsigned short>(&c.to_mtbt_link.port)->default_value(19007))
+        ("link-to_mtbt.port", po::value<unsigned short>(&c.to_mtbt_link.port)->default_value(19009))
         ("link-to_recovery.host", po::value<std::string>(&c.to_recovery_link.host)->default_value("recovery"))
-        ("link-to_recovery.port", po::value<unsigned short>(&c.to_recovery_link.port)->default_value(19008))
+        ("link-to_recovery.port", po::value<unsigned short>(&c.to_recovery_link.port)->default_value(19010))
         ("link-to_snapshot.host", po::value<std::string>(&c.to_snapshot_link.host)->default_value("snapshot"))
-        ("link-to_snapshot.port", po::value<unsigned short>(&c.to_snapshot_link.port)->default_value(19009))
+        ("link-to_snapshot.port", po::value<unsigned short>(&c.to_snapshot_link.port)->default_value(19011))
         ("link-to_makerbasic.host", po::value<std::string>(&c.to_makerbasic_link.host)->default_value("makerbasic"))
-        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19010))
+        ("link-to_makerbasic.port", po::value<unsigned short>(&c.to_makerbasic_link.port)->default_value(19012))
         ("link-from_makerbasic.host", po::value<std::string>(&c.from_makerbasic_link.host)->default_value("gateway"))
-        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19011))
+        ("link-from_makerbasic.port", po::value<unsigned short>(&c.from_makerbasic_link.port)->default_value(19013))
         ("link-to_takerbasic.host", po::value<std::string>(&c.to_takerbasic_link.host)->default_value("takerbasic"))
-        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19012))
+        ("link-to_takerbasic.port", po::value<unsigned short>(&c.to_takerbasic_link.port)->default_value(19014))
         ("link-from_takerbasic.host", po::value<std::string>(&c.from_takerbasic_link.host)->default_value("gateway"))
-        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19013))
+        ("link-from_takerbasic.port", po::value<unsigned short>(&c.from_takerbasic_link.port)->default_value(19015))
         ("link-to_directmaker.host", po::value<std::string>(&c.to_directmaker_link.host)->default_value("directmaker"))
-        ("link-to_directmaker.port", po::value<unsigned short>(&c.to_directmaker_link.port)->default_value(19014))
+        ("link-to_directmaker.port", po::value<unsigned short>(&c.to_directmaker_link.port)->default_value(19016))
         ("link-from_directmaker.host", po::value<std::string>(&c.from_directmaker_link.host)->default_value("gatewaynnfdirect"))
-        ("link-from_directmaker.port", po::value<unsigned short>(&c.from_directmaker_link.port)->default_value(19015))
+        ("link-from_directmaker.port", po::value<unsigned short>(&c.from_directmaker_link.port)->default_value(19017))
         ("day.preopen", po::value<std::string>(&c.day_given[0])->default_value("0"))
         ("day.preopen-within", po::value<int>(&c.day_within[0])->default_value(0))
         ("day.limitonly", po::value<std::string>(&c.day_given[1])->default_value("15"))
@@ -275,10 +285,22 @@ inline RuntimeConfig load_config(int argc, char** argv) {
         ("day.ordermatching-within", po::value<int>(&c.day_within[3])->default_value(0))
         ("day.open", po::value<std::string>(&c.day_given[4])->default_value("45"))
         ("day.open-within", po::value<int>(&c.day_within[4])->default_value(0))
-        ("day.close", po::value<std::string>(&c.day_given[5])->default_value("276"))
-        ("day.close-within", po::value<int>(&c.day_within[5])->default_value(0))
+        ("day.closingrangehalfhour", po::value<std::string>(&c.day_given[5])->default_value("243"))
+        ("day.closingrangehalfhour-within", po::value<int>(&c.day_within[5])->default_value(0))
+        ("day.closingrangewindow", po::value<std::string>(&c.day_given[6])->default_value("252"))
+        ("day.closingrangewindow-within", po::value<int>(&c.day_within[6])->default_value(0))
+        ("day.lasthalfhour", po::value<std::string>(&c.day_given[7])->default_value("258"))
+        ("day.lasthalfhour-within", po::value<int>(&c.day_within[7])->default_value(0))
+        ("day.closingrange", po::value<std::string>(&c.day_given[8])->default_value("261"))
+        ("day.closingrange-within", po::value<int>(&c.day_within[8])->default_value(0))
+        ("day.close", po::value<std::string>(&c.day_given[9])->default_value("276"))
+        ("day.close-within", po::value<int>(&c.day_within[9])->default_value(0))
         ("price-bands.period-seconds", po::value<int>(&c.price_band_period_seconds)->default_value(30))
         ("price-bands.stale-seconds", po::value<int>(&c.price_band_stale_seconds)->default_value(900))
+        ("band-flexing.first-cooling-seconds", po::value<int>(&c.band_flexing_first_cooling_seconds)->default_value(900))
+        ("band-flexing.first-late-cooling-seconds", po::value<int>(&c.band_flexing_first_late_cooling_seconds)->default_value(300))
+        ("band-flexing.second-cooling-seconds", po::value<int>(&c.band_flexing_second_cooling_seconds)->default_value(1800))
+        ("band-flexing.later-cooling-seconds", po::value<int>(&c.band_flexing_later_cooling_seconds)->default_value(3600))
         ("restart.journal", po::value<std::string>(&c.restart_journal)->default_value("sequencer.journal"))
         ("restart.day", po::value<std::string>(&c.restart_day)->default_value("day.started"))
         ("restart.orders", po::value<std::string>(&c.restart_orders)->default_value("gateway.orders"))

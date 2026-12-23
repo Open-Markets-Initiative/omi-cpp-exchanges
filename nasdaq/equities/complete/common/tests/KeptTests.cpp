@@ -112,14 +112,65 @@ void sequence(const std::string& path, char mark, Emit emit) {
     std::string instrument = framed<ipc_ns::instrument_message>(sim::IpcType::Instrument, mark);
     ipc_ns::instrument_message::parse(reinterpret_cast<std::byte*>(instrument.data()) + 3)->listed.set(1);
     listed.messages.push_back(instrument);
+    Held exchange_state;
+    auto carried = [&](const char* bytes, std::size_t length) { exchange_state.messages.emplace_back(bytes, length); };
+    sim::exchange_state::emit_start(carried, 0, std::string_view{});
+    sim::exchange_state::emit_end(carried, 0, std::string_view{}, 0, sim::exchange_state::basis);
     Held first, second, third;
     for (Held* producer : { &first, &second, &third }) {
         for (int order = 0; order < 2; ++order) producer->messages.push_back(framed<ipc_ns::new_order_message>(sim::IpcType::NewOrder, mark));
     }
-    while (sequencer.step(listed, first, second, third)) {}
+    while (sequencer.step(listed, exchange_state, first, second, third)) {}
+}
+
+// A file holding exactly `bytes`.
+void written(const std::string& path, const std::string& bytes) {
+    std::FILE* out = std::fopen(path.c_str(), "wb");
+    BOOST_REQUIRE(out != nullptr);
+    BOOST_REQUIRE_EQUAL(std::fwrite(bytes.data(), 1, bytes.size(), out), bytes.size());
+    std::fclose(out);
 }
 
 }  // namespace
+
+BOOST_AUTO_TEST_CASE(VerifyANewJournalStatesTheProtocolItHolds) {
+    const std::string path = journal("journal_states");
+    { sim::restart::Journal kept(path); }
+    std::FILE* in = std::fopen(path.c_str(), "rb");
+    BOOST_REQUIRE(in != nullptr);
+    std::string first(sim::restart::statement(sim::restart::journal_statement).size(), '\0');
+    const std::size_t got = std::fread(first.data(), 1, first.size(), in);
+    std::fclose(in);
+    BOOST_CHECK_EQUAL(got, first.size());
+    BOOST_CHECK_EQUAL(first, sim::restart::statement(sim::restart::journal_statement));
+    std::filesystem::remove(path);
+}
+
+BOOST_AUTO_TEST_CASE(VerifyAJournalOfAnotherProtocolIsRefused) {
+    const std::string path = journal("journal_another");
+    written(path, std::string(sim::restart::journal_statement.opening) + "Another.Venue.Ipc.v1" + std::string(sim::restart::journal_statement.ending));
+    BOOST_CHECK_THROW(sim::restart::Journal kept(path), std::runtime_error);
+    std::filesystem::remove(path);
+}
+
+BOOST_AUTO_TEST_CASE(VerifyAJournalStatingNoProtocolIsRefused) {
+    const std::string path = journal("journal_none");
+    written(path, framed<ipc_ns::new_order_message>(sim::IpcType::NewOrder, 'a'));
+    BOOST_CHECK_THROW(sim::restart::Journal kept(path), std::runtime_error);
+    std::filesystem::remove(path);
+}
+
+BOOST_AUTO_TEST_CASE(VerifyAJournalCutShortInItsStatementStartsAgain) {
+    const std::string path = journal("journal_cut");
+    const std::string said = sim::restart::statement(sim::restart::journal_statement);
+    written(path, said.substr(0, said.size() / 2));
+    {
+        sim::restart::Journal kept(path);
+        BOOST_CHECK_EQUAL(kept.held(), 0u);
+    }
+    BOOST_CHECK_EQUAL(std::filesystem::file_size(path), said.size());
+    std::filesystem::remove(path);
+}
 
 BOOST_AUTO_TEST_CASE(VerifySequencerKilledAndStartedAgainGivesNoPlaceTwice) {
     const std::string path = journal("sequencer_kept");

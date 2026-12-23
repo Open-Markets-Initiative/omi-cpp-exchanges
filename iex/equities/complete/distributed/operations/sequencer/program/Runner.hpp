@@ -39,11 +39,13 @@ struct Runner {
 
         // The links, attached the way their names say.
         sim::IpcSocket from_store("store -> sequencer", sim::IpcSocket::End::Reads, cfg.from_store_link.host, cfg.from_store_link.port);
+        sim::IpcSocket from_exchangestate("exchangestate -> sequencer", sim::IpcSocket::End::Reads, cfg.from_exchangestate_link.host, cfg.from_exchangestate_link.port);
         sim::IpcSocket to_sequencer_gatewaymakerbasic("gatewaymakerbasic -> sequencer", sim::IpcSocket::End::Reads, cfg.to_sequencer_gatewaymakerbasic_link.host, cfg.to_sequencer_gatewaymakerbasic_link.port);
         sim::IpcSocket to_sequencer_gatewaytakerbasic("gatewaytakerbasic -> sequencer", sim::IpcSocket::End::Reads, cfg.to_sequencer_gatewaytakerbasic_link.host, cfg.to_sequencer_gatewaytakerbasic_link.port);
         sim::IpcSocket from_operations("operations -> sequencer", sim::IpcSocket::End::Reads, cfg.from_operations_link.host, cfg.from_operations_link.port);
         sim::IpcSocket from_listing("listing -> sequencer", sim::IpcSocket::End::Reads, cfg.from_listing_link.host, cfg.from_listing_link.port);
         sim::IpcSocket sequenced("sequencer -> engine", sim::IpcSocket::End::Writes, cfg.sequenced_link.host, cfg.sequenced_link.port);
+        sim::IpcSocket to_exchangestate_sequencer("sequencer -> exchangestate", sim::IpcSocket::End::Writes, cfg.to_exchangestate_sequencer_link.host, cfg.to_exchangestate_sequencer_link.port);
 
         // What it puts in order goes to its engine.
         auto emit = [&](const char* bytes, std::size_t length) {
@@ -51,6 +53,12 @@ struct Runner {
         };
 
         sim::components::Sequencer<decltype(emit)> sequencer(emit);
+        // It asks the exchange state for the day before, there being no day of the venue's own to ask: the
+        // business date served, and the day before it. The exchange state says the day once, however many ask.
+        struct ExchangeStateAsk { decltype(to_exchangestate_sequencer)* link; void operator()(const char* b, std::size_t n) const { sim::write_blocking(*link, b, n); } };
+        ExchangeStateAsk exchange_state_ask{ &to_exchangestate_sequencer };
+        const auto today = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
+        sim::exchange_state::emit_asked(exchange_state_ask, sim::exchange_state::dated(today), 0);
         // The venue's schedule, put in order among what it reads: each change on the clock, at the seconds
         // its simulator.ini [schedule] gives, from when every instrument is in order.
         sequencer.schedule().books(cfg.book_every == "phase");   // whether it asks for the engine's book after each change of phase
@@ -60,26 +68,30 @@ struct Runner {
         sequencer.serve(cfg.day_at);
         std::printf("iex-sequencer: serving the schedule once every instrument is in order\n");
 
-        std::printf("iex-sequencer: sequencing, 5 in, 1 out\n");
+        std::printf("iex-sequencer: sequencing, 6 in, 2 out\n");
 
         // A message off each producer in turn; nothing to do means back off rather than spin a core.
         sim::Stopping stopping("iex-sequencer");
         auto finished = [&] {
             return from_store.finished(true)
+                && from_exchangestate.finished(false)
                 && to_sequencer_gatewaymakerbasic.finished(false)
                 && to_sequencer_gatewaytakerbasic.finished(false)
                 && from_operations.finished(true)
                 && from_listing.finished(true)
-                && sequenced.flushed();
+                && sequenced.flushed()
+                && to_exchangestate_sequencer.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
-            const bool worked = sequencer.step(from_store, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, from_operations, from_listing);
+            const bool worked = sequencer.step(from_store, from_exchangestate, to_sequencer_gatewaymakerbasic, to_sequencer_gatewaytakerbasic, from_operations, from_listing);
             sequenced.deliver();
+            to_exchangestate_sequencer.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
 
         if (from_store.gaps() > 0) std::printf("iex-sequencer: %llu gap(s) on store -> sequencer — messages were lost\n", (unsigned long long)from_store.gaps());
+        if (from_exchangestate.gaps() > 0) std::printf("iex-sequencer: %llu gap(s) on exchangestate -> sequencer — messages were lost\n", (unsigned long long)from_exchangestate.gaps());
         if (to_sequencer_gatewaymakerbasic.gaps() > 0) std::printf("iex-sequencer: %llu gap(s) on gatewaymakerbasic -> sequencer — messages were lost\n", (unsigned long long)to_sequencer_gatewaymakerbasic.gaps());
         if (to_sequencer_gatewaytakerbasic.gaps() > 0) std::printf("iex-sequencer: %llu gap(s) on gatewaytakerbasic -> sequencer — messages were lost\n", (unsigned long long)to_sequencer_gatewaytakerbasic.gaps());
         if (from_operations.gaps() > 0) std::printf("iex-sequencer: %llu gap(s) on operations -> sequencer — messages were lost\n", (unsigned long long)from_operations.gaps());

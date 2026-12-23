@@ -37,6 +37,14 @@
 #include "protocols/ipc/structs/WithdrawOrdersMessage.hpp"
 #include "protocols/ipc/structs/SwitchOverMessage.hpp"
 #include "protocols/ipc/structs/MakeChangeMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateAskedMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateStartMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateRestrictionMessage.hpp"
+#include "protocols/ipc/structs/ExchangeStateEndMessage.hpp"
+#include "internal/completeexchangestateinboundsequencer-ipc/v2026/structs/ExchangeStateStartMessage.hpp"
+#include "internal/completeexchangestateinboundsequencer-ipc/v2026/structs/ExchangeStateRestrictionMessage.hpp"
+#include "internal/completeexchangestateinboundsequencer-ipc/v2026/structs/ExchangeStateEndMessage.hpp"
+#include "internal/completeinboundsequencerexchangestate-ipc/v2026/structs/ExchangeStateAskedMessage.hpp"
 #include "internal/completeinboundsequencermatchingengine-ipc/v2026/structs/NewOrderMessage.hpp"
 #include "internal/completeinboundsequencermatchingengine-ipc/v2026/structs/CancelOrderMessage.hpp"
 #include "internal/completeinboundsequencermatchingengine-ipc/v2026/structs/PhaseRequestMessage.hpp"
@@ -51,6 +59,9 @@
 #include "internal/completeinboundsequencermatchingengine-ipc/v2026/structs/AdjustScheduleMessage.hpp"
 #include "internal/completeinboundsequencermatchingengine-ipc/v2026/structs/WithdrawOrdersMessage.hpp"
 #include "internal/completeinboundsequencermatchingengine-ipc/v2026/structs/MakeChangeMessage.hpp"
+#include "internal/completeinboundsequencermatchingengine-ipc/v2026/structs/ExchangeStateStartMessage.hpp"
+#include "internal/completeinboundsequencermatchingengine-ipc/v2026/structs/ExchangeStateRestrictionMessage.hpp"
+#include "internal/completeinboundsequencermatchingengine-ipc/v2026/structs/ExchangeStateEndMessage.hpp"
 #include "internal/completeinstrumentsstoreinboundsequencer-ipc/v2026/structs/InstrumentMessage.hpp"
 #include "internal/completemarketoperationsinboundsequencer-ipc/v2026/structs/BreakTradeMessage.hpp"
 #include "internal/completemarketoperationsinboundsequencer-ipc/v2026/structs/AdjustScheduleMessage.hpp"
@@ -61,6 +72,9 @@
 #include "internal/completemarketoperationsoutboundsequencer-ipc/v2026/structs/WithdrawOrdersMessage.hpp"
 #include "internal/completemarketoperationsoutboundsequencer-ipc/v2026/structs/SwitchOverMessage.hpp"
 #include "internal/completemarketoperationsoutboundsequencer-ipc/v2026/structs/MakeChangeMessage.hpp"
+#include "internal/completematchingengineexchangestate-ipc/v2026/structs/ExchangeStateStartMessage.hpp"
+#include "internal/completematchingengineexchangestate-ipc/v2026/structs/ExchangeStateRestrictionMessage.hpp"
+#include "internal/completematchingengineexchangestate-ipc/v2026/structs/ExchangeStateEndMessage.hpp"
 #include "internal/completematchingengineouchgateway-ipc/v2026/structs/OrderRestedMessage.hpp"
 #include "internal/completematchingengineouchgateway-ipc/v2026/structs/OrderCanceledMessage.hpp"
 #include "internal/completematchingengineouchgateway-ipc/v2026/structs/TradeMessage.hpp"
@@ -92,6 +106,9 @@
 #include "internal/completematchingengineoutboundsequencer-ipc/v2026/structs/TradeBrokenMessage.hpp"
 #include "internal/completematchingengineoutboundsequencer-ipc/v2026/structs/PriceTestMessage.hpp"
 #include "internal/completematchingengineoutboundsequencer-ipc/v2026/structs/InstrumentMessage.hpp"
+#include "internal/completematchingengineoutboundsequencer-ipc/v2026/structs/ExchangeStateStartMessage.hpp"
+#include "internal/completematchingengineoutboundsequencer-ipc/v2026/structs/ExchangeStateRestrictionMessage.hpp"
+#include "internal/completematchingengineoutboundsequencer-ipc/v2026/structs/ExchangeStateEndMessage.hpp"
 #include "internal/completematchingenginetotalviewfeed-ipc/v2026/structs/OrderRestedMessage.hpp"
 #include "internal/completematchingenginetotalviewfeed-ipc/v2026/structs/OrderCanceledMessage.hpp"
 #include "internal/completematchingenginetotalviewfeed-ipc/v2026/structs/TradeMessage.hpp"
@@ -108,6 +125,9 @@
 #include "internal/completeouchgatewayinboundsequencer-ipc/v2026/structs/CancelOrderMessage.hpp"
 #include "internal/completeouchgatewayinboundsequencer-ipc/v2026/structs/ReplaceOrderMessage.hpp"
 #include "internal/completeouchgatewayinboundsequencer-ipc/v2026/structs/ReduceOrderMessage.hpp"
+#include "internal/completeoutboundsequencerexchangestate-ipc/v2026/structs/ExchangeStateStartMessage.hpp"
+#include "internal/completeoutboundsequencerexchangestate-ipc/v2026/structs/ExchangeStateRestrictionMessage.hpp"
+#include "internal/completeoutboundsequencerexchangestate-ipc/v2026/structs/ExchangeStateEndMessage.hpp"
 #include "internal/completeoutboundsequencerinboundsequencer-ipc/v2026/structs/EngineBreakTradeMessage.hpp"
 #include "internal/completeoutboundsequencerinboundsequencer-ipc/v2026/structs/AdjustScheduleMessage.hpp"
 #include "internal/completeoutboundsequencerinboundsequencer-ipc/v2026/structs/WithdrawOrdersMessage.hpp"
@@ -144,6 +164,102 @@
 namespace sim {
 namespace routes {
 
+// Nasdaq.NsmEquities.CompleteExchangeStateInboundSequencer.Ipc.v2026
+struct complete_exchange_state_inbound_sequencer {
+    static constexpr bool carries(char type) noexcept {
+        switch (type) {
+        case 'H':   // Heartbeat Message
+        case 'N':   // New Order Message
+        case 'C':   // Cancel Order Message
+        case 'R':   // Order Rested Message
+        case 'X':   // Order Canceled Message
+        case 'T':   // Trade Message
+        case 'J':   // Order Refused Message
+        case 'S':   // Phase Announced Message
+        case 'P':   // Phase Request Message
+        case 'U':   // Cross Completed Message
+        case 'Q':   // Imbalance Request Message
+        case 'I':   // Imbalance Indicated Message
+        case 'E':   // Order Eliminated Message
+        case 'A':   // Order Accepted Message
+        case 'M':   // Replace Order Message
+        case 'W':   // Order Replaced Message
+        case 'D':   // Reduce Order Message
+        case 'Y':   // Order Reduced Message
+        case 'G':   // Cancel Pending Message
+        case 'Z':   // Reduce Refused Message
+        case 'L':   // Clock Message
+        case 'O':   // Book Request Message
+        case 'F':   // Book Order Message
+        case 'V':   // Book End Message
+        case 'k':   // Break Trade Message
+        case 'b':   // Trade Broken Message
+        case 'r':   // Price Test Message
+        case 'i':   // Instrument Message
+        case 'e':   // Engine Break Trade Message
+        case 's':   // Adjust Schedule Message
+        case 'c':   // Withdraw Orders Message
+        case 'w':   // Switch Over Message
+        case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+            return false;
+        default:
+            return true;
+        }
+    }
+};
+static_assert(sizeof(::nasdaq::nsmequities::completeexchangestateinboundsequencer::ipc::v2026::exchange_state_start_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_start_message));
+static_assert(sizeof(::nasdaq::nsmequities::completeexchangestateinboundsequencer::ipc::v2026::exchange_state_restriction_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_restriction_message));
+static_assert(sizeof(::nasdaq::nsmequities::completeexchangestateinboundsequencer::ipc::v2026::exchange_state_end_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_end_message));
+
+// Nasdaq.NsmEquities.CompleteInboundSequencerExchangeState.Ipc.v2026
+struct complete_inbound_sequencer_exchange_state {
+    static constexpr bool carries(char type) noexcept {
+        switch (type) {
+        case 'H':   // Heartbeat Message
+        case 'N':   // New Order Message
+        case 'C':   // Cancel Order Message
+        case 'R':   // Order Rested Message
+        case 'X':   // Order Canceled Message
+        case 'T':   // Trade Message
+        case 'J':   // Order Refused Message
+        case 'S':   // Phase Announced Message
+        case 'P':   // Phase Request Message
+        case 'U':   // Cross Completed Message
+        case 'Q':   // Imbalance Request Message
+        case 'I':   // Imbalance Indicated Message
+        case 'E':   // Order Eliminated Message
+        case 'A':   // Order Accepted Message
+        case 'M':   // Replace Order Message
+        case 'W':   // Order Replaced Message
+        case 'D':   // Reduce Order Message
+        case 'Y':   // Order Reduced Message
+        case 'G':   // Cancel Pending Message
+        case 'Z':   // Reduce Refused Message
+        case 'L':   // Clock Message
+        case 'O':   // Book Request Message
+        case 'F':   // Book Order Message
+        case 'V':   // Book End Message
+        case 'k':   // Break Trade Message
+        case 'b':   // Trade Broken Message
+        case 'r':   // Price Test Message
+        case 'i':   // Instrument Message
+        case 'e':   // Engine Break Trade Message
+        case 's':   // Adjust Schedule Message
+        case 'c':   // Withdraw Orders Message
+        case 'w':   // Switch Over Message
+        case 'h':   // Make Change Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
+            return false;
+        default:
+            return true;
+        }
+    }
+};
+static_assert(sizeof(::nasdaq::nsmequities::completeinboundsequencerexchangestate::ipc::v2026::exchange_state_asked_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_asked_message));
+
 // Nasdaq.NsmEquities.CompleteInboundSequencerMatchingEngine.Ipc.v2026
 struct complete_inbound_sequencer_matching_engine {
     static constexpr bool carries(char type) noexcept {
@@ -167,6 +283,7 @@ struct complete_inbound_sequencer_matching_engine {
         case 'b':   // Trade Broken Message
         case 'r':   // Price Test Message
         case 'w':   // Switch Over Message
+        case 'q':   // Exchange State Asked Message
             return false;
         default:
             return true;
@@ -187,6 +304,9 @@ static_assert(sizeof(::nasdaq::nsmequities::completeinboundsequencermatchingengi
 static_assert(sizeof(::nasdaq::nsmequities::completeinboundsequencermatchingengine::ipc::v2026::adjust_schedule_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::adjust_schedule_message));
 static_assert(sizeof(::nasdaq::nsmequities::completeinboundsequencermatchingengine::ipc::v2026::withdraw_orders_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::withdraw_orders_message));
 static_assert(sizeof(::nasdaq::nsmequities::completeinboundsequencermatchingengine::ipc::v2026::make_change_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::make_change_message));
+static_assert(sizeof(::nasdaq::nsmequities::completeinboundsequencermatchingengine::ipc::v2026::exchange_state_start_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_start_message));
+static_assert(sizeof(::nasdaq::nsmequities::completeinboundsequencermatchingengine::ipc::v2026::exchange_state_restriction_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_restriction_message));
+static_assert(sizeof(::nasdaq::nsmequities::completeinboundsequencermatchingengine::ipc::v2026::exchange_state_end_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_end_message));
 
 // Nasdaq.NsmEquities.CompleteInstrumentsStoreInboundSequencer.Ipc.v2026
 struct complete_instruments_store_inbound_sequencer {
@@ -224,6 +344,10 @@ struct complete_instruments_store_inbound_sequencer {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -265,6 +389,10 @@ struct complete_market_operations_inbound_sequencer {
         case 'i':   // Instrument Message
         case 'e':   // Engine Break Trade Message
         case 'w':   // Switch Over Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -308,6 +436,10 @@ struct complete_market_operations_outbound_sequencer {
         case 'r':   // Price Test Message
         case 'i':   // Instrument Message
         case 'e':   // Engine Break Trade Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -319,6 +451,54 @@ static_assert(sizeof(::nasdaq::nsmequities::completemarketoperationsoutboundsequ
 static_assert(sizeof(::nasdaq::nsmequities::completemarketoperationsoutboundsequencer::ipc::v2026::withdraw_orders_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::withdraw_orders_message));
 static_assert(sizeof(::nasdaq::nsmequities::completemarketoperationsoutboundsequencer::ipc::v2026::switch_over_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::switch_over_message));
 static_assert(sizeof(::nasdaq::nsmequities::completemarketoperationsoutboundsequencer::ipc::v2026::make_change_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::make_change_message));
+
+// Nasdaq.NsmEquities.CompleteMatchingEngineExchangeState.Ipc.v2026
+struct complete_matching_engine_exchange_state {
+    static constexpr bool carries(char type) noexcept {
+        switch (type) {
+        case 'H':   // Heartbeat Message
+        case 'N':   // New Order Message
+        case 'C':   // Cancel Order Message
+        case 'R':   // Order Rested Message
+        case 'X':   // Order Canceled Message
+        case 'T':   // Trade Message
+        case 'J':   // Order Refused Message
+        case 'S':   // Phase Announced Message
+        case 'P':   // Phase Request Message
+        case 'U':   // Cross Completed Message
+        case 'Q':   // Imbalance Request Message
+        case 'I':   // Imbalance Indicated Message
+        case 'E':   // Order Eliminated Message
+        case 'A':   // Order Accepted Message
+        case 'M':   // Replace Order Message
+        case 'W':   // Order Replaced Message
+        case 'D':   // Reduce Order Message
+        case 'Y':   // Order Reduced Message
+        case 'G':   // Cancel Pending Message
+        case 'Z':   // Reduce Refused Message
+        case 'L':   // Clock Message
+        case 'O':   // Book Request Message
+        case 'F':   // Book Order Message
+        case 'V':   // Book End Message
+        case 'k':   // Break Trade Message
+        case 'b':   // Trade Broken Message
+        case 'r':   // Price Test Message
+        case 'i':   // Instrument Message
+        case 'e':   // Engine Break Trade Message
+        case 's':   // Adjust Schedule Message
+        case 'c':   // Withdraw Orders Message
+        case 'w':   // Switch Over Message
+        case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+            return false;
+        default:
+            return true;
+        }
+    }
+};
+static_assert(sizeof(::nasdaq::nsmequities::completematchingengineexchangestate::ipc::v2026::exchange_state_start_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_start_message));
+static_assert(sizeof(::nasdaq::nsmequities::completematchingengineexchangestate::ipc::v2026::exchange_state_restriction_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_restriction_message));
+static_assert(sizeof(::nasdaq::nsmequities::completematchingengineexchangestate::ipc::v2026::exchange_state_end_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_end_message));
 
 // Nasdaq.NsmEquities.CompleteMatchingEngineOuchGateway.Ipc.v2026
 struct complete_matching_engine_ouch_gateway {
@@ -344,6 +524,10 @@ struct complete_matching_engine_ouch_gateway {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -383,6 +567,7 @@ struct complete_matching_engine_outbound_sequencer {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
             return false;
         default:
             return true;
@@ -407,6 +592,9 @@ static_assert(sizeof(::nasdaq::nsmequities::completematchingengineoutboundsequen
 static_assert(sizeof(::nasdaq::nsmequities::completematchingengineoutboundsequencer::ipc::v2026::trade_broken_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::trade_broken_message));
 static_assert(sizeof(::nasdaq::nsmequities::completematchingengineoutboundsequencer::ipc::v2026::price_test_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::price_test_message));
 static_assert(sizeof(::nasdaq::nsmequities::completematchingengineoutboundsequencer::ipc::v2026::instrument_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::instrument_message));
+static_assert(sizeof(::nasdaq::nsmequities::completematchingengineoutboundsequencer::ipc::v2026::exchange_state_start_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_start_message));
+static_assert(sizeof(::nasdaq::nsmequities::completematchingengineoutboundsequencer::ipc::v2026::exchange_state_restriction_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_restriction_message));
+static_assert(sizeof(::nasdaq::nsmequities::completematchingengineoutboundsequencer::ipc::v2026::exchange_state_end_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_end_message));
 
 // Nasdaq.NsmEquities.CompleteMatchingEngineTotalViewFeed.Ipc.v2026
 struct complete_matching_engine_total_view_feed {
@@ -433,6 +621,10 @@ struct complete_matching_engine_total_view_feed {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -485,6 +677,10 @@ struct complete_ouch_gateway_inbound_sequencer {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -495,6 +691,54 @@ static_assert(sizeof(::nasdaq::nsmequities::completeouchgatewayinboundsequencer:
 static_assert(sizeof(::nasdaq::nsmequities::completeouchgatewayinboundsequencer::ipc::v2026::cancel_order_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::cancel_order_message));
 static_assert(sizeof(::nasdaq::nsmequities::completeouchgatewayinboundsequencer::ipc::v2026::replace_order_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::replace_order_message));
 static_assert(sizeof(::nasdaq::nsmequities::completeouchgatewayinboundsequencer::ipc::v2026::reduce_order_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::reduce_order_message));
+
+// Nasdaq.NsmEquities.CompleteOutboundSequencerExchangeState.Ipc.v2026
+struct complete_outbound_sequencer_exchange_state {
+    static constexpr bool carries(char type) noexcept {
+        switch (type) {
+        case 'H':   // Heartbeat Message
+        case 'N':   // New Order Message
+        case 'C':   // Cancel Order Message
+        case 'R':   // Order Rested Message
+        case 'X':   // Order Canceled Message
+        case 'T':   // Trade Message
+        case 'J':   // Order Refused Message
+        case 'S':   // Phase Announced Message
+        case 'P':   // Phase Request Message
+        case 'U':   // Cross Completed Message
+        case 'Q':   // Imbalance Request Message
+        case 'I':   // Imbalance Indicated Message
+        case 'E':   // Order Eliminated Message
+        case 'A':   // Order Accepted Message
+        case 'M':   // Replace Order Message
+        case 'W':   // Order Replaced Message
+        case 'D':   // Reduce Order Message
+        case 'Y':   // Order Reduced Message
+        case 'G':   // Cancel Pending Message
+        case 'Z':   // Reduce Refused Message
+        case 'L':   // Clock Message
+        case 'O':   // Book Request Message
+        case 'F':   // Book Order Message
+        case 'V':   // Book End Message
+        case 'k':   // Break Trade Message
+        case 'b':   // Trade Broken Message
+        case 'r':   // Price Test Message
+        case 'i':   // Instrument Message
+        case 'e':   // Engine Break Trade Message
+        case 's':   // Adjust Schedule Message
+        case 'c':   // Withdraw Orders Message
+        case 'w':   // Switch Over Message
+        case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+            return false;
+        default:
+            return true;
+        }
+    }
+};
+static_assert(sizeof(::nasdaq::nsmequities::completeoutboundsequencerexchangestate::ipc::v2026::exchange_state_start_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_start_message));
+static_assert(sizeof(::nasdaq::nsmequities::completeoutboundsequencerexchangestate::ipc::v2026::exchange_state_restriction_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_restriction_message));
+static_assert(sizeof(::nasdaq::nsmequities::completeoutboundsequencerexchangestate::ipc::v2026::exchange_state_end_message) == sizeof(::nasdaq::nsmequities::completematchingengine::ipc::v2026::exchange_state_end_message));
 
 // Nasdaq.NsmEquities.CompleteOutboundSequencerInboundSequencer.Ipc.v2026
 struct complete_outbound_sequencer_inbound_sequencer {
@@ -529,6 +773,10 @@ struct complete_outbound_sequencer_inbound_sequencer {
         case 'r':   // Price Test Message
         case 'i':   // Instrument Message
         case 'w':   // Switch Over Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -564,6 +812,10 @@ struct complete_outbound_sequencer_ouch_gateway {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;
@@ -609,6 +861,10 @@ struct complete_outbound_sequencer_total_view_feed {
         case 'c':   // Withdraw Orders Message
         case 'w':   // Switch Over Message
         case 'h':   // Make Change Message
+        case 'q':   // Exchange State Asked Message
+        case 'd':   // Exchange State Start Message
+        case '5':   // Exchange State Restriction Message
+        case 'l':   // Exchange State End Message
             return false;
         default:
             return true;

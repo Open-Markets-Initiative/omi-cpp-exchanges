@@ -24,6 +24,7 @@
 #include "external/deepplus-iextp/v1.05/messages/application/AddOrderMessage.hpp"
 #include "external/deepplus-iextp/v1.05/messages/application/OrderDeleteMessage.hpp"
 #include "external/deepplus-iextp/v1.05/messages/application/OrderExecutedMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OrderModifyMessage.hpp"
 #include "external/deepplus-iextp/v1.05/messages/application/SecurityDirectoryMessage.hpp"
 #include "external/deepplus-iextp/v1.05/messages/application/SystemEventMessage.hpp"
 #include "external/deepplus-iextp/v1.05/messages/application/TradingStatusMessage.hpp"
@@ -60,12 +61,17 @@ public:
     // A client that has gone: what it was still owed, it is owed no longer.
     void disconnect(std::size_t client) { clients_.erase(client); }
 
-    // What a client sends. Its first whole request is judged, and refused or served; what it sends while it is
-    // served, or once its session is over, is not read.
+    // What a client sends. Its first whole request is judged, and refused or served; another it sends while it
+    // is served is refused, and what it sends once its session is over is not read.
     void on_bytes(std::size_t client, const char* data, std::size_t length) {
         const auto held = clients_.find(client);
         if (held == clients_.end()) return;
         auto& asking = *held->second;
+        if (asking.state == State::serving) {
+            asking.received.append(data, length);
+            busy(asking);
+            return;
+        }
         if (asking.state != State::waiting) return;
         asking.received.append(data, length);
         if (asking.received.size() < sizeof(replay_ns::message_header)) return;
@@ -75,6 +81,7 @@ public:
         asking.received.erase(0, whole);
         if (!refusal) {
             asking.state = State::serving;
+            busy(asking);
             return;
         }
         refuse(asking, *refusal);
@@ -153,6 +160,18 @@ public:
                 const auto open = static_cast<std::uint64_t>(resting.fields.size.get().value());
                 if (executed >= open) { book_.erase(held); stamped_.erase(reference); break; }
                 resting.fields.size.set(static_cast<std::remove_cvref_t<decltype(resting.fields.size.get().value())>>(open - executed));
+                break;
+            }
+            case 'M': {
+                const auto& m = *feed_ns::order_modify_message::parse(const_cast<std::byte*>(bytes));
+                const std::uint64_t reference = static_cast<std::uint64_t>(m.fields.order_id_reference.get().value());
+                // An order restated where it rests: its whole size now, keeping its place; none left takes it off.
+                auto held = book_.find(reference);
+                if (held == book_.end()) break;
+                auto& resting = *feed_ns::add_order_message::parse(reinterpret_cast<std::byte*>(held->second.data()));
+                const auto left = static_cast<std::uint64_t>(m.fields.size.get().value());
+                if (left == 0) { book_.erase(held); stamped_.erase(reference); break; }
+                resting.fields.size.set(static_cast<std::remove_cvref_t<decltype(resting.fields.size.get().value())>>(left));
                 break;
             }
             default: break;   // a message the book is not kept from
@@ -234,6 +253,16 @@ private:
         replay_ns::error_response_message refusal{};
         put(refusal.fields.reject_reason_code, reason);
         client.send(reinterpret_cast<const char*>(&refusal), sizeof refusal);
+    }
+
+    // Each whole request a client sends while the one before it is served: refused, the one before served still.
+    void busy(Client& asking) {
+        while (asking.received.size() >= sizeof(replay_ns::message_header)) {
+            const std::size_t whole = static_cast<std::size_t>(replay_ns::message_header::parse(reinterpret_cast<const std::byte*>(asking.received.data()))->message_length.get().value()) + 2;
+            if (asking.received.size() < whole) return;
+            asking.received.erase(0, whole);
+            refuse(asking, 'E');
+        }
     }
 
     // The snapshot, whole: snapshot_start_message, then what it lists, in its order, then snapshot_end_message; snapshot_start_message's fields.snapshot_length

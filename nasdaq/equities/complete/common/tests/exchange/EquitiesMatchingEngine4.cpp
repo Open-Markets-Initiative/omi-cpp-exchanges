@@ -1,5 +1,4 @@
-// The exchange tests of TradeNow, FatFingerProtection, ouch_replace_order, QuoteImprovement, ouch_executed_resting_improving, ouch_rejected_replace_quantity, ouch_rejected_tick, ouch_executed_resting, MidpointPegPostOnly, as Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

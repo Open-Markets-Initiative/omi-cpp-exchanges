@@ -33,7 +33,9 @@ public:
     // A new client connection, writing through `send`; returns the session's own number, handed out once.
     std::size_t connect(Send send) {
         const auto client = next_client_++;
-        wait(*clients_.emplace(client, std::make_unique<Client>(std::move(send))).first->second);
+        const bool admitted = admits();
+        auto& held = *clients_.emplace(client, std::make_unique<Client>(std::move(send))).first->second;
+        if (admitted) { wait(held); } else { held.state = State::ended; }   // past its connections: let go, answered nothing
         return client;
     }
 
@@ -117,6 +119,21 @@ private:
         client.due = sim::clock::paced() + std::chrono::seconds(1);
     }
 
+    // Is a new connection taken? Its limits are the venue's: a connection past them is let go, answered nothing.
+    bool admits() {
+        std::size_t open = 0;
+        for (const auto& [number, client] : clients_) if (client->state != State::ended) ++open;
+        if (open >= 13) return false;   // the most open at once
+        const auto now = sim::clock::paced();
+        std::size_t kept = 0;
+        for (const auto at : opened_) if (now - at < std::chrono::seconds(1)) opened_[kept++] = at;
+        opened_.resize(kept);
+        if (opened_.size() >= 100) return false;   // the most opened in a second
+        if (!opened_.empty() && now - opened_.back() < std::chrono::milliseconds(10)) return false;   // the least time between two
+        opened_.push_back(now);
+        return true;
+    }
+
     // Is the request one this service serves? Its kind, the stream it names, and the run it asks for.
     bool judge([[maybe_unused]] Client& client, const char* bytes) const {
         if (bytes[0] != 'R') return false;   // not tick_data_recovery_request_message
@@ -167,6 +184,7 @@ private:
     std::size_t next_client_ = 0;   // session numbers, never reused
     std::uint64_t seen_ = 0;
     std::string frame_;   // what is being sent, kept to be written again
+    std::vector<std::chrono::steady_clock::time_point> opened_;   // when each connection taken in the last second opened, the latest last
     std::vector<std::string> messages_;   // every message the feed published, the first numbered 1
 };
 

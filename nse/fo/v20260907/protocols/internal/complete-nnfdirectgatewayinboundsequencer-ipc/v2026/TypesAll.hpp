@@ -16,4 +16,6 @@
 #include "types/TriggerPrice.hpp"
 #include "types/OwnerGroup.hpp"
 #include "types/SelfMatchAction.hpp"
+#include "types/Client.hpp"
+#include "types/Member.hpp"
 #include "types/ReplacementId.hpp"

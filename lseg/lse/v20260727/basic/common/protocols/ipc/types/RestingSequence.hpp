@@ -1,0 +1,10 @@
+#pragma once
+
+#include "internal/matchingengine-ipc/v2026/types/RestingSequence.hpp"
+#include "../cache/Required.hpp"
+
+namespace lseg::lse::basicmatchingengine::ipc::v2026 {
+
+using ::lseg::lse::matchingengine::ipc::v2026::resting_sequence;
+
+}

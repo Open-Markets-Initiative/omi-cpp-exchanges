@@ -44,6 +44,7 @@ struct Runner {
         sim::IpcRing to_deep("engine -> deep", sim::IpcRing::End::Writes);
         sim::IpcRing to_tops("engine -> tops", sim::IpcRing::End::Writes);
         sim::IpcRing to_deepplus("engine -> deepplus", sim::IpcRing::End::Writes);
+        sim::IpcRing to_exchangestate_engine("engine -> exchangestate", sim::IpcRing::End::Writes);
 
         std::atomic<std::uint64_t> trades{0}, events{0};
 
@@ -55,13 +56,14 @@ struct Runner {
             sim::write_blocking(to_deep, bytes, length);
             sim::write_blocking(to_tops, bytes, length);
             sim::write_blocking(to_deepplus, bytes, length);
+            if (sim::exchange_state::is_exchange_state(std::string_view(bytes, length))) sim::write_blocking(to_exchangestate_engine, bytes, length);   // the exchange state hears only what is carried
         };
 
         sim::components::Engine<decltype(emit), sim::instruments> engine(emit, trades);
         engine.rule(cfg);   // its trading rules, as the venue's settings give them
         engine.dump(cfg.book_dump);   // its own book, also written out where the settings name a file
 
-        std::printf("iex-engine: matching, 1 in, 5 out\n");
+        std::printf("iex-engine: matching, 1 in, 6 out\n");
 
         // Nothing to do means nothing to do: back off rather than spin a core.
         sim::Stopping stopping("iex-engine");
@@ -71,7 +73,8 @@ struct Runner {
                 && to_clients_gatewaytakerbasic.flushed()
                 && to_deep.flushed()
                 && to_tops.flushed()
-                && to_deepplus.flushed();
+                && to_deepplus.flushed()
+                && to_exchangestate_engine.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
@@ -82,6 +85,7 @@ struct Runner {
             to_deep.deliver();
             to_tops.deliver();
             to_deepplus.deliver();
+            to_exchangestate_engine.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
 

@@ -1,0 +1,10 @@
+#pragma once
+
+#include "internal/matchingengine-ipc/v2026/types/BusinessDate.hpp"
+#include "../cache/Required.hpp"
+
+namespace nasdaq::nsmequities::openmatchingengine::ipc::v2026 {
+
+using ::nasdaq::nsmequities::matchingengine::ipc::v2026::business_date;
+
+}

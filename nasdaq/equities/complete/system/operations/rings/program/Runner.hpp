@@ -92,6 +92,16 @@ struct Runner {
         else        sim::MessageRing::discard("totalview -> glimpse");
         if (create) sim::MessageRing::create("totalview -> totalviewtcp");
         else        sim::MessageRing::discard("totalview -> totalviewtcp");
+        if (create) sim::IpcRing::create("sequencera -> exchangestate");
+        else        sim::IpcRing::discard("sequencera -> exchangestate");
+        if (create) sim::IpcRing::create("sequencerb -> exchangestate");
+        else        sim::IpcRing::discard("sequencerb -> exchangestate");
+        if (create) sim::IpcRing::create("outbound -> exchangestate");
+        else        sim::IpcRing::discard("outbound -> exchangestate");
+        if (create) sim::IpcRing::create("exchangestate -> sequencera");
+        else        sim::IpcRing::discard("exchangestate -> sequencera");
+        if (create) sim::IpcRing::create("exchangestate -> sequencerb");
+        else        sim::IpcRing::discard("exchangestate -> sequencerb");
         if (create) sim::MessageRing::create("gatewaymakerbasic -> makerbasic");
         else        sim::MessageRing::discard("gatewaymakerbasic -> makerbasic");
         if (create) sim::MessageRing::create("makerbasic -> gatewaymakerbasic");
@@ -125,7 +135,7 @@ struct Runner {
         if (create) sim::MessageRing::create("fixtaker -> gatewayfixtaker");
         else        sim::MessageRing::discard("fixtaker -> gatewayfixtaker");
 
-        std::printf("nasdaq-rings: %s 52 links\n", create ? "created" : "discarded");
+        std::printf("nasdaq-rings: %s 57 links\n", create ? "created" : "discarded");
         return 0;
     }
 };

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include "../types/Timestamp.hpp"
 #include "../types/Symbol.hpp"
+#include "../types/PriceTestReason.hpp"
 
 namespace iex::iexequities::matchingengine::ipc::v2026 {
 
@@ -14,6 +15,7 @@ struct price_test_message {
 
     ipc_matchingengine::timestamp timestamp;
     ipc_matchingengine::symbol symbol;
+    ipc_matchingengine::price_test_reason price_test_reason;
 
     // parse method
     static price_test_message* parse(std::byte* buffer) {
@@ -29,7 +31,8 @@ struct price_test_message {
 // layout verification
 static_assert(offsetof(price_test_message, timestamp) == 0, "unexpected offset of price_test_message::timestamp");
 static_assert(offsetof(price_test_message, symbol) == 8, "unexpected offset of price_test_message::symbol");
-static_assert(sizeof(price_test_message) == 16, "unexpected sizeof price_test_message");
+static_assert(offsetof(price_test_message, price_test_reason) == 16, "unexpected offset of price_test_message::price_test_reason");
+static_assert(sizeof(price_test_message) == 17, "unexpected sizeof price_test_message");
 
 #pragma pack(pop)
 }

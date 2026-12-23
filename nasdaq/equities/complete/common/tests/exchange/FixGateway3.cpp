@@ -1,5 +1,4 @@
-// The exchange tests of fix_replace_lowered_refused, fix_rejected_price, fix_replaced_lowered, fix_purge_orders, fix_canceled, fix_order_new, as Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"
@@ -812,13 +811,13 @@ BOOST_AUTO_TEST_CASE(VerifyFixPurgeOrdersOrderPurgeOverFixCancelsTheOrdersOfTheS
             asker1_fix_session.message("D", body, sim::clock::now_nanos());
             asker1_fix_read();
         }
-        // Send OrderPurgeRequest as ASKER1 on Fix: Account 'ASKER1', PurgeRequestType '1', ClientID 'ASKR', Symbol 'ZVZZT', ClOrdID 'P1'
+        // Send OrderPurgeRequest as ASKER1 on Fix: Account 'ASKER1', PurgeRequestType '1', ClientID 'ASK1', Symbol 'ZVZZT', ClOrdID 'P1'
         {
             asker1_fix_read();
             std::string body;
             fix_put(body, 1, std::string_view{"ASKER1"});   // Account
             fix_put(body, 22202, std::string_view{"1"});   // PurgeRequestType
-            fix_put(body, 109, std::string_view{"ASKR"});   // ClientID
+            fix_put(body, 109, std::string_view{"ASK1"});   // ClientID
             fix_put(body, 55, std::string_view{"ZVZZT"});   // Symbol
             fix_put(body, 11, std::string_view{"P1"});   // ClOrdID
             asker1_fix_session.message("PQ", body, sim::clock::now_nanos());

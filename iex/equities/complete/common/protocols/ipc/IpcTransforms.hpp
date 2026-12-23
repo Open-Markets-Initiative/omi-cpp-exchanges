@@ -12,6 +12,7 @@
 #include "external/deepplus-iextp/v1.05/messages/application/TradeMessage.hpp"
 #include "external/deepplus-iextp/v1.05/messages/application/TradeBreakMessage.hpp"
 #include "external/deepplus-iextp/v1.05/messages/application/OrderDeleteMessage.hpp"
+#include "external/deepplus-iextp/v1.05/messages/application/OrderModifyMessage.hpp"
 #include "external/tops-iextp/v1.66/messages/application/SystemEventMessage.hpp"
 #include "external/deep-iextp/v1.08/messages/application/SystemEventMessage.hpp"
 #include "external/deepplus-iextp/v1.05/messages/application/SystemEventMessage.hpp"
@@ -42,6 +43,7 @@
 #include "internal/matchingengine-ipc/v2026/structs/OrderCanceledMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/OrderEliminatedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/OrderReplacedMessage.hpp"
+#include "internal/matchingengine-ipc/v2026/structs/OrderReducedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/PhaseAnnouncedMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/PriceTestMessage.hpp"
 #include "internal/matchingengine-ipc/v2026/structs/ImbalanceIndicatedMessage.hpp"
@@ -214,7 +216,7 @@ using value_of = std::remove_cvref_t<decltype(std::declval<const Field&>().get()
 // trade_message -> deep:trade_report_message  (IexEquities.Ipc.Transforms.xml: deep_trade)
 inline iex::iexequities::deep::iextp::v1_08::trade_report_message to_deep_trade(const ipc_ns::trade_message& m, const Listed& listed) {
     iex::iexequities::deep::iextp::v1_08::trade_report_message out{};
-    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 0LL; case 'X': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.price.set(m.price.get().value());
@@ -250,7 +252,7 @@ inline iex::iexequities::deep::iextp::v1_08::trade_report_message to_deep_cross_
 // trade_broken_message -> deep:trade_break_message  (IexEquities.Ipc.Transforms.xml: deep_trade_break)
 inline iex::iexequities::deep::iextp::v1_08::trade_break_message to_deep_trade_break(const ipc_ns::trade_broken_message& m, const Listed& listed) {
     iex::iexequities::deep::iextp::v1_08::trade_break_message out{};
-    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 0LL; case 'X': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.price.set(m.price.get().value());
@@ -286,7 +288,7 @@ inline iex::iexequities::deep::iextp::v1_08::trade_break_message to_deep_cross_t
 // trade_message -> tops:trade_report_message  (IexEquities.Ipc.Transforms.xml: tops_trade)
 inline iex::iexequities::tops::iextp::v1_66::trade_report_message to_tops_trade(const ipc_ns::trade_message& m, const Listed& listed) {
     iex::iexequities::tops::iextp::v1_66::trade_report_message out{};
-    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 0LL; case 'X': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.price.set(m.price.get().value());
@@ -322,7 +324,7 @@ inline iex::iexequities::tops::iextp::v1_66::trade_report_message to_tops_cross_
 // trade_broken_message -> tops:trade_break_message  (IexEquities.Ipc.Transforms.xml: tops_trade_break)
 inline iex::iexequities::tops::iextp::v1_66::trade_break_message to_tops_trade_break(const ipc_ns::trade_broken_message& m, const Listed& listed) {
     iex::iexequities::tops::iextp::v1_66::trade_break_message out{};
-    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 0LL; case 'X': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.price.set(m.price.get().value());
@@ -575,6 +577,28 @@ inline iex::iexequities::deep::iextp::v1_08::price_level_sell_update_message to_
     return out;
 }
 
+// order_reduced_message -> deep:price_level_buy_update_message  (IexEquities.Ipc.Transforms.xml: deep_level_reduced_buy)
+inline iex::iexequities::deep::iextp::v1_08::price_level_buy_update_message to_deep_level_reduced_buy(const ipc_ns::order_reduced_message& m, const sim::deep::book::OrderExecuteReport& booked) {
+    iex::iexequities::deep::iextp::v1_08::price_level_buy_update_message out{};
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(booked.order_price));
+    out.fields.size.set(booked.level_qty ? static_cast<value_of<decltype(out.fields.size)>>((*booked.level_qty)) : static_cast<value_of<decltype(out.fields.size)>>(0));
+    out.fields.event_flags.set(static_cast<value_of<decltype(out.fields.event_flags)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// order_reduced_message -> deep:price_level_sell_update_message  (IexEquities.Ipc.Transforms.xml: deep_level_reduced_sell)
+inline iex::iexequities::deep::iextp::v1_08::price_level_sell_update_message to_deep_level_reduced_sell(const ipc_ns::order_reduced_message& m, const sim::deep::book::OrderExecuteReport& booked) {
+    iex::iexequities::deep::iextp::v1_08::price_level_sell_update_message out{};
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(booked.order_price));
+    out.fields.size.set(booked.level_qty ? static_cast<value_of<decltype(out.fields.size)>>((*booked.level_qty)) : static_cast<value_of<decltype(out.fields.size)>>(0));
+    out.fields.event_flags.set(static_cast<value_of<decltype(out.fields.event_flags)>>(0));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
 // order_rested_message -> tops:quote_update_message  (IexEquities.Ipc.Transforms.xml: tops_quote_rested)
 inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_rested(const ipc_ns::order_rested_message& m, const sim::tops::book::OrderAddReport& booked) {
     iex::iexequities::tops::iextp::v1_66::quote_update_message out{};
@@ -582,7 +606,7 @@ inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_
     out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
     out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
     out.fields.ask_size.set(booked.ask_qty ? static_cast<value_of<decltype(out.fields.ask_size)>>((*booked.ask_qty)) : static_cast<value_of<decltype(out.fields.ask_size)>>(0));
-    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 128LL; case 'X': return 192LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     return out;
@@ -595,7 +619,7 @@ inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_
     out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
     out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
     out.fields.ask_size.set(booked.ask_qty ? static_cast<value_of<decltype(out.fields.ask_size)>>((*booked.ask_qty)) : static_cast<value_of<decltype(out.fields.ask_size)>>(0));
-    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 128LL; case 'X': return 192LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     return out;
@@ -608,7 +632,20 @@ inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_
     out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
     out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
     out.fields.ask_size.set(booked.ask_qty ? static_cast<value_of<decltype(out.fields.ask_size)>>((*booked.ask_qty)) : static_cast<value_of<decltype(out.fields.ask_size)>>(0));
-    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 128LL; case 'X': return 192LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// order_reduced_message -> tops:quote_update_message  (IexEquities.Ipc.Transforms.xml: tops_quote_reduced)
+inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_reduced(const ipc_ns::order_reduced_message& m, const sim::tops::book::TopReport& booked) {
+    iex::iexequities::tops::iextp::v1_66::quote_update_message out{};
+    out.fields.bid_size.set(booked.bid_qty ? static_cast<value_of<decltype(out.fields.bid_size)>>((*booked.bid_qty)) : static_cast<value_of<decltype(out.fields.bid_size)>>(0));
+    out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
+    out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
+    out.fields.ask_size.set(booked.ask_qty ? static_cast<value_of<decltype(out.fields.ask_size)>>((*booked.ask_qty)) : static_cast<value_of<decltype(out.fields.ask_size)>>(0));
+    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 128LL; case 'X': return 192LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     return out;
@@ -622,7 +659,7 @@ inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_
     out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
     out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
     out.fields.ask_size.set(booked.ask_qty ? static_cast<value_of<decltype(out.fields.ask_size)>>((*booked.ask_qty)) : static_cast<value_of<decltype(out.fields.ask_size)>>(0));
-    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 128LL; case 'X': return 192LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     return out;
 }
@@ -634,7 +671,7 @@ inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_
     out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
     out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
     out.fields.ask_size.set(booked.ask_qty ? static_cast<value_of<decltype(out.fields.ask_size)>>((*booked.ask_qty)) : static_cast<value_of<decltype(out.fields.ask_size)>>(0));
-    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 128LL; case 'X': return 192LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     return out;
@@ -647,7 +684,7 @@ inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_
     out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
     out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
     out.fields.ask_size.set(booked.ask_qty ? static_cast<value_of<decltype(out.fields.ask_size)>>((*booked.ask_qty)) : static_cast<value_of<decltype(out.fields.ask_size)>>(0));
-    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 128LL; case 'X': return 192LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     return out;
@@ -660,7 +697,7 @@ inline iex::iexequities::tops::iextp::v1_66::quote_update_message to_tops_quote_
     out.fields.bid_price.set(booked.bid_price ? static_cast<value_of<decltype(out.fields.bid_price)>>((*booked.bid_price)) : static_cast<value_of<decltype(out.fields.bid_price)>>(0));
     out.fields.ask_price.set(booked.ask_price ? static_cast<value_of<decltype(out.fields.ask_price)>>((*booked.ask_price)) : static_cast<value_of<decltype(out.fields.ask_price)>>(0));
     out.fields.ask_size.set(booked.ask_qty ? static_cast<value_of<decltype(out.fields.ask_size)>>((*booked.ask_qty)) : static_cast<value_of<decltype(out.fields.ask_size)>>(0));
-    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.quote_update_flags.set(static_cast<value_of<decltype(out.fields.quote_update_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 128LL; case 'X': return 192LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     return out;
@@ -683,7 +720,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_executed_message to_deepp
     iex::iexequities::deepplus::iextp::v1_05::order_executed_message out{};
     out.fields.order_id_reference.set(static_cast<std::remove_cvref_t<decltype(out.fields.order_id_reference.get().value())>>(numbered.of(static_cast<std::uint64_t>(m.resting_order_id.get().value()))));
     out.fields.trade_id.set(static_cast<std::remove_cvref_t<decltype(out.fields.trade_id.get().value())>>(numbered.drawn()));
-    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 0LL; case 'X': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.size.set(m.quantity.get().value());
@@ -736,7 +773,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_executed_message to_deepp
 inline iex::iexequities::deepplus::iextp::v1_05::trade_message to_deepplus_trade(const ipc_ns::trade_message& m, const Listed& listed, const Numbering& numbered) {
     iex::iexequities::deepplus::iextp::v1_05::trade_message out{};
     out.fields.trade_id.set(static_cast<std::remove_cvref_t<decltype(out.fields.trade_id.get().value())>>(numbered.drawn()));
-    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 0LL; case 'X': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.price.set(m.price.get().value());
@@ -772,7 +809,7 @@ inline iex::iexequities::deepplus::iextp::v1_05::trade_message to_deepplus_cross
 inline iex::iexequities::deepplus::iextp::v1_05::trade_break_message to_deepplus_trade_break(const ipc_ns::trade_broken_message& m, const Listed& listed, const Numbering& numbered) {
     iex::iexequities::deepplus::iextp::v1_05::trade_break_message out{};
     out.fields.trade_id.set(static_cast<std::remove_cvref_t<decltype(out.fields.trade_id.get().value())>>(numbered.of_match(static_cast<std::uint64_t>(m.execution_id.get().value()))));
-    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
+    out.fields.sale_condition_flags.set(static_cast<value_of<decltype(out.fields.sale_condition_flags)>>([](auto value) { switch (static_cast<long long>(value)) { case 'P': return 64LL; case 'R': return 0LL; case 'A': return 64LL; case 'H': return 0LL; case 'X': return 64LL; case 'C': return 64LL; default: return 64LL; } }(m.market_session.get().value())));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     out.fields.price.set(m.price.get().value());
@@ -811,6 +848,18 @@ inline iex::iexequities::deepplus::iextp::v1_05::order_delete_message to_deepplu
     out.fields.order_id_reference.set(static_cast<std::remove_cvref_t<decltype(out.fields.order_id_reference.get().value())>>(numbered.of(static_cast<std::uint64_t>(m.order_id.get().value()))));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// order_reduced_message -> deepplus:order_modify_message  (IexEquities.Ipc.Transforms.xml: deepplus_order_reduced)
+inline iex::iexequities::deepplus::iextp::v1_05::order_modify_message to_deepplus_order_reduced(const ipc_ns::order_reduced_message& m, const Numbering& numbered, const sim::deepplus::book::OrderExecuteReport& booked) {
+    iex::iexequities::deepplus::iextp::v1_05::order_modify_message out{};
+    out.fields.price.set(static_cast<value_of<decltype(out.fields.price)>>(booked.order_price));
+    out.fields.modify_flags.set(static_cast<value_of<decltype(out.fields.modify_flags)>>(1));
+    out.fields.order_id_reference.set(static_cast<std::remove_cvref_t<decltype(out.fields.order_id_reference.get().value())>>(numbered.of(static_cast<std::uint64_t>(m.order_id.get().value()))));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    out.fields.size.set(m.remaining.get().value());
     return out;
 }
 
@@ -1067,6 +1116,16 @@ inline iex::iexequities::tops::iextp::v1_66::short_sale_price_test_status_messag
     return out;
 }
 
+// price_test_message -> tops:short_sale_price_test_status_message  (IexEquities.Ipc.Transforms.xml: tops_short_sale_price_test_continued)
+inline iex::iexequities::tops::iextp::v1_66::short_sale_price_test_status_message to_tops_short_sale_price_test_continued(const ipc_ns::price_test_message& m) {
+    iex::iexequities::tops::iextp::v1_66::short_sale_price_test_status_message out{};
+    out.fields.short_sale_price_test_status.set(static_cast<value_of<decltype(out.fields.short_sale_price_test_status)>>(1));
+    out.fields.detail.set(static_cast<value_of<decltype(out.fields.detail)>>('C'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
 // price_test_message -> deep:short_sale_price_test_status_message  (IexEquities.Ipc.Transforms.xml: deep_short_sale_price_test_triggered)
 inline iex::iexequities::deep::iextp::v1_08::short_sale_price_test_status_message to_deep_short_sale_price_test_triggered(const ipc_ns::price_test_message& m) {
     iex::iexequities::deep::iextp::v1_08::short_sale_price_test_status_message out{};
@@ -1077,11 +1136,31 @@ inline iex::iexequities::deep::iextp::v1_08::short_sale_price_test_status_messag
     return out;
 }
 
+// price_test_message -> deep:short_sale_price_test_status_message  (IexEquities.Ipc.Transforms.xml: deep_short_sale_price_test_continued)
+inline iex::iexequities::deep::iextp::v1_08::short_sale_price_test_status_message to_deep_short_sale_price_test_continued(const ipc_ns::price_test_message& m) {
+    iex::iexequities::deep::iextp::v1_08::short_sale_price_test_status_message out{};
+    out.fields.short_sale_price_test_status.set(static_cast<value_of<decltype(out.fields.short_sale_price_test_status)>>(1));
+    out.fields.detail.set(static_cast<value_of<decltype(out.fields.detail)>>('C'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
 // price_test_message -> deepplus:short_sale_price_test_status_message  (IexEquities.Ipc.Transforms.xml: deepplus_short_sale_price_test_triggered)
 inline iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_message to_deepplus_short_sale_price_test_triggered(const ipc_ns::price_test_message& m) {
     iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_message out{};
     out.fields.short_sale_price_test_status.set(static_cast<value_of<decltype(out.fields.short_sale_price_test_status)>>(1));
     out.fields.detail.set(static_cast<value_of<decltype(out.fields.detail)>>('A'));
+    out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
+    out.fields.symbol.set(m.symbol.get().value());
+    return out;
+}
+
+// price_test_message -> deepplus:short_sale_price_test_status_message  (IexEquities.Ipc.Transforms.xml: deepplus_short_sale_price_test_continued)
+inline iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_message to_deepplus_short_sale_price_test_continued(const ipc_ns::price_test_message& m) {
+    iex::iexequities::deepplus::iextp::v1_05::short_sale_price_test_status_message out{};
+    out.fields.short_sale_price_test_status.set(static_cast<value_of<decltype(out.fields.short_sale_price_test_status)>>(1));
+    out.fields.detail.set(static_cast<value_of<decltype(out.fields.detail)>>('C'));
     out.fields.timestamp.set(static_cast<value_of<decltype(out.fields.timestamp)>>(m.timestamp.get().value()));
     out.fields.symbol.set(m.symbol.get().value());
     return out;

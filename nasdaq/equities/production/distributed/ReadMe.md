@@ -55,9 +55,11 @@ Each board's sequencer is listed with it, under [Boards](#boards).
 | --- | --- |
 | [`operations/outbound/`](../documentation/components.md#outbound) | Puts every board's events in one order for the gateways and the feeds. |
 | [`operations/store/`](../documentation/components.md#store) | Tells each board the instruments it lists, as the exchange starts. |
+| [`operations/exchangestate/`](../documentation/components.md#exchangestate) | Keeps what each board carries into the next trading day, and says it back as the day starts. |
 | [`operations/control/`](../documentation/components.md#control) | Takes the supervisor's requests, and puts each in order with the orders. |
 | [`operations/totalview/`](../documentation/components.md#totalview) | Publishes the TotalView market data feed. |
 | [`operations/glimpse/`](../documentation/components.md#glimpse) | Serves a client the TotalView feed's picture as it stands. |
+| [`operations/totalviewrerequest/`](../documentation/components.md#totalviewrerequest) | Serves again the part of the TotalView feed a client asks for. |
 
 ## Participants
 
@@ -84,6 +86,111 @@ dot -Tsvg topology.dot -o topology.svg
 ```
 
 Both come from the exchange's own declaration, so neither can disagree with what was built.
+
+## The machines
+
+A tier is what fails together inside a machine, and a machine what fails together as a whole. A hot standby
+and a recovery service protect against a machine failing, so they run on a machine apart from the one they
+stand in for.
+
+| Machine | Holds | Tiers |
+|---------|-------|-------|
+| primary | the venue's | entry, matching, operations, data |
+| backup | the venue's | standby, recovery |
+
+Each machine is an outer box, its tiers dashed inside it; a line between two machines is drawn heavier, and
+each hot standby's line to the engine it stands by is dashed.
+
+```mermaid
+flowchart TD
+    participants(["participants<br/><small>order entry</small>"])
+    supervisor([supervisor])
+    subgraph machine_primary["primary<br/><small>machine</small>"]
+        subgraph machine_primary_entry["entry"]
+            subgraph gateways1["Ouch gateways<br/><small>order entry</small>"]
+                direction TB
+                gateways1_1["Ouch gateway 1"]
+                gateways1_n["Ouch gateway n"]
+            end
+            subgraph gateways2["Fix gateways<br/><small>order entry</small>"]
+                direction TB
+                gateways2_1["Fix gateway 1"]
+                gateways2_n["Fix gateway n"]
+            end
+        end
+        subgraph machine_primary_matching["matching"]
+            subgraph sequencers["sequencers<br/><small>one for each board</small>"]
+                direction TB
+                sequencera["A<br/><small>Sequencer, scheduler</small>"]
+                sequencerb["B<br/><small>Sequencer, scheduler</small>"]
+            end
+            subgraph boards["boards<br/><small>matching engines</small>"]
+                direction TB
+                boarda["Board A<br/><small>matching</small>"]
+                boardb["Board B<br/><small>matching</small>"]
+            end
+            outbound["outbound<br/><small>outbound sequencer</small>"]
+            store["store<br/><small>instrument store</small>"]
+            exchangestate["exchangestate<br/><small>exchange state</small>"]
+        end
+        subgraph machine_primary_operations["operations"]
+            operations["operations<br/><small>market operations</small>"]
+        end
+        subgraph machine_primary_data["data"]
+            totalview["totalview<br/><small>feed</small>"]
+        end
+    end
+    subgraph machine_backup["backup<br/><small>machine</small>"]
+        subgraph machine_backup_standby["standby"]
+            standbya["standbya<br/><small>hot standby</small>"]
+            standbyb["standbyb<br/><small>hot standby</small>"]
+        end
+        subgraph machine_backup_recovery["recovery"]
+            glimpse["glimpse<br/><small>replay</small>"]
+            totalviewtcp["totalviewtcp<br/><small>gateway</small>"]
+            totalviewrerequest["totalviewrerequest<br/><small>replay</small>"]
+        end
+    end
+    marketdata(["participants<br/><small>market data</small>"])
+    style machine_primary stroke:#3d4b5a,stroke-width:2px
+    style machine_primary_entry stroke-dasharray:5 5
+    style machine_primary_matching stroke-dasharray:5 5
+    style machine_primary_operations stroke-dasharray:5 5
+    style machine_primary_data stroke-dasharray:5 5
+    style machine_backup stroke:#3d4b5a,stroke-width:2px
+    style machine_backup_standby stroke-dasharray:5 5
+    style machine_backup_recovery stroke-dasharray:5 5
+    participants <-->|Orders Ouch v5.0 Tcp| gateways1
+    participants <-->|OrderEntry Fix v4.2 Tcp| gateways2
+    totalview -->|TotalView Itch v5.0.2026 Udp| marketdata
+    glimpse -->|TotalView Glimpse v5.0.2026 Tcp| marketdata
+    totalviewtcp -->|TotalView Itch v5.0.2026 Tcp| marketdata
+    totalviewrerequest -->|Mold64Rerequest Udp v1.0 Tcp| marketdata
+    supervisor <-->|Supervisor Ipc v2026 Tcp| operations
+    gateways1 -->|CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp| sequencers
+    operations -->|CompleteMarketOperationsOutboundSequencer Ipc v2026 Tcp| outbound
+    store -->|CompleteInstrumentsStoreInboundSequencer Ipc v2026 Tcp| sequencers
+    sequencera -->|CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp| boarda
+    sequencera ==>|CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp| standbya
+    sequencerb -->|CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp| boardb
+    sequencerb ==>|CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp| standbyb
+    boarda -->|CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp| outbound
+    boardb -->|CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp| outbound
+    standbya ==>|CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp| outbound
+    standbyb ==>|CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp| outbound
+    outbound -->|CompleteOutboundSequencerInboundSequencer Ipc v2026 Tcp| sequencers
+    outbound -->|CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp| gateways1
+    outbound -->|CompleteOutboundSequencerTotalViewFeed Ipc v2026 Tcp| totalview
+    totalview ==>|TotalView Itch v5.0.2026 Tcp| glimpse
+    totalview ==>|TotalView Itch v5.0.2026 Tcp| totalviewtcp
+    totalview ==>|TotalView Itch v5.0.2026 Tcp| totalviewrerequest
+    sequencers -->|CompleteInboundSequencerExchangeState Ipc v2026 Tcp| exchangestate
+    outbound -->|CompleteOutboundSequencerExchangeState Ipc v2026 Tcp| exchangestate
+    exchangestate -->|CompleteExchangeStateInboundSequencer Ipc v2026 Tcp| sequencers
+    gateways2 <-->|Orders Ouch v5.0 Tcp| gateways1
+    standbya -.->|stands by| boarda
+    standbyb -.->|stands by| boardb
+```
 
 ## Running it
 

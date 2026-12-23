@@ -31,6 +31,7 @@ digraph nasdaq {
     sequencera [label = "A\nSequencer, scheduler"];
     sequencerb [label = "B\nSequencer, scheduler"];
     store [label = "store\ninstrument store"];
+    exchangestate [label = "exchangestate\nexchange state"];
     operations [label = "operations\nmarket operations"];
     totalview [label = "totalview\nfeed"];
     glimpse [label = "glimpse\nreplay"];
@@ -92,6 +93,11 @@ digraph nasdaq {
     outbound -> totalview [label = "CompleteOutboundSequencerTotalViewFeed Ipc v2026 ring"];
     totalview -> glimpse [label = "TotalView Itch v5.0.2026 ring"];
     totalview -> totalviewtcp [label = "TotalView Itch v5.0.2026 ring"];
+    sequencera -> exchangestate [label = "CompleteInboundSequencerExchangeState Ipc v2026 ring"];
+    sequencerb -> exchangestate [label = "CompleteInboundSequencerExchangeState Ipc v2026 ring"];
+    outbound -> exchangestate [label = "CompleteOutboundSequencerExchangeState Ipc v2026 ring"];
+    exchangestate -> sequencera [label = "CompleteExchangeStateInboundSequencer Ipc v2026 ring"];
+    exchangestate -> sequencerb [label = "CompleteExchangeStateInboundSequencer Ipc v2026 ring"];
     gatewayfixmaker -> gatewayfixmakerorders [label = "Orders Ouch v5.0 Tcp", dir = both];
     gatewayfixtaker -> gatewayfixtakerorders [label = "Orders Ouch v5.0 Tcp", dir = both];
 }

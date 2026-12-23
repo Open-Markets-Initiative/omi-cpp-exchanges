@@ -44,6 +44,7 @@ Each board's sequencer is listed with it, under [Boards](#boards).
 | --- | --- |
 | [`operations/outbound/`](../documentation/components.md#outbound) | Puts every board's events in one order for the gateways and the feeds. |
 | [`operations/store/`](../documentation/components.md#store) | Tells each board the instruments it lists, as the exchange starts. |
+| [`operations/exchangestate/`](../documentation/components.md#exchangestate) | Keeps what each board carries into the next trading day, and says it back as the day starts. |
 | [`operations/control/`](../documentation/components.md#control) | Takes the supervisor's requests, and puts each in order with the orders. |
 | [`operations/totalview/`](../documentation/components.md#totalview) | Publishes the TotalView market data feed. |
 | [`operations/glimpse/`](../documentation/components.md#glimpse) | Serves a client the TotalView feed's picture as it stands. |

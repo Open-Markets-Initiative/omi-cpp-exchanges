@@ -16,14 +16,18 @@ struct elimination_reason {
         none = 'N',
         beyond_market_bound = 'B',
         price_beyond_protection = 'P',
-        expired = 'E'
+        expired = 'E',
+        withdrawn = 'W',
+        price_out_of_range = 'R'
     };
 
-    static constexpr std::array<std::pair<std::string_view, enum_type>, 4> from_string_map = {{
+    static constexpr std::array<std::pair<std::string_view, enum_type>, 6> from_string_map = {{
         {"Beyond Market Bound", enum_type::beyond_market_bound},
         {"Expired", enum_type::expired},
         {"None", enum_type::none},
-        {"Price Beyond Protection", enum_type::price_beyond_protection}
+        {"Price Beyond Protection", enum_type::price_beyond_protection},
+        {"Price Out Of Range", enum_type::price_out_of_range},
+        {"Withdrawn", enum_type::withdrawn}
     }};
 
     static constexpr std::string_view to_string(enum_type value) {
@@ -32,6 +36,8 @@ struct elimination_reason {
             case enum_type::beyond_market_bound: return "Beyond Market Bound";
             case enum_type::price_beyond_protection: return "Price Beyond Protection";
             case enum_type::expired: return "Expired";
+            case enum_type::withdrawn: return "Withdrawn";
+            case enum_type::price_out_of_range: return "Price Out Of Range";
             default: return "unknown";
         }
     }
@@ -74,7 +80,7 @@ struct elimination_reason {
         if (value.has_value())
             set(value.value());
         else
-            set(enum_type::expired);
+            set(enum_type::price_out_of_range);
     }
 
   protected:

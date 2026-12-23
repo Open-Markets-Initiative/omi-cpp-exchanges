@@ -52,7 +52,7 @@ Part: `NseIndia.NseFo.FuturesAndOptions.Complete.v20260907.Matching.Engine`
 
 Reads:
 
-- `NseIndia.NseFo.MatchingEngine.Ipc.v2026.Session`: new_order_message, replace_order_message, cancel_order_message, phase_request_message, imbalance_request_message, break_trade_message
+- `NseIndia.NseFo.MatchingEngine.Ipc.v2026.Session`: new_order_message, replace_order_message, cancel_order_message, phase_request_message, imbalance_request_message, break_trade_message, withdraw_orders_message, market_state_decision_message
 
 Writes:
 
@@ -64,34 +64,35 @@ In [`system/boards/engine/`](../system/boards/engine) and [`distributed/boards/e
 
 ### [`sequencer`](../system/operations/sequencer)
 
-The sequencer in front of the matching engine: everything bound for the engine - every NNF gateway's orders, modifications and cancels, the trading day's phase and imbalance requests, and the trades market operations cancels - put in one order, each message stamped with its place in that order and the time it was put there, journaled, and handed on.
+The sequencer in front of the matching engine: everything bound for the engine - every NNF gateway's orders, modifications and cancels, the trading day's phase and imbalance requests and its decisions on suspensions, and the trades market operations cancels - put in one order, each message stamped with its place in that order and the time it was put there, journaled, and handed on.
 
 Part: `NseIndia.NseFo.FuturesAndOptions.Complete.v20260907.Inbound.Sequencer`
 
 Reads:
 
-- `NseIndia.NseFo.MatchingEngine.Ipc.v2026.Session`: new_order_message, replace_order_message, cancel_order_message, phase_request_message, imbalance_request_message, break_trade_message
+- `NseIndia.NseFo.MatchingEngine.Ipc.v2026.Session`: new_order_message, replace_order_message, cancel_order_message, phase_request_message, imbalance_request_message, break_trade_message, withdraw_orders_message, market_state_decision_message
 
 Writes:
 
-- `NseIndia.NseFo.MatchingEngine.Ipc.v2026.Session`: new_order_message, replace_order_message, cancel_order_message, phase_request_message, imbalance_request_message, break_trade_message
+- `NseIndia.NseFo.MatchingEngine.Ipc.v2026.Session`: new_order_message, replace_order_message, cancel_order_message, phase_request_message, imbalance_request_message, break_trade_message, withdraw_orders_message, market_state_decision_message
 
 In [`system/operations/sequencer/`](../system/operations/sequencer) and [`distributed/operations/sequencer/`](../distributed/operations/sequencer), on machine `matching`.
 
 ### [`control`](../system/operations/control)
 
-The venue's market operations: it takes what the venue's supervisor asks - a trade cancelled - and puts each request in order with the orders bound for the engine, answering the supervisor whether it did.
+The venue's market operations: it takes what the venue's supervisor asks - a trade cancelled - and puts each request in order with the orders bound for the engine, answering the supervisor whether it did. A suspension of a contract or its revocation it asks the trading day, which decides it, and answers the supervisor with the decision.
 
 Part: `NseIndia.NseFo.FuturesAndOptions.Complete.v20260907.Market.Operations`
 
 Reads:
 
-- `NseIndia.NseFo.Supervisor.Ipc.v2026`: break_trade_message
+- `NseIndia.NseFo.Supervisor.Ipc.v2026`: break_trade_message, market_state_message, withdraw_orders_message
+- `NseIndia.NseFo.MatchingEngine.Ipc.v2026.Session`: market_state_decision_message
 
 Writes:
 
-- `NseIndia.NseFo.MatchingEngine.Ipc.v2026.Session`: break_trade_message
-- `NseIndia.NseFo.Supervisor.Ipc.v2026`: asked_message, refused_message
+- `NseIndia.NseFo.MatchingEngine.Ipc.v2026.Session`: break_trade_message, market_state_request_message, withdraw_orders_message
+- `NseIndia.NseFo.Supervisor.Ipc.v2026`: decided_message, asked_message, refused_message
 
 In [`system/operations/control/`](../system/operations/control) and [`distributed/operations/control/`](../distributed/operations/control), on machine `operations`.
 

@@ -2,6 +2,7 @@
 
 #include "MatchingEngine.hpp"
 #include "TradingPhases.hpp"
+#include "OrderbookHaltsComponent.hpp"
 #include "protocols/ipc/IpcBus.hpp"
 
 #include <array>
@@ -13,6 +14,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace sim::components {
 
@@ -84,6 +86,8 @@ class Engine {
             books_[3].daily(10);
             books_[4].daily(10);
             books_[5].daily(10);
+            books_[2].closing(3);
+            books_[3].closing(3);
             books_[0].lotted(matching::Ticks{ { { 0, 30 } } });
             books_[1].lotted(matching::Ticks{ { { 0, 65 } } });
             books_[2].lotted(matching::Ticks{ { { 0, 50 } } });
@@ -174,6 +178,7 @@ class Engine {
                           case matching::Reason::Distance: sim::emit_refused(self->emit_, order, sim::Refusal::Distance, Traded[book]); return;
                           case matching::Reason::Reached: sim::emit_refused(self->emit_, order, sim::Refusal::Reached, Traded[book]); return;
                           case matching::Reason::Untraded: sim::emit_refused(self->emit_, order, sim::Refusal::Untraded, Traded[book]); return;
+                          case matching::Reason::Halt: sim::emit_refused(self->emit_, order, sim::Refusal::Halt, Traded[book]); return;
                           case matching::Reason::Locked: sim::emit_refused(self->emit_, order, sim::Refusal::Locked, Traded[book]); return;
                       }
                   }
@@ -243,9 +248,43 @@ class Engine {
         bool entryclose() { bool moved = false; for (auto& day : days_) moved = day.entryclose() || moved; return moved; }
         bool ordermatching() { bool moved = false; for (auto& day : days_) moved = day.ordermatching() || moved; return moved; }
         bool open() { bool moved = false; for (auto& day : days_) moved = day.open() || moved; return moved; }
+        bool lasthalfhour() { bool moved = false; for (auto& day : days_) moved = day.lasthalfhour() || moved; return moved; }
+        bool closingrangehalfhour() { bool moved = false; for (auto& day : days_) moved = day.closingrangehalfhour() || moved; return moved; }
+        bool closingrangewindow() { bool moved = false; for (auto& day : days_) moved = day.closingrangewindow() || moved; return moved; }
+        bool closingrange() { bool moved = false; for (auto& day : days_) moved = day.closingrange() || moved; return moved; }
         bool close() { bool moved = false; for (auto& day : days_) moved = day.close() || moved; return moved; }
         void indicate() { for (auto& day : days_) day.indicate(); }
         void at(std::int64_t now) { for (auto& day : days_) day.at(now); }
+
+        // A book's day stopped or resumed for a reason outside its phases, by its place in the venue's order.
+        bool stop_trading(std::size_t book) { return book < days_.size() && stopped(days_[book], true); }
+        bool resume_trading(std::size_t book) { return book < days_.size() && stopped(days_[book], false); }
+
+        bool decided(const sim::ipc_ns::market_state_decision_message& decision, std::int32_t named, std::string_view symbol, bool security) {
+            static constexpr std::array<std::string_view, Traded.size()> symbols{ { "BANKNIFTY26DEC", "NIFTY26DEC", "MARUTI26DEC", "SUZLON26DEC", "BANKNIFTY27JAN", "NIFTY27JAN" } };   // each book's, as its listing declares it
+            bool answered = true;
+            for (std::size_t book = 0; book < Traded.size(); ++book) {
+                if (security ? symbols[book] != symbol : Traded[book] != named) continue;
+                const bool was = halts_.find({ static_cast<std::uint64_t>(book) }) != nullptr;
+                if (!halts_.on(decision, static_cast<std::uint64_t>(book))) {
+                    std::printf("HALT REFUSED: the halts of orderbook %lld do not answer the decision\n", static_cast<long long>(Traded[book]));
+                    answered = false;
+                    continue;
+                }
+                const bool now = halts_.find({ static_cast<std::uint64_t>(book) }) != nullptr;
+                if (!was && now) stop_trading(book);
+                if (was && !now) resume_trading(book);
+            }
+            return answered;
+        }
+
+    private:
+        static bool stopped(Day& day, bool stop) {
+            if constexpr (requires { day.stop_trading(); day.resume_trading(); }) { return stop ? day.stop_trading() : day.resume_trading(); }
+            else { (void)day; (void)stop; return false; }
+        }
+
+    public:
 
         Day& operator[](std::size_t at) { return days_[at]; }
 
@@ -266,6 +305,7 @@ class Engine {
         }
 
         std::array<Day, Traded.size()> days_;
+                  sim::engine::orderbookhalts::Instances halts_;   // each book's open halts, by its place in the venue's order
     };
 
 public:
@@ -287,7 +327,7 @@ public:
     // thread to back off.
     template <typename Inbound>
     bool step(Inbound& inbound) {
-        return inbound.read([this](std::string_view message) { emit_.time = sim::time_of(message); server_.on_message(message); if (const auto asked = server_.break_asked()) broke(asked->first, asked->second); });
+        return inbound.read([this](std::string_view message) { emit_.time = sim::time_of(message); server_.on_message(message); if (const auto asked = server_.break_asked()) broke(asked->first, asked->second); if (const auto asked = server_.withdraw_asked()) withdraw(asked->order, asked->instrument); });
     }
 
     // A book, for a test that puts an order in without going through a link: the venue's first
@@ -303,6 +343,7 @@ public:
     template <typename Settings>
     void rule(const Settings& c) {
         for (std::size_t at = 0; at < Traded.size(); ++at) books_[at].band_times(static_cast<std::int64_t>(c.price_band_period_seconds) * 1000000000LL, static_cast<std::int64_t>(c.price_band_stale_seconds) * 1000000000LL);   // the price band's period, and how long its reference stands with no trade, as the settings give them
+        for (std::size_t at = 0; at < Traded.size(); ++at) books_[at].flex_times(static_cast<std::int64_t>(c.band_flexing_first_cooling_seconds) * 1000000000LL, static_cast<std::int64_t>(c.band_flexing_first_late_cooling_seconds) * 1000000000LL, static_cast<std::int64_t>(c.band_flexing_second_cooling_seconds) * 1000000000LL, static_cast<std::int64_t>(c.band_flexing_later_cooling_seconds) * 1000000000LL);   // the flexing's cooling offs, as the settings give them
     }
 
 private:
@@ -347,6 +388,25 @@ private:
     }
 
     std::unordered_map<std::uint64_t, Made> made_;
+
+    // An exchange's own withdrawal, as its supervisor asked: every order a book holds - resting, or held for an auction
+    // - that the order, the orderbook and the firm it names each match, none where 0 or blank, canceled and told so,
+    // Withdrawn, whatever the phase. One matching nothing says nothing. The books are left as they stand otherwise.
+    void withdraw(std::uint64_t order, std::int32_t instrument) {
+        std::size_t withdrawn = 0;
+        for (std::size_t book = 0; book < 6; ++book) {
+            if (instrument != 0 && Traded[book] != instrument) continue;
+            std::vector<std::uint64_t> found;
+            books_[book].each([&](const matching::Order& held, char) {
+                if ((order == 0 || held.id == order)) found.push_back(held.id);
+            });
+            for (const std::uint64_t id : found) {
+                if (books_[book].on_cancel(id, matching::Elimination::Withdrawn)) ++withdrawn;
+            }
+        }
+        std::printf("WITHDRAW order=%llu instrument=%lld: %zu withdrawn\n", static_cast<unsigned long long>(order), static_cast<long long>(instrument), withdrawn);
+    }
+
 
     // What the engine says, stamped with the time its sequencer put the message it answers in
     // order rather than the time it says it, and handed on to where `emit` writes: the day its

@@ -1,5 +1,4 @@
-// The exchange tests of fix_trade_broken_filled, fix_trade_broken_partially_filled, fix_order_rejected, fix_replace_refused, fix_cancel_order, fix_new_order, as Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

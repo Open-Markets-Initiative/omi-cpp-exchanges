@@ -1,5 +1,4 @@
-// The exchange tests of fix_invalid_clordid_text, fix_invalid_account, fix_cancel_unmatched, fix_cancel_order, fix_replace_market_refused, fix_risk_share_size, fix_risk_notional, fix_risk_share_size_replace, fix_arc_gross_notional, fix_arc_net_notional, fix_cancel_on_disconnect_all, fix_rejected_busy, as Iex.IexEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Iex.IexEquities.Equities.Complete.Fix.Gateway.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

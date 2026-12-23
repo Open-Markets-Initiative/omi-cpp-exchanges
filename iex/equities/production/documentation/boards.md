@@ -27,6 +27,10 @@ What each phase takes of an order, as the chart answers it:
 | OperationallyHalted | refused | refused | taken |
 | Halted | refused | refused | taken |
 | HaltAccepting | taken or refused, by condition | taken | taken |
+| PreOpenHalted | refused | refused | taken |
+| ClosingHalted | refused | refused | taken |
+| ClosingHaltAccepting | taken or refused, by condition | taken | taken |
+| PostMarketHalted | refused | refused | taken |
 | Paused | taken or refused, by condition | taken | taken |
 | ClosingAuction | taken or refused, by condition | taken | taken |
 | ClosingLockOut | taken or refused, by condition | taken | taken |
@@ -52,4 +56,7 @@ What each phase takes of an order, as the chart answers it:
 | Continuous | taken or refused, by condition | taken | taken |
 | OperationallyHalted | refused | refused | taken |
 | Halted | refused | refused | taken |
+| PreOpenHalted | refused | refused | taken |
+| OpeningDeferred | refused | refused | taken |
+| PostMarketHalted | refused | refused | taken |
 | PostMarket | taken or refused, by condition | taken or refused, by condition | taken |

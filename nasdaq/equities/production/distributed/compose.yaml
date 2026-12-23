@@ -177,6 +177,15 @@ services:
         labels:
             nasdaq.tier: "matching"
 
+    # The exchange state: what each trading day leaves for the next - its open good-till orders, each book's
+    # close and whose each order is - kept in a directory of its own, and said back to each engine's
+    # sequencer as the next day starts. It serves no one outside.
+    exchangestate:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_exchangestate"]
+        labels:
+            nasdaq.tier: "matching"
+
     # The hot standby of boarda: the same engine on the same sequenced stream, on a machine of its
     # own; the outbound sequencer passes on its outputs only once an operator switches it in.
     standbya:
@@ -202,7 +211,7 @@ services:
             nasdaq.tier: "operations"
 
     # The TotalView feed: engine events through its transforms and out as multicast on
-    # 233.54.12.112:26479, which a bridged network does not carry between hosts — a client
+    # line A 233.54.12.112:26479 and line B 233.49.196.112:26480, which a bridged network does not carry between hosts — a client
     # elsewhere takes the stream off the recovery tier instead.
     totalview:
         <<: *component
@@ -229,6 +238,16 @@ services:
             nasdaq.tier: "recovery"
         ports:
             - "18103:18103"   # TotalViewTcp, over Tcp
+
+    # Recovery: the retransmission of TotalView. A client that has missed something asks
+    # here rather than asking the component that was busy losing it.
+    totalviewrerequest:
+        <<: *component
+        entrypoint: ["./nasdaq_distributed_totalviewrerequest"]
+        labels:
+            nasdaq.tier: "recovery"
+        ports:
+            - "18105:18105/udp"   # TotalViewRerequest, over Udp
 
     # A trader of the venue's own: MakerBasic, a makerbasic. It reaches the gateway over a link
     # like any other component, rather than dialling order entry as an outside firm would.

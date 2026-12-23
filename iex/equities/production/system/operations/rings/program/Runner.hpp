@@ -54,6 +54,12 @@ struct Runner {
         else        sim::MessageRing::discard("tops -> topsgapfill");
         if (create) sim::MessageRing::create("deepplus -> deepplusgapfill");
         else        sim::MessageRing::discard("deepplus -> deepplusgapfill");
+        if (create) sim::IpcRing::create("sequencer -> exchangestate");
+        else        sim::IpcRing::discard("sequencer -> exchangestate");
+        if (create) sim::IpcRing::create("engine -> exchangestate");
+        else        sim::IpcRing::discard("engine -> exchangestate");
+        if (create) sim::IpcRing::create("exchangestate -> sequencer");
+        else        sim::IpcRing::discard("exchangestate -> sequencer");
         if (create) sim::MessageRing::create("gatewaymakerbasic -> makerbasic");
         else        sim::MessageRing::discard("gatewaymakerbasic -> makerbasic");
         if (create) sim::MessageRing::create("makerbasic -> gatewaymakerbasic");
@@ -63,7 +69,7 @@ struct Runner {
         if (create) sim::MessageRing::create("takerbasic -> gatewaytakerbasic");
         else        sim::MessageRing::discard("takerbasic -> gatewaytakerbasic");
 
-        std::printf("iex-rings: %s 21 links\n", create ? "created" : "discarded");
+        std::printf("iex-rings: %s 24 links\n", create ? "created" : "discarded");
         return 0;
     }
 };

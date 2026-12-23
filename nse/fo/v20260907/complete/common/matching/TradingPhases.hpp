@@ -14,11 +14,11 @@ namespace matching {
 // The phases the chart states. The day starts in the first of them.
 enum class Phase : std::uint8_t { Closed, PreOpen, LimitOnly, EntryClosed, Matched, Open };
 // Why a phase refuses an order, where the chart says: each word its refusals give.
-enum class Reason : std::uint8_t { Ineligible, Lifetime, Disclosing, Stop, Tick, Limit, UnderLot, Lot, SelfMatch, Type, Unopened, Band, Disclosure, DisclosedUnderLot, DisclosedLot, DisclosedImmediate, TriggerTick, Trigger, Distance, Reached, Untraded, Locked };
+enum class Reason : std::uint8_t { Ineligible, Lifetime, Disclosing, Stop, Tick, Limit, UnderLot, Lot, SelfMatch, Type, Unopened, Band, Disclosure, DisclosedUnderLot, DisclosedLot, DisclosedImmediate, TriggerTick, Trigger, Distance, Reached, Untraded, Halt, Locked };
 
 // What the venue announces as its phases change. The owner publishes each
 // through every feed it serves, as that feed's own markings say it.
-enum class Announcement : std::uint8_t { PreOpenStarted, MarketOrdersRestricted, PreOpenEnded, StartOfMarketHours, EndOfMarketHours };
+enum class Announcement : std::uint8_t { PreOpenStarted, MarketOrdersRestricted, PreOpenEnded, StartOfMarketHours, EndOfMarketHours, Suspended, Trading };
 
 // The trading day. An order is given to the phase the venue is in, which
 // crosses it, takes it out of the book, or refuses it, as the chart says.
@@ -34,9 +34,29 @@ public:
     // resumed is not one that never opened.
     std::uint64_t phases() const { return phases_; }
 
+    // Is the orderbook stopped for a reason outside its phases? Its day goes on underneath: each change moves its
+    // phase and is announced, and crosses nothing.
+    bool stopped() const { return stopped_; }
+
+    // Stopped: false where it was already.
+    bool stop_trading() {
+        if (stopped_) return false;
+        stopped_ = true;
+        on_announced_(Announcement::Suspended);
+        return true;
+    }
+
+    // Resumed, as the phase it is in has it: false where it was not stopped.
+    bool resume_trading() {
+        if (!stopped_) return false;
+        stopped_ = false;
+        on_announced_(Announcement::Trading);
+        return true;
+    }
+
     // The time, in nanoseconds, as the owner hands it with each message it gives the day: what its book's price
-    // band's periods end by. The day keeps no clock of its own.
-    void at(std::int64_t now) { engine_.band_at(now); }
+    // band's periods end by, and its range's flexes are made by. The day keeps no clock of its own.
+    void at(std::int64_t now) { engine_.band_at(now); engine_.flex_at(now); }
 
     // The price an uncross is drawn towards when two prices would cross as much: the
     // orderbook's reference, which the owner sets from what the venue publishes.
@@ -47,11 +67,12 @@ public:
     void band(std::int64_t floor, std::int64_t ceiling) { floor_ = floor; ceiling_ = ceiling; }
 
     // Is an auction collecting? An owner publishes the indicative price while one is.
-    bool collecting() const { return phase_ == Phase::PreOpen || phase_ == Phase::LimitOnly; }
+    bool collecting() const { return !stopped_ && (phase_ == Phase::PreOpen || phase_ == Phase::LimitOnly); }
 
     // What the auction being collected for would cross at now, told to the owner with which
     // auction it is; nothing while none is collecting.
     void indicate() {
+        if (stopped_) return;
         switch (phase_) {
             case Phase::PreOpen: on_indicated_(Cross::Opening, engine_.indicative(reference_, floor_, ceiling_)); return;
             case Phase::LimitOnly: on_indicated_(Cross::Opening, engine_.indicative(reference_, floor_, ceiling_)); return;
@@ -60,6 +81,7 @@ public:
     }
 
     void on_new_order(Order order) {
+        if (stopped_) { on_refused_(order, Reason::Halt); return; }   // stopped for a reason outside its phases
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
             case Phase::PreOpen: if (engine_.listed(0)) { on_refused_(order, Reason::Ineligible); return; } if (order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.floor > 0) { on_refused_(order, Reason::Disclosing); return; } if (order.trigger != 0) { on_refused_(order, Reason::Stop); return; } if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if (engine_.under_lot(order.qty)) { on_refused_(order, Reason::UnderLot); return; } if (engine_.off_lot(order)) { on_refused_(order, Reason::Lot); return; } if (engine_.meets(order)) { engine_.prevent(order); return; } engine_.hold(order); return;
@@ -98,6 +120,7 @@ public:
     // and one that rests nothing is the replace with nothing left. A refusal leaves the order
     // as it rests.
     void on_replace(Order order, [[maybe_unused]] std::uint64_t replaced) {
+        if (stopped_) { on_refused_(order, Reason::Halt); return; }   // stopped for a reason outside its phases
         switch (phase_) {
             case Phase::Closed: on_refused_(order); return;
             case Phase::PreOpen: if (engine_.listed(0)) { on_refused_(order, Reason::Ineligible); return; } if (order.lifetime == matching::Lifetime::Immediate) { on_refused_(order, Reason::Lifetime); return; } if (order.floor > 0) { on_refused_(order, Reason::Disclosing); return; } if (order.trigger != 0) { on_refused_(order, Reason::Stop); return; } if (engine_.off_tick(order)) { on_refused_(order, Reason::Tick); return; } if (engine_.beyond(order)) { on_refused_(order, Reason::Limit); return; } if (engine_.under_lot(order.qty)) { on_refused_(order, Reason::UnderLot); return; } if (engine_.off_lot(order)) { on_refused_(order, Reason::Lot); return; } if (engine_.meets(order)) { on_refused_(order, Reason::SelfMatch); return; } if (order.trigger == 0 && engine_.lower(replaced, replaced, order.price, order.qty, order.floor, order)) return; if (!engine_.take_replaced(replaced)) { on_refused_(order); return; } engine_.hold(order); engine_.replaced(order); return;
@@ -134,6 +157,10 @@ public:
 
     // OrderMatching: EntryClosed to Matched
     bool ordermatching() {
+        if (stopped_ && moved(Phase::EntryClosed, Phase::Matched)) {   // stopped: announced, and no auction held
+            on_announced_(Announcement::PreOpenEnded);
+            return true;
+        }
         if (moved(Phase::EntryClosed, Phase::Matched)) {
             const Indicative uncrossed = crossed(Cross::Opening, engine_.uncross(Cross::Opening, reference_, floor_, ceiling_));
             engine_.convert_market(uncrossed.qty > 0 ? uncrossed.price : reference_);   // at the price it crossed at, or the reference where it crossed nothing
@@ -149,6 +176,44 @@ public:
         if (moved(Phase::Matched, Phase::Open)) {
             on_announced_(Announcement::StartOfMarketHours);
             engine_.band_start();   // the price band from now
+            engine_.flex_start();   // the daily price range flexed from now
+            return true;
+        }
+        return false;
+    }
+
+    // LastHalfHour: Open to Open
+    bool lasthalfhour() {
+        if (moved(Phase::Open, Phase::Open)) {
+            engine_.flex_late();   // the last half hour of trading: a flex whose conditions are met from now cools off for less
+            engine_.average_open();   // the window the next day's base is averaged over, from now
+            return true;
+        }
+        return false;
+    }
+
+    // ClosingRangeHalfHour: Open to Open
+    bool closingrangehalfhour() {
+        if (moved(Phase::Open, Phase::Open)) {
+            engine_.flex_late_closing();   // the last half hour of trading of a book handed a closing range, which ends as its range closes
+            return true;
+        }
+        return false;
+    }
+
+    // ClosingRangeWindow: Open to Open
+    bool closingrangewindow() {
+        if (moved(Phase::Open, Phase::Open)) {
+            engine_.flex_window();   // a book handed a closing range averages its fills from now
+            return true;
+        }
+        return false;
+    }
+
+    // ClosingRange: Open to Open
+    bool closingrange() {
+        if (moved(Phase::Open, Phase::Open)) {
+            engine_.flex_close();   // and holds its range about that average, flexing no more
             return true;
         }
         return false;
@@ -159,7 +224,9 @@ public:
         if (moved(Phase::Open, Phase::Closed)) {
             on_announced_(Announcement::EndOfMarketHours);
             engine_.band_stop();   // and none from now
+            engine_.flex_stop();   // and not from now
             engine_.expire(matching::Lifetime::Session, matching::Elimination::Expired);
+            reference_ = engine_.rebased_average(reference_); engine_.referenced(reference_);   // the next day's reference: the average of the window's fills by volume, else the last price traded at, else as it was
             return true;
         }
         return false;
@@ -187,6 +254,7 @@ private:
     OnCrossed     on_crossed_;
     OnIndicated   on_indicated_;
     Phase         phase_ = Phase::Closed;
+    bool          stopped_ = false;   // closed to trading for a reason outside its phases
     std::uint64_t phases_ = 0;
     std::int64_t  reference_ = 0;
     std::int64_t  floor_ = std::numeric_limits<std::int64_t>::min();

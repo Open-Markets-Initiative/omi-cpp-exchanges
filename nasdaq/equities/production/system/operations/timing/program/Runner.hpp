@@ -45,6 +45,7 @@ enum class Way { Listed, ExchangeState, Producer };
 
 inline Way way([[maybe_unused]] std::string_view message) {
     if (message[2] == sim::IpcType::Instrument) return Way::Listed;
+    if (sim::exchange_state::is_exchange_state(message)) return Way::ExchangeState;
     return Way::Producer;
 }
 
@@ -148,6 +149,7 @@ struct Runner {
 
         Offers offers{ messages, now() + 1'000'000, options.gap };
         Offered listed{ offers, Way::Listed };
+        Offered exchange_state{ offers, Way::ExchangeState };
         Offered producer1{ offers, Way::Producer };
         Offered producer2{ offers, Way::Producer };
         Offered producer3{ offers, Way::Producer };
@@ -158,7 +160,7 @@ struct Runner {
         Offered producer8{ offers, Way::Producer };
         Offered producer9{ offers, Way::Producer };
         while (now() < offers.start) {}
-        while (handed < messages.size()) sequencer.step(listed, producer1, producer2, producer3, producer4, producer5, producer6, producer7, producer8, producer9);
+        while (handed < messages.size()) sequencer.step(listed, exchange_state, producer1, producer2, producer3, producer4, producer5, producer6, producer7, producer8, producer9);
         engine_thread.join();
         sim::IpcRing::discard(name);
 

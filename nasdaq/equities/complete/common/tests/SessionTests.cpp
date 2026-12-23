@@ -33,7 +33,6 @@
 
 // The session tests of Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery, as Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery.Session.Verification publishes them: each a test of a rule
 // Nasdaq.SoupBinTcp states, run against the venue's Glimpse with the test as its client.
-// Compiled against Nasdaq.NsmEquities.TotalView.Glimpse.v5.0.2026 (sha256:defeceaf), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
 namespace glimpse_session {
 
 namespace protocol = ::nasdaq::nsmequities::totalview::glimpse::v5_0_2026;
@@ -299,7 +298,6 @@ BOOST_AUTO_TEST_CASE(glimpse_session_Debug_DebugBeforeALoginIsUnanswered) {
 
 // The session tests of Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery, as Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery.Session.Verification publishes them: each a test of a rule
 // Nasdaq.SoupBinTcp states, run against the venue's TotalViewTcp with the test as its client.
-// Compiled against Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:e00af4a6), Nasdaq.SoupBinTcp (sha256:c1ade7ed).
 namespace totalviewtcp_session {
 
 namespace protocol = ::nasdaq::nsmequities::totalview::itch::v5_0_2026;
@@ -710,7 +708,6 @@ BOOST_AUTO_TEST_CASE(Debug_DebugPacketIsHeard) {
 
 // The session tests of Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Session.Verification publishes them: each a test of a rule
 // Nasdaq.NsmEquities.Fix states, run against the venue's Fix gateway with the test as its client.
-// Compiled against Nasdaq.NsmEquities.OrderEntry.Fix.v4.2 (sha256:a1b76ee9), Nasdaq.NsmEquities.Fix (sha256:7ac606b9).
 namespace fix_session {
 
 namespace protocol = ::nsmequities::order_entry;

@@ -296,7 +296,16 @@ the simulator's judgement or not built.
 - Judgement: A FIX replace that only lowers an order's quantity restates no marking, so the order keeps its own.
 - Judgement: A sell re-marked a short sale that stands does not follow the bid down: the test reprices "down to the order's original limit price", and it stands at its own limit, as a short sale entered at or above its Permitted Price does; nor, unseen, does it rise with the bid, being no short sale "at the time of receipt".
 - Not built: A short sale the test repriced, re-marked a sell and then a short sale again, has lost the limit it was entered at and stays where it stands. An order in the Extended Trading Close or a Midpoint Extended Life Order keeps the marking it was entered with.
-- Not built: The test's carrying into the following day; Rule 4763(e)(2)'s conversion of an opening or closing short sale to a Mid-Point Peg where the spread is $0.01 and no non-displayed order is locked by a Post-Only Order: it is repriced as any other.
+- Not built: Rule 4763(e)(2)'s conversion of an opening or closing short sale to a Mid-Point Peg where the spread is $0.01 and no non-displayed order is locked by a Post-Only Order: it is repriced as any other.
+
+**ShortSaleTestNextDay** - Rule 201(b)(1)(ii) of Regulation SHO; Nasdaq Equity 4, Rule 4763; Nasdaq TotalView-ITCH 5.0, Reg SHO Short Sale Price Test Restricted Indicator (Reg SHO Action)
+
+- The venue: The test applies "for the remainder of the day and the following day" (Rule 201(b)(1)(ii) of Regulation SHO).
+- The venue: Reg SHO Action "2": "Reg SHO Short Sale Price Test Restriction remains in effect" (TotalView-ITCH 5.0).
+- The engine: A security the engine put under the test during the day is said to the Exchange State as the engine's system hours end (End of System Hours); as the next trading day starts the Exchange State says it back through the engine's sequencer, and as that day's messages start (Start of Messages) the engine puts it under the test again, for the whole day, said in a Price Test whose reason is Continued, which TotalView publishes as a Reg SHO Restriction of action 2. A security the day started under the test is said nothing more.
+- Judgement: The start of day spin says each security's declared listing value, as before; one carried in from the day before is said after it, as action 2. Nasdaq's feed says action 2 in the spin itself.
+- Judgement: Nasdaq states no trading calendar here: the trading day before is the newest day the Exchange State keeps before the one served, the simulator's last run day.
+- Not built: A security carried in and triggered again on its continued day has its test extended through the day after: the engine keeps only the securities it triggered today.
 
 **PriceBand** - Nasdaq Equity 4, Rule 4120(a)(11)(ii)(d)-(e); the Plan to Address Extraordinary Market Volatility (20th Amendment), Sections V(A)-(B), pp. 8-10, and Appendix A, pp. 17-18 (OmiDocuments LuldPlan/Plan); the Annual Report for 2025 of the Operating Committee of the Plan (submitted 2026-05-05, luldplan.com), p. 4
 

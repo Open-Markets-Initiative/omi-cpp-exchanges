@@ -1,0 +1,9 @@
+#pragma once
+
+#include "internal/matchingengine-ipc/v2026/cache/Required.hpp"
+
+namespace lseg::lse::basicmatchingengine::ipc::v2026 {
+
+using ::lseg::lse::matchingengine::ipc::v2026::required;
+
+}

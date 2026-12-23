@@ -44,7 +44,7 @@ inline constexpr std::size_t ipc_slot_bytes = 3 + std::max({
 // answers the gateway, and a trader and its gateway answer each other. Bounded links in a cycle can each be full at once,
 // every writer waiting on the next, and then nothing moves again; so a component waiting to write goes on taking what
 // these bring it (write_blocking), and only these - a link outside every cycle still slows its writer down.
-inline constexpr std::array<std::string_view, 11> cycled_links{ "gateway -> sequencer", "gatewaynnfdirect -> sequencer", "sequencer -> engine", "engine -> gateway", "engine -> gatewaynnfdirect", "gateway -> makerbasic", "makerbasic -> gateway", "gateway -> takerbasic", "takerbasic -> gateway", "gatewaynnfdirect -> directmaker", "directmaker -> gatewaynnfdirect" };
+inline constexpr std::array<std::string_view, 13> cycled_links{ "gateway -> sequencer", "gatewaynnfdirect -> sequencer", "operations -> scheduler", "scheduler -> operations", "sequencer -> engine", "engine -> gateway", "engine -> gatewaynnfdirect", "gateway -> makerbasic", "makerbasic -> gateway", "gateway -> takerbasic", "takerbasic -> gateway", "gatewaynnfdirect -> directmaker", "directmaker -> gatewaynnfdirect" };
 
 inline bool in_cycle(const std::string_view link) {
     return std::find(cycled_links.begin(), cycled_links.end(), link) != cycled_links.end();

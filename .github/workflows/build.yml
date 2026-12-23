@@ -17,6 +17,48 @@ jobs:
       - name: Install Dependencies
         run: sudo apt-get install -y cmake g++ libboost-all-dev tzdata
 
+      - name: Configure Cme Globex Complete Simulator
+        run: cmake -S cme/globex/20261101/complete -B build/cme/globex/20261101/complete -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Cme Globex Complete Simulator
+        run: cmake --build build/cme/globex/20261101/complete --parallel $(nproc)
+
+      - name: Test Cme Globex Complete Simulator
+        run: ./build/cme/globex/20261101/complete/simulator_tests
+
+      - name: Run Cme Globex Complete Simulator
+        working-directory: cme/globex/20261101/complete
+        run: ../../../../build/cme/globex/20261101/complete/cme_simulator
+
+      - name: Verify Cme Globex Complete Components (system)
+        working-directory: cme/globex/20261101/complete/system
+        run: bash verify.sh ../../../../../build/cme/globex/20261101/complete 8
+
+      - name: Verify Cme Globex Complete Components (distributed)
+        working-directory: cme/globex/20261101/complete/distributed
+        run: bash verify.sh ../../../../../build/cme/globex/20261101/complete 8
+
+      - name: Configure Cme Globex Open Simulator
+        run: cmake -S cme/globex/20261101/open -B build/cme/globex/20261101/open -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Cme Globex Open Simulator
+        run: cmake --build build/cme/globex/20261101/open --parallel $(nproc)
+
+      - name: Test Cme Globex Open Simulator
+        run: ./build/cme/globex/20261101/open/simulator_tests
+
+      - name: Run Cme Globex Open Simulator
+        working-directory: cme/globex/20261101/open
+        run: ../../../../build/cme/globex/20261101/open/cme_simulator
+
+      - name: Verify Cme Globex Open Components (system)
+        working-directory: cme/globex/20261101/open/system
+        run: bash verify.sh ../../../../../build/cme/globex/20261101/open 8
+
+      - name: Verify Cme Globex Open Components (distributed)
+        working-directory: cme/globex/20261101/open/distributed
+        run: bash verify.sh ../../../../../build/cme/globex/20261101/open 8
+
       - name: Configure Investors Exchange Equities Basic Simulator
         run: cmake -S iex/equities/basic -B build/iex/equities/basic -DCMAKE_BUILD_TYPE=Release
 
@@ -125,6 +167,73 @@ jobs:
         env:
           IEX_SIMULATOR: ../../../build/iex/equities/production/iex_simulator
         run: python3 common/tests/Connections.py
+
+      - name: Configure IEX Options Basic Simulator
+        run: cmake -S iex/options/basic -B build/iex/options/basic -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build IEX Options Basic Simulator
+        run: cmake --build build/iex/options/basic --parallel $(nproc)
+
+      - name: Test IEX Options Basic Simulator
+        run: ./build/iex/options/basic/simulator_tests
+
+      - name: Run IEX Options Basic Simulator
+        working-directory: iex/options/basic
+        run: ../../../build/iex/options/basic/iex_simulator
+
+      - name: Test IEX Options Basic Connections
+        working-directory: iex/options/basic
+        env:
+          IEX_SIMULATOR: ../../../build/iex/options/basic/iex_simulator
+        run: python3 common/tests/Connections.py
+
+      - name: Configure London Stock Exchange Basic Simulator
+        run: cmake -S lseg/lse/v20260727/basic -B build/lseg/lse/v20260727/basic -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build London Stock Exchange Basic Simulator
+        run: cmake --build build/lseg/lse/v20260727/basic --parallel $(nproc)
+
+      - name: Test London Stock Exchange Basic Simulator
+        run: ./build/lseg/lse/v20260727/basic/simulator_tests
+
+      - name: Test London Stock Exchange Basic Exchange
+        run: ./build/lseg/lse/v20260727/basic/exchange_tests
+
+      - name: Run London Stock Exchange Basic Simulator
+        working-directory: lseg/lse/v20260727/basic
+        run: ../../../../build/lseg/lse/v20260727/basic/lseg_simulator
+
+      - name: Verify London Stock Exchange Basic Components (system)
+        working-directory: lseg/lse/v20260727/basic/system
+        run: bash verify.sh ../../../../../build/lseg/lse/v20260727/basic 8
+
+      - name: Verify London Stock Exchange Basic Components (distributed)
+        working-directory: lseg/lse/v20260727/basic/distributed
+        run: bash verify.sh ../../../../../build/lseg/lse/v20260727/basic 8
+
+      - name: Configure London Stock Exchange Open Simulator
+        run: cmake -S lseg/lse/v20260727/open -B build/lseg/lse/v20260727/open -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build London Stock Exchange Open Simulator
+        run: cmake --build build/lseg/lse/v20260727/open --parallel $(nproc)
+
+      - name: Test London Stock Exchange Open Simulator
+        run: ./build/lseg/lse/v20260727/open/simulator_tests
+
+      - name: Test London Stock Exchange Open Exchange
+        run: ./build/lseg/lse/v20260727/open/exchange_tests
+
+      - name: Run London Stock Exchange Open Simulator
+        working-directory: lseg/lse/v20260727/open
+        run: ../../../../build/lseg/lse/v20260727/open/lseg_simulator
+
+      - name: Verify London Stock Exchange Open Components (system)
+        working-directory: lseg/lse/v20260727/open/system
+        run: bash verify.sh ../../../../../build/lseg/lse/v20260727/open 8
+
+      - name: Verify London Stock Exchange Open Components (distributed)
+        working-directory: lseg/lse/v20260727/open/distributed
+        run: bash verify.sh ../../../../../build/lseg/lse/v20260727/open 8
 
       - name: Configure Nasdaq Stock Market Basic Simulator
         run: cmake -S nasdaq/equities/basic -B build/nasdaq/equities/basic -DCMAKE_BUILD_TYPE=Release
@@ -277,6 +386,27 @@ jobs:
       - name: Verify Nse Futures and Options Components (distributed)
         working-directory: nse/fo/v20260907/open/distributed
         run: bash verify.sh ../../../../../build/nse/fo/v20260907/open 8
+
+      - name: Configure Nse Futures and Options Production Simulator
+        run: cmake -S nse/fo/v20260907/production -B build/nse/fo/v20260907/production -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Nse Futures and Options Production Simulator
+        run: cmake --build build/nse/fo/v20260907/production --parallel $(nproc)
+
+      - name: Test Nse Futures and Options Production Simulator
+        run: ./build/nse/fo/v20260907/production/simulator_tests
+
+      - name: Run Nse Futures and Options Production Simulator
+        working-directory: nse/fo/v20260907/production
+        run: ../../../../build/nse/fo/v20260907/production/nse_simulator
+
+      - name: Verify Nse Futures and Options Production Components (system)
+        working-directory: nse/fo/v20260907/production/system
+        run: bash verify.sh ../../../../../build/nse/fo/v20260907/production 8
+
+      - name: Verify Nse Futures and Options Production Components (distributed)
+        working-directory: nse/fo/v20260907/production/distributed
+        run: bash verify.sh ../../../../../build/nse/fo/v20260907/production 8
 
       - name: Configure Odx Equities Complete Simulator
         run: cmake -S odx/equities/complete -B build/odx/equities/complete -DCMAKE_BUILD_TYPE=Release

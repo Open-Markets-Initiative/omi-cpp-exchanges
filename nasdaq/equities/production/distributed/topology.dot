@@ -15,51 +15,65 @@ digraph nasdaq {
     supervisor [label = "supervisor", shape = note, fillcolor = "#fdf6e3"];
 
     // The components, each its own process in the separated versions and its own thread in the single binary.
-    subgraph cluster_entry {
-        label = "entry";
-        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        gatewaymakerbasic [label = "gatewaymakerbasic\norder entry"];
-        gatewaytakerbasic [label = "gatewaytakerbasic\norder entry"];
-        gatewayreplay [label = "gatewayreplay\norder entry"];
-        gatewayrequests [label = "gatewayrequests\norder entry"];
-        gatewaymakersecond [label = "gatewaymakersecond\norder entry"];
-        gatewaytakersecond [label = "gatewaytakersecond\norder entry"];
-        gatewayfixmaker [label = "gatewayfixmaker\norder router"];
-        gatewayfixtaker [label = "gatewayfixtaker\norder router"];
-        gatewayfixmakerorders [label = "gatewayfixmakerorders\norder entry"];
-        gatewayfixtakerorders [label = "gatewayfixtakerorders\norder entry"];
+
+    // A machine: what fails together as a whole. Its tiers, dashed, fail together inside it.
+    subgraph cluster_machine_primary {
+        label = "primary\nmachine";
+        style = "rounded"; color = "#3d4b5a"; penwidth = 2; fontsize = 11;
+        subgraph cluster_entry {
+            label = "entry";
+            style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+            gatewaymakerbasic [label = "gatewaymakerbasic\norder entry"];
+            gatewaytakerbasic [label = "gatewaytakerbasic\norder entry"];
+            gatewayreplay [label = "gatewayreplay\norder entry"];
+            gatewayrequests [label = "gatewayrequests\norder entry"];
+            gatewaymakersecond [label = "gatewaymakersecond\norder entry"];
+            gatewaytakersecond [label = "gatewaytakersecond\norder entry"];
+            gatewayfixmaker [label = "gatewayfixmaker\norder router"];
+            gatewayfixtaker [label = "gatewayfixtaker\norder router"];
+            gatewayfixmakerorders [label = "gatewayfixmakerorders\norder entry"];
+            gatewayfixtakerorders [label = "gatewayfixtakerorders\norder entry"];
+        }
+        subgraph cluster_matching {
+            label = "matching";
+            style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+            boarda [label = "Board A\nmatching"];
+            boardb [label = "Board B\nmatching"];
+            outbound [label = "outbound\noutbound sequencer"];
+            sequencera [label = "A\nSequencer, scheduler"];
+            sequencerb [label = "B\nSequencer, scheduler"];
+            store [label = "store\ninstrument store"];
+            exchangestate [label = "exchangestate\nexchange state"];
+        }
+        subgraph cluster_operations {
+            label = "operations";
+            style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+            operations [label = "operations\nmarket operations"];
+        }
+        subgraph cluster_data {
+            label = "data";
+            style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+            totalview [label = "totalview\nfeed"];
+        }
     }
-    subgraph cluster_matching {
-        label = "matching";
-        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        boarda [label = "Board A\nmatching"];
-        boardb [label = "Board B\nmatching"];
-        outbound [label = "outbound\noutbound sequencer"];
-        sequencera [label = "A\nSequencer, scheduler"];
-        sequencerb [label = "B\nSequencer, scheduler"];
-        store [label = "store\ninstrument store"];
-    }
-    subgraph cluster_standby {
-        label = "standby";
-        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        standbya [label = "standbya\nfeed"];
-        standbyb [label = "standbyb\nfeed"];
-    }
-    subgraph cluster_operations {
-        label = "operations";
-        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        operations [label = "operations\nmarket operations"];
-    }
-    subgraph cluster_data {
-        label = "data";
-        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        totalview [label = "totalview\nfeed"];
-    }
-    subgraph cluster_recovery {
-        label = "recovery";
-        style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
-        glimpse [label = "glimpse\nreplay"];
-        totalviewtcp [label = "totalviewtcp\ngateway"];
+
+    // A machine: what fails together as a whole. Its tiers, dashed, fail together inside it.
+    subgraph cluster_machine_backup {
+        label = "backup\nmachine";
+        style = "rounded"; color = "#3d4b5a"; penwidth = 2; fontsize = 11;
+        subgraph cluster_standby {
+            label = "standby";
+            style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+            standbya [label = "standbya\nhot standby"];
+            standbyb [label = "standbyb\nhot standby"];
+        }
+        subgraph cluster_recovery {
+            label = "recovery";
+            style = "rounded,dashed"; color = "#9aa7b4"; fontsize = 10;
+            glimpse [label = "glimpse\nreplay"];
+            totalviewtcp [label = "totalviewtcp\ngateway"];
+            totalviewrerequest [label = "totalviewrerequest\nreplay"];
+        }
     }
 
     // The boards, one layer, whichever machines they are on.
@@ -79,9 +93,11 @@ digraph nasdaq {
     totalview -> marketdata [label = "TotalView Itch v5.0.2026 Udp"];
     glimpse -> marketdata [label = "TotalView Glimpse v5.0.2026 Tcp"];
     totalviewtcp -> marketdata [label = "TotalView Itch v5.0.2026 Tcp"];
+    totalviewrerequest -> marketdata [label = "Mold64Rerequest Udp v1.0 Tcp"];
     supervisor -> operations [label = "Supervisor Ipc v2026 Tcp", dir = both];
 
     // Between the components, each line the model it carries: a queue in one process, a ring across several, Tcp across machines.
+    // A line between two machines is drawn heavier.
     gatewaymakerbasic -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
     gatewaymakerbasic -> sequencerb [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
     gatewaytakerbasic -> sequencera [label = "CompleteOuchGatewayInboundSequencer Ipc v2026 Tcp"];
@@ -102,13 +118,13 @@ digraph nasdaq {
     store -> sequencera [label = "CompleteInstrumentsStoreInboundSequencer Ipc v2026 Tcp"];
     store -> sequencerb [label = "CompleteInstrumentsStoreInboundSequencer Ipc v2026 Tcp"];
     sequencera -> boarda [label = "CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp"];
-    sequencera -> standbya [label = "CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp"];
+    sequencera -> standbya [label = "CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp", penwidth = 2];
     sequencerb -> boardb [label = "CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp"];
-    sequencerb -> standbyb [label = "CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp"];
+    sequencerb -> standbyb [label = "CompleteInboundSequencerMatchingEngine Ipc v2026 Tcp", penwidth = 2];
     boarda -> outbound [label = "CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp"];
     boardb -> outbound [label = "CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp"];
-    standbya -> outbound [label = "CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp"];
-    standbyb -> outbound [label = "CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp"];
+    standbya -> outbound [label = "CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp", penwidth = 2];
+    standbyb -> outbound [label = "CompleteMatchingEngineOutboundSequencer Ipc v2026 Tcp", penwidth = 2];
     outbound -> sequencera [label = "CompleteOutboundSequencerInboundSequencer Ipc v2026 Tcp"];
     outbound -> sequencerb [label = "CompleteOutboundSequencerInboundSequencer Ipc v2026 Tcp"];
     outbound -> gatewaymakerbasic [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
@@ -120,8 +136,18 @@ digraph nasdaq {
     outbound -> gatewayfixmakerorders [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
     outbound -> gatewayfixtakerorders [label = "CompleteOutboundSequencerOuchGateway Ipc v2026 Tcp"];
     outbound -> totalview [label = "CompleteOutboundSequencerTotalViewFeed Ipc v2026 Tcp"];
-    totalview -> glimpse [label = "TotalView Itch v5.0.2026 Tcp"];
-    totalview -> totalviewtcp [label = "TotalView Itch v5.0.2026 Tcp"];
+    totalview -> glimpse [label = "TotalView Itch v5.0.2026 Tcp", penwidth = 2];
+    totalview -> totalviewtcp [label = "TotalView Itch v5.0.2026 Tcp", penwidth = 2];
+    totalview -> totalviewrerequest [label = "TotalView Itch v5.0.2026 Tcp", penwidth = 2];
+    sequencera -> exchangestate [label = "CompleteInboundSequencerExchangeState Ipc v2026 Tcp"];
+    sequencerb -> exchangestate [label = "CompleteInboundSequencerExchangeState Ipc v2026 Tcp"];
+    outbound -> exchangestate [label = "CompleteOutboundSequencerExchangeState Ipc v2026 Tcp"];
+    exchangestate -> sequencera [label = "CompleteExchangeStateInboundSequencer Ipc v2026 Tcp"];
+    exchangestate -> sequencerb [label = "CompleteExchangeStateInboundSequencer Ipc v2026 Tcp"];
     gatewayfixmaker -> gatewayfixmakerorders [label = "Orders Ouch v5.0 Tcp", dir = both];
     gatewayfixtaker -> gatewayfixtakerorders [label = "Orders Ouch v5.0 Tcp", dir = both];
+
+    // Each hot standby and the engine it stands by, which it survives where the two are on different machines.
+    standbya -> boarda [label = "stands by", penwidth = 2, style = dashed];
+    standbyb -> boardb [label = "stands by", penwidth = 2, style = dashed];
 }

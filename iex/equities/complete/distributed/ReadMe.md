@@ -37,6 +37,7 @@ Each component's link leads to its full description, and to what it reads and wr
 | --- | --- |
 | [`operations/sequencer/`](../documentation/components.md#sequencer) | Puts everything bound for the engine in one order. |
 | [`operations/store/`](../documentation/components.md#store) | Tells the engine the instruments it lists, as the exchange starts. |
+| [`operations/exchangestate/`](../documentation/components.md#exchangestate) | Keeps what the engine carries into the next trading day, and says it back as the day starts. |
 | [`operations/control/`](../documentation/components.md#control) | Takes the supervisor's requests, and puts each in order with the orders. |
 | [`operations/listing/`](../documentation/components.md#listing) | Says each trading action of the securities another market lists. |
 | [`operations/tops/`](../documentation/components.md#tops) | Publishes the Tops market data feed. |

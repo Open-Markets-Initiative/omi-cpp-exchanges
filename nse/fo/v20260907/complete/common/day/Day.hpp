@@ -9,14 +9,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace sim::components {
 
 // The trading day as a component: the venue's changes of phase, each asked of the engine over the
 // Ipc as a Phase Request through `emit`.
-template <typename Emit>
+template <typename Emit, typename Answer>
 class Day {
 public:
     // A change of the declared day, and the turn of the startup run it is asked for before (a turn
@@ -27,12 +29,16 @@ public:
         int         within;       // made at random within so many seconds after its time, or on time where none
     };
 
-    static constexpr std::array<Scheduled, 6> schedule{ {
+    static constexpr std::array<Scheduled, 10> schedule{ {
         Scheduled{ PhaseChange::PreOpen, 0, 0 },
         Scheduled{ PhaseChange::LimitOnly, 3, 0 },
         Scheduled{ PhaseChange::EntryClose, 5, 6 },
         Scheduled{ PhaseChange::OrderMatching, 6, 0 },
         Scheduled{ PhaseChange::Open, 7, 0 },
+        Scheduled{ PhaseChange::ClosingRangeHalfHour, 15, 0 },
+        Scheduled{ PhaseChange::ClosingRangeWindow, 16, 0 },
+        Scheduled{ PhaseChange::LastHalfHour, 17, 0 },
+        Scheduled{ PhaseChange::ClosingRange, 17, 0 },
         Scheduled{ PhaseChange::Close, 18, 0 }
     } };
 
@@ -43,11 +49,11 @@ public:
     using Offs = std::array<bool, schedule.size()>;
 
     // Each scheduled change's key in the venue's [day] settings, as the schedule a served day prints names it.
-    static constexpr std::array<std::string_view, schedule.size()> keys{ { "preopen", "limitonly", "entryclose", "ordermatching", "open", "close" } };
+    static constexpr std::array<std::string_view, schedule.size()> keys{ { "preopen", "limitonly", "entryclose", "ordermatching", "open", "closingrangehalfhour", "closingrangewindow", "lasthalfhour", "closingrange", "close" } };
 
     // For each scheduled change, the change that ends the day: the one declared last of those made in every
     // security's day. A served day does not ask for a change due at or after it.
-    static constexpr std::array<std::size_t, schedule.size()> ended_by{ { 5, 5, 5, 5, 5, 5 } };
+    static constexpr std::array<std::size_t, schedule.size()> ended_by{ { 9, 9, 9, 9, 9, 9, 9, 9, 9, 9 } };
     // The seconds after its time a change made at random is made, from the day's date and the
     // change's own time: every change due at one time is made at one time, and a venue started again
     // on the same day draws the same.
@@ -96,7 +102,7 @@ public:
         return made;
     }
 
-    explicit Day(Emit emit) : emit_(std::move(emit)) {}
+    Day(Emit emit, Answer answer) : emit_(std::move(emit)), answer_(std::move(answer)) {}
 
     // Ask the engine for a scheduled change now: the startup run, between its turns, asks for them
     // in the order they are scheduled.
@@ -122,6 +128,59 @@ public:
 
     // How many changes a served day asks for: those its settings leave on, due before the change that ends their day.
     std::size_t due() const { return ordered_; }
+
+    // A request of the market state, as market operations asks it: decided now, numbered in the venue's one order of
+    // decisions from 1. A halt of a security, or of an orderbook, the venue lists none of is refused (Unknown Security),
+    // and a lift of a halt not open (Unknown Halt). A halt made is numbered as its decision, the Halt Id its lift names;
+    // a lift ends it as it was made, of the security or the orderbook it covered. Each decision made is told every
+    // engine's sequencer, every board applying what it lists of it; made or refused, each is answered market operations.
+    void heard(std::string_view frame) {
+        const auto asked = sim::market_state_asked(frame);
+        if (!asked) return;
+        Decision decision{ ++decided_, asked->request, made, asked->action, asked->scope, asked->symbol, asked->orderbook, asked->halt, asked->reason };
+        if (asked->action == halt_action) {
+            if (!listed(asked->scope, asked->symbol, asked->orderbook)) decision.refusal = unknown_security;
+            else { decision.halt = decision.number; open_.push_back(decision); }
+        } else {
+            const auto open = std::find_if(open_.begin(), open_.end(), [&](const Decision& each) { return each.halt == asked->halt; });
+            if (asked->action != lift_action || open == open_.end()) decision.refusal = unknown_halt;
+            else { decision.scope = open->scope; decision.symbol = open->symbol; decision.orderbook = open->orderbook; open_.erase(open); }
+        }
+        decide(decision);
+    }
+
+    // A decision of its own read back from the sequenced stream, as a venue started again: counted, so its numbering carries
+    // on past it, a halt it made open again and a lift it made ending that halt. Refused decisions are told no sequencer,
+    // so they are not read back: a number a refusal had after the last decision made may be given again.
+    void recovered(std::string_view frame) {
+        const auto decision = sim::market_state_decided(frame);
+        if (!decision || decision->refusal != made) return;
+        decided_ = std::max(decided_, decision->decision);
+        if (decision->action == halt_action) {
+            open_.push_back(Decision{ decision->decision, decision->request, made, decision->action, decision->scope, decision->symbol, decision->orderbook, decision->halt, decision->reason });
+        } else {
+            open_.erase(std::remove_if(open_.begin(), open_.end(), [&](const Decision& each) { return each.halt == decision->halt; }), open_.end());
+        }
+    }
+
+    // The halts still open as the day ends, each lifted by the day and said to end with it, once. SCAFFOLDING until halts
+    // are carried to the next day: a real suspension can outlast the day ("The Exchange will lift the suspension on the
+    // trading of the issuer's listed securities after one trading day from the issuer's announcement", Procedures of
+    // Suspending the Trading of Listed Securities, Second 5).
+    void close() {
+        if (closed_) return;
+        closed_ = true;
+        while (!open_.empty()) {
+            const Decision open = open_.front();
+            open_.erase(open_.begin());
+            std::printf("DAY halt %llu ends with the day: lifted at the close (SCAFFOLDING until halts are carried to the next day)\n", static_cast<unsigned long long>(open.halt));
+            decide(Decision{ ++decided_, 0, made, lift_action, open.scope, open.symbol, open.orderbook, open.halt, open.reason });
+        }
+    }
+
+    // How many decisions it has made, and how many halts are open.
+    std::uint64_t decided() const { return decided_; }
+    std::size_t open() const { return open_.size(); }
 
     // How many of the scheduled changes it has asked for on the clock.
     std::size_t asked() const { return next_; }
@@ -188,6 +247,52 @@ private:
         std::printf("\n");
     }
     Emit                                  emit_;
+    // A decision on the market state, as it is told: its number, the request it answers (0 for one of the day's own), made
+    // or why not, and what it decides.
+    struct Decision {
+        std::uint64_t number;
+        std::uint64_t request;
+        char          refusal;
+        char          action;
+        char          scope;
+        std::string   symbol;
+        std::int32_t orderbook;
+        std::uint64_t halt;
+        char          reason;
+    };
+
+    // A decision told: every engine's sequencer hears one made, and market operations hears each it asked.
+    void decide(const Decision& decision) {
+        if (decision.refusal == made) sim::emit_market_state_decision(emit_, decision.number, decision.request, decision.refusal, decision.action, decision.scope, decision.symbol, decision.orderbook, decision.halt, decision.reason);
+        if (decision.request != 0) sim::emit_market_state_decision(answer_, decision.number, decision.request, decision.refusal, decision.action, decision.scope, decision.symbol, decision.orderbook, decision.halt, decision.reason);
+        std::printf("DAY decision %llu: %c %c %s %lld, halt %llu, %s\n", static_cast<unsigned long long>(decision.number), decision.action, decision.scope,
+                    decision.symbol.c_str(), static_cast<long long>(decision.orderbook), static_cast<unsigned long long>(decision.halt), decision.refusal == made ? "made" : "refused");
+    }
+
+    // Does the venue list what a request names: a security by its symbol, or an orderbook by its number.
+    static bool listed(char scope, std::string_view symbol, std::int32_t orderbook) {
+        if (scope == security_scope) return std::find(symbols.begin(), symbols.end(), symbol) != symbols.end();
+        if (scope == orderbook_scope) return std::find(numbers.begin(), numbers.end(), orderbook) != numbers.end();
+        return false;   // a decision on the whole market is asked by no request yet
+    }
+
+    // Each listing's symbol and number, as the venue declares them.
+    static constexpr std::array<std::string_view, 6> symbols{ { "BANKNIFTY26DEC", "NIFTY26DEC", "MARUTI26DEC", "SUZLON26DEC", "BANKNIFTY27JAN", "NIFTY27JAN" } };
+    static constexpr std::array<std::int32_t, 6> numbers{ { 78753, 78754, 78755, 78756, 78757, 78758 } };
+
+    // What a decision says, as the venue's Ipc codes it.
+    static constexpr char halt_action      = 'H';
+    static constexpr char lift_action      = 'L';
+    static constexpr char security_scope   = 'S';
+    static constexpr char orderbook_scope  = 'O';
+    static constexpr char made             = '-';
+    static constexpr char unknown_security = 'S';
+    static constexpr char unknown_halt     = 'H';
+
+    Answer              answer_;           // market operations, answered each decision on a request it asked
+    std::uint64_t       decided_ = 0;      // the number of the last decision made
+    std::vector<Decision> open_;           // the halts open, each as the decision that made it
+    bool                closed_ = false;   // have the halts open at the day's end been lifted
     Times                                 at_{};
     Offs                                  off_{};      // the changes the settings turn off for the run
     std::array<std::size_t, schedule.size()> order_{};   // the changes a served day asks for, in the order it asks for them

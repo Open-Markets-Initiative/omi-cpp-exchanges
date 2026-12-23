@@ -23,6 +23,9 @@
 #include "../types/PostOnly.hpp"
 #include "../types/TradeNow.hpp"
 #include "../types/PegFixing.hpp"
+#include "../types/MinimumMethod.hpp"
+#include "../types/MaxFloor.hpp"
+#include "../types/RandomReserve.hpp"
 
 namespace iex::iexequities::matchingengine::ipc::v2026 {
 
@@ -54,6 +57,9 @@ struct new_order_message {
     ipc_matchingengine::post_only post_only;
     ipc_matchingengine::trade_now trade_now;
     ipc_matchingengine::peg_fixing peg_fixing;
+    ipc_matchingengine::minimum_method minimum_method;
+    ipc_matchingengine::max_floor max_floor;
+    ipc_matchingengine::random_reserve random_reserve;
 
     // parse method
     static new_order_message* parse(std::byte* buffer) {
@@ -89,7 +95,10 @@ static_assert(offsetof(new_order_message, self_match_modifier) == 80, "unexpecte
 static_assert(offsetof(new_order_message, post_only) == 81, "unexpected offset of new_order_message::post_only");
 static_assert(offsetof(new_order_message, trade_now) == 82, "unexpected offset of new_order_message::trade_now");
 static_assert(offsetof(new_order_message, peg_fixing) == 83, "unexpected offset of new_order_message::peg_fixing");
-static_assert(sizeof(new_order_message) == 84, "unexpected sizeof new_order_message");
+static_assert(offsetof(new_order_message, minimum_method) == 84, "unexpected offset of new_order_message::minimum_method");
+static_assert(offsetof(new_order_message, max_floor) == 85, "unexpected offset of new_order_message::max_floor");
+static_assert(offsetof(new_order_message, random_reserve) == 89, "unexpected offset of new_order_message::random_reserve");
+static_assert(sizeof(new_order_message) == 93, "unexpected sizeof new_order_message");
 
 #pragma pack(pop)
 }

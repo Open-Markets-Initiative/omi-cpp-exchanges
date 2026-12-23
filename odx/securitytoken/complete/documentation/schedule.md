@@ -2,7 +2,7 @@
 
 ## Schedule
 
-The engine runs `Odx.OdxSecurityToken.SecurityToken.Session.TradingSession`. Each change of phase is announced on the internal messaging, and
+The engine runs `Odx.OdxSecurityToken.SecurityToken.Complete.TradingSession`. Each change of phase is announced on the internal messaging, and
 so is each cross completed, with the price it crossed at and the shares that traded there. The changes the simulator is generated with ([boards](boards.md) gives each board's chart and
 what each phase takes):
 

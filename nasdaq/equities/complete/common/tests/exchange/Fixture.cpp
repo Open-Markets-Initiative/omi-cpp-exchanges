@@ -4,16 +4,22 @@
 #include "Fixture.hpp"
 
 #include <atomic>
+#include <string>
+#include <string_view>
+#include <vector>
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <optional>
+#include <stdexcept>
+#include <type_traits>
+#include "exchange_state/ExchangeState.hpp"
 #include "engine/Engine.hpp"
 #include "run/Components.hpp"
 
-// The exchange tests of Nasdaq.NsmEquities.Equities.MatchingEngine, as Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification publishes them, run on Nasdaq.NsmEquities.Equities.Complete.Exchange: each
-// a series of messages that set the venue's state and check what it says, written from the evidence it quotes.
-// Compiled against Nasdaq.NsmEquities.Equities.MatchingEngine (sha256:fcfdf134), Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:158be80f), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:df18c429), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:b02d0d9f), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:1171042c), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:e00af4a6), NsmEquities.Ipc.Transforms (sha256:5f5f4f90), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:02d122dc), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:1af8b96e).
-// Then the tests of Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:158be80f), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:df18c429), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:b02d0d9f), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:1171042c), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:5f5f4f90), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:02d122dc), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:1af8b96e).
-// Then the tests of Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway, as Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:158be80f), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:df18c429), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:b02d0d9f), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:1171042c), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:5f5f4f90), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:02d122dc), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.OrderEntry.Fix.v4.2 (sha256:a1b76ee9).
-// Then the tests of Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed, as Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed.Exchange.Verification publishes them, compiled against Nasdaq.NsmEquities.CompleteMatchingEngine.Ipc.v2026 (sha256:158be80f), Nasdaq.NsmEquities.Equities.Complete.Exchange (sha256:df18c429), Nasdaq.NsmEquities.Equities.Complete.Instruments.Store (sha256:fa1dacf5), Nasdaq.NsmEquities.Equities.Complete.Matching.Engine (sha256:9a71253c), Nasdaq.NsmEquities.Equities.Complete.Inbound.Sequencer (sha256:744021c5), Nasdaq.NsmEquities.Equities.Complete.Outbound.Sequencer (sha256:ac8542b4), Nasdaq.NsmEquities.Equities.Complete.Market.Operations (sha256:b76a68c0), Nasdaq.NsmEquities.Equities.Complete.Ouch.Gateway (sha256:e0ac0778), Nasdaq.NsmEquities.Equities.Complete.Fix.Gateway (sha256:b02d0d9f), Nasdaq.NsmEquities.Equities.Complete.TotalView.Feed (sha256:3b963aa0), Nasdaq.NsmEquities.Equities.Complete.Glimpse.Recovery (sha256:5c51f8e0), Nasdaq.NsmEquities.Equities.Complete.TotalViewTcp.Recovery (sha256:df9cd579), Nasdaq.NsmEquities.Equities.Complete.Participants (sha256:1171042c), Nasdaq.NsmEquities.Equities.Complete.Supervisor (sha256:2bbce7db), Nasdaq.NsmEquities.Equities.Complete (sha256:826bb474), NsmEquities.Ipc.Transforms (sha256:5f5f4f90), Nasdaq.NsmEquities.Equities.Fix.Transforms (sha256:02d122dc), Nasdaq.NsmEquities (sha256:bbfeabad), Nasdaq.NsmEquities.TotalView.Itch.v5.0.2026 (sha256:e00af4a6), Nasdaq.NsmEquities.Orders.Ouch.v5.0 (sha256:1af8b96e).
-// Each is written in the file of its family (EquitiesMatchingEngine1.cpp, EquitiesMatchingEngine2.cpp, EquitiesMatchingEngine3.cpp, EquitiesMatchingEngine4.cpp, EquitiesMatchingEngine5.cpp, OuchGateway1.cpp, OuchGateway2.cpp, FixGateway1.cpp, FixGateway2.cpp, FixGateway3.cpp, TotalViewFeed.cpp), compiled apart from the venue.
+// The exchange tests of Nasdaq.NsmEquities.Equities.MatchingEngine.Exchange.Verification, run on Nasdaq.NsmEquities.Equities.Complete.Exchange.
 
 namespace {
 
@@ -54,7 +60,7 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     ouch_maker1.allow("MAKER1", "maker10000");
     ouch_maker1.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_ouch_maker1 = [&](const auto& event) { if constexpr (requires { ouch_maker1.on_event(event); }) { ouch_maker1.on_event(event); } };
-    sim::IpcEventServer ouch_maker1_events(tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1);
+    sim::IpcEventServer ouch_maker1_events(tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1, tell_ouch_maker1);
 
     // TAKER1's gateway, 2 of 5: it numbers its orders apart from the others', and is told every event it answers, as its component is.
     std::function<void(const char*, std::size_t)> ouch_taker1_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
@@ -62,7 +68,7 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     ouch_taker1.allow("TAKER1", "taker10000");
     ouch_taker1.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_ouch_taker1 = [&](const auto& event) { if constexpr (requires { ouch_taker1.on_event(event); }) { ouch_taker1.on_event(event); } };
-    sim::IpcEventServer ouch_taker1_events(tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1);
+    sim::IpcEventServer ouch_taker1_events(tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1, tell_ouch_taker1);
 
     // RISKST's gateway, 3 of 5: it numbers its orders apart from the others', and is told every event it answers, as its component is.
     std::function<void(const char*, std::size_t)> ouch_riskst_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
@@ -70,7 +76,7 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     ouch_riskst.allow("RISKST", "riskst0000");
     ouch_riskst.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_ouch_riskst = [&](const auto& event) { if constexpr (requires { ouch_riskst.on_event(event); }) { ouch_riskst.on_event(event); } };
-    sim::IpcEventServer ouch_riskst_events(tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst);
+    sim::IpcEventServer ouch_riskst_events(tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst, tell_ouch_riskst);
 
     // DEFLT1's gateway, 4 of 5: it numbers its orders apart from the others', and is told every event it answers, as its component is.
     std::function<void(const char*, std::size_t)> ouch_deflt1_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
@@ -78,7 +84,7 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     ouch_deflt1.allow("DEFLT1", "deflt10000");
     ouch_deflt1.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_ouch_deflt1 = [&](const auto& event) { if constexpr (requires { ouch_deflt1.on_event(event); }) { ouch_deflt1.on_event(event); } };
-    sim::IpcEventServer ouch_deflt1_events(tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1);
+    sim::IpcEventServer ouch_deflt1_events(tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1, tell_ouch_deflt1);
 
     // DEFLT2's gateway, 5 of 5: it numbers its orders apart from the others', and is told every event it answers, as its component is.
     std::function<void(const char*, std::size_t)> ouch_deflt2_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
@@ -86,7 +92,7 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     ouch_deflt2.allow("DEFLT2", "deflt20000");
     ouch_deflt2.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_ouch_deflt2 = [&](const auto& event) { if constexpr (requires { ouch_deflt2.on_event(event); }) { ouch_deflt2.on_event(event); } };
-    sim::IpcEventServer ouch_deflt2_events(tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2);
+    sim::IpcEventServer ouch_deflt2_events(tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2, tell_ouch_deflt2);
 
     // gatewayfixmakerorders: the venue's Ouch gateway, as its deployments make it, each client naming it allowed on it.
     auto gatewayfixmakerorders_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
@@ -102,7 +108,7 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     gatewayfixmakerorders.routed();   // its clients' orders come over an order router
     gatewayfixmakerorders.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_gatewayfixmakerorders = [&](const auto& event) { if constexpr (requires { gatewayfixmakerorders.on_event(event); }) { gatewayfixmakerorders.on_event(event); } };
-    sim::IpcEventServer gatewayfixmakerorders_events(tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders);
+    sim::IpcEventServer gatewayfixmakerorders_events(tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders, tell_gatewayfixmakerorders);
 
     // gatewayfixtakerorders: the venue's Ouch gateway, as its deployments make it, each client naming it allowed on it.
     auto gatewayfixtakerorders_emit = [&](const char* b, std::size_t n) { to_engine(b, n); };
@@ -111,7 +117,7 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     gatewayfixtakerorders.routed();   // its clients' orders come over an order router
     gatewayfixtakerorders.backlog(10000, [&heard] { return heard.backlog; });   // its backlog rule, at its declared limit, measured as the test says
     auto tell_gatewayfixtakerorders = [&](const auto& event) { if constexpr (requires { gatewayfixtakerorders.on_event(event); }) { gatewayfixtakerorders.on_event(event); } };
-    sim::IpcEventServer gatewayfixtakerorders_events(tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders);
+    sim::IpcEventServer gatewayfixtakerorders_events(tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders, tell_gatewayfixtakerorders);
 
     // gatewayfixmaker: the venue's Fix order router, as its deployments make it, entering its clients' orders at gatewayfixmakerorders.
     sim::Wire gatewayfixmaker_line("gatewayfixmaker", "gatewayfixmakerorders");
@@ -433,17 +439,29 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
                 sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
                 sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved), sizeof totalview_order_replaced_moved);
             }
-            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.display.get().value()) != 'A' && static_cast<char>(w.arrival.get().value()) != 'Y') {
                 auto totalview_order_replaced_moved_add = sim::to_totalview_order_replaced_moved_add(w, totalview_listed);
                 totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
                 sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
                 sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add), sizeof totalview_order_replaced_moved_add);
             }
-            if (static_cast<char>(w.showing.get().value()) == 'A' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+            if (static_cast<char>(w.showing.get().value()) == 'A' && static_cast<char>(w.display.get().value()) != 'A' && static_cast<char>(w.arrival.get().value()) != 'Y') {
                 auto totalview_order_replaced_added = sim::to_totalview_order_replaced_added(w, totalview_listed);
                 totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
                 sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
                 sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_added), sizeof totalview_order_replaced_added);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'M' && static_cast<char>(w.display.get().value()) != 'Y' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_moved_add_attributed = sim::to_totalview_order_replaced_moved_add_attributed(w, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_moved_add_attributed), sizeof totalview_order_replaced_moved_add_attributed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add_attributed), sizeof totalview_order_replaced_moved_add_attributed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_moved_add_attributed), sizeof totalview_order_replaced_moved_add_attributed);
+            }
+            if (static_cast<char>(w.showing.get().value()) == 'A' && static_cast<char>(w.display.get().value()) != 'Y' && static_cast<char>(w.arrival.get().value()) != 'Y') {
+                auto totalview_order_replaced_added_attributed = sim::to_totalview_order_replaced_added_attributed(w, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_order_replaced_added_attributed), sizeof totalview_order_replaced_added_attributed);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_order_replaced_added_attributed), sizeof totalview_order_replaced_added_attributed);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_order_replaced_added_attributed), sizeof totalview_order_replaced_added_attributed);
             }
             totalview.flush();
         },
@@ -467,10 +485,18 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
         },
         [&](const sim::ipc_ns::price_test_message& r) {
             // price_test_message -> the feeds its transforms declare (NsmEquities.Ipc.Transforms.xml).
-            auto totalview_reg_sho_triggered = sim::to_totalview_reg_sho_triggered(r, totalview_listed);
-            totalview.publish_message(reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
-            sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
-            sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'T') {
+                auto totalview_reg_sho_triggered = sim::to_totalview_reg_sho_triggered(r, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_reg_sho_triggered), sizeof totalview_reg_sho_triggered);
+            }
+            if (static_cast<char>(r.price_test_reason.get().value()) == 'C') {
+                auto totalview_reg_sho_continued = sim::to_totalview_reg_sho_continued(r, totalview_listed);
+                totalview.publish_message(reinterpret_cast<const char*>(&totalview_reg_sho_continued), sizeof totalview_reg_sho_continued);
+                sim::write_blocking(to_glimpse, reinterpret_cast<const char*>(&totalview_reg_sho_continued), sizeof totalview_reg_sho_continued);
+                sim::write_blocking(to_totalviewtcp, reinterpret_cast<const char*>(&totalview_reg_sho_continued), sizeof totalview_reg_sho_continued);
+            }
             totalview.flush();
         },
         [&](const sim::ipc_ns::instrument_message& l) { totalview_listed.on_instrument(l); });
@@ -494,3 +520,73 @@ void on_venue(const std::function<void(Heard&, const Sender&, sim::orderentry::G
     test(heard, send, ouch_maker1, ouch_taker1, ouch_riskst, ouch_deflt1, ouch_deflt2, gatewayfixmaker, gatewayfixtaker);
 }
 
+// rule ShortSaleTestNextDay: TakenBack
+// Says (Rule 201(b)(1)(ii) of Regulation SHO): the test applies "for the remainder of the day and the following day". The
+// restriction of the first book its listing leaves untested, said by its engine as a day ends, is kept by the exchange
+// state in a directory of the test's own; asked for the next trading day with no day before named, as a venue stating no calendar asks, it says back the
+// newest day it keeps, and the engine handed it through its link puts the book under the test as its messages start,
+// said in a Price Test of the reason Continued - once.
+BOOST_AUTO_TEST_CASE(VerifyShortSaleTestNextDayIsTakenBack) {
+    const std::string directory = (std::filesystem::temp_directory_path() / "exchange_tests_short_sale_next_day").string();
+    std::filesystem::remove_all(directory);
+    std::vector<std::string> back;   // what the exchange state says to the first engine's sequencer
+    auto to_engine = [&back](std::size_t engine, const char* b, std::size_t n) { if (engine == 0) { back.emplace_back(b, n); } };
+    sim::components::ExchangeState<decltype(to_engine)> exchange_state(to_engine, directory, std::string(), std::vector<std::string>{ "engine" }, std::vector<std::string>{  }, std::vector<sim::components::ExchangeStateTwin>{  });
+    auto heard = [&exchange_state](const char* b, std::size_t n) { exchange_state.heard(std::string_view(b, n)); };
+
+    // The engine, and the first book its listing does not put under the test already: a security the day starts under
+    // it is said nothing more.
+    std::vector<std::string> emitted;
+    auto emit = [&emitted](const char* b, std::size_t n) { emitted.emplace_back(b, n); };
+    std::atomic<std::uint64_t> trades{0};
+    sim::components::Engine<decltype(emit), sim::instruments> engine(emit, trades);
+    std::size_t kept_book = 0;
+    while (kept_book < sim::instruments.size() && engine.book(kept_book).restricted()) { ++kept_book; }
+    BOOST_REQUIRE(kept_book < sim::instruments.size());
+
+    // The first day: each engine's part said, the first carrying that book's restriction.
+    const std::vector<std::string> parts{ "engine" };
+    for (const auto& part : parts) {
+        std::vector<std::string> frames;
+        if (part == parts.front()) {
+            std::string frame;
+            auto kept = [&frame](const char* b, std::size_t n) { frame.assign(b, n); };
+            sim::exchange_state::emit_restriction(kept, sim::exchange_state::Restriction{ std::string(sim::instruments[kept_book]), part });
+            frames.push_back(frame);
+        }
+        std::uint64_t sum = sim::exchange_state::basis;
+        sim::exchange_state::emit_start(heard, 20261218, part);
+        for (const auto& frame : frames) {
+            sum = sim::exchange_state::summed(sum, frame);
+            heard(frame.data(), frame.size());
+        }
+        sim::exchange_state::emit_end(heard, 20261218, part, static_cast<std::uint32_t>(frames.size()), sum);
+    }
+
+    // The next trading day asks, naming no day before it: the newest kept, 20261218, is said back.
+    std::vector<std::string> asked;
+    auto ask = [&asked](const char* b, std::size_t n) { asked.emplace_back(b, n); };
+    sim::exchange_state::emit_asked(ask, 20261221, 0);
+    exchange_state.heard(asked.front());
+    BOOST_REQUIRE_EQUAL(back.size(), 3u);   // its start, the restriction, its end
+    BOOST_CHECK(sim::exchange_state::restriction_of(back[1]).has_value());
+
+    // The engine handed it through its link puts the book under the test as its messages start, said once.
+    for (const auto& frame : back) {
+        Handed link{ frame };
+        engine.step(link);
+    }
+    BOOST_CHECK(!engine.book(kept_book).restricted());
+    engine.restrict_kept(kept_book);
+    engine.restrict_kept(kept_book);
+    BOOST_CHECK(engine.book(kept_book).restricted());
+    std::size_t tests = 0;
+    for (auto& frame : emitted) {
+        if (frame.size() > 2 && frame[2] == sim::IpcType::PriceTest) {
+            ++tests;
+            BOOST_CHECK(static_cast<char>(sim::ipc_ns::price_test_message::parse(reinterpret_cast<std::byte*>(frame.data()) + 3)->price_test_reason.get().value()) == 'C');
+        }
+    }
+    BOOST_CHECK_EQUAL(tests, 1u);
+    std::filesystem::remove_all(directory);
+}

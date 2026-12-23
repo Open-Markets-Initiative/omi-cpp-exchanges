@@ -1,5 +1,4 @@
-// The exchange tests of fix_invalid_quantity, fix_invalid_clordid, fix_invalid_account, fix_invalid_price, fix_invalid_symbol, fix_invalid_security_id, as Odx.OdxSecurityToken.SecurityToken.Complete.Fix.Gateway.Exchange.Verification publishes them: each run
-// on the venue the fixture (Fixture.cpp) builds, the one file compiling it.
+// The exchange tests of Odx.OdxSecurityToken.SecurityToken.Complete.Fix.Gateway.Exchange.Verification, run on the venue Fixture.cpp builds.
 #include <boost/test/unit_test.hpp>
 
 #include "Fixture.hpp"

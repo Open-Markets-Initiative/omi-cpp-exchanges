@@ -40,6 +40,7 @@ struct Runner {
 
         // The links, attached the way their names say.
         sim::IpcSocket from_storeb("store -> sequencerb", sim::IpcSocket::End::Reads, cfg.from_storeb_link.host, cfg.from_storeb_link.port);
+        sim::IpcSocket from_exchangestateb("exchangestate -> sequencerb", sim::IpcSocket::End::Reads, cfg.from_exchangestateb_link.host, cfg.from_exchangestateb_link.port);
         sim::IpcSocket to_sequencerb_gatewaymakerbasic("gatewaymakerbasic -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewaymakerbasic_link.host, cfg.to_sequencerb_gatewaymakerbasic_link.port);
         sim::IpcSocket to_sequencerb_gatewaytakerbasic("gatewaytakerbasic -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewaytakerbasic_link.host, cfg.to_sequencerb_gatewaytakerbasic_link.port);
         sim::IpcSocket to_sequencerb_gatewayreplay("gatewayreplay -> sequencerb", sim::IpcSocket::End::Reads, cfg.to_sequencerb_gatewayreplay_link.host, cfg.to_sequencerb_gatewayreplay_link.port);
@@ -51,6 +52,7 @@ struct Runner {
         sim::IpcSocket from_outboundb("outbound -> sequencerb", sim::IpcSocket::End::Reads, cfg.from_outboundb_link.host, cfg.from_outboundb_link.port);
         sim::IpcSocket sequencedb("sequencerb -> boardb", sim::IpcSocket::End::Writes, cfg.sequencedb_link.host, cfg.sequencedb_link.port);
         sim::IpcSocket sequenced_standbyb("sequencerb -> standbyb", sim::IpcSocket::End::Writes, cfg.sequenced_standbyb_link.host, cfg.sequenced_standbyb_link.port);
+        sim::IpcSocket to_exchangestate_sequencerb("sequencerb -> exchangestate", sim::IpcSocket::End::Writes, cfg.to_exchangestate_sequencerb_link.host, cfg.to_exchangestate_sequencerb_link.port);
 
         // What it puts in order goes to its engine.
         auto emit = [&](const char* bytes, std::size_t length) {
@@ -59,6 +61,12 @@ struct Runner {
         };
 
         sim::components::Sequencer<decltype(emit)> sequencer(emit);
+        // It asks the exchange state for the day before, there being no day of the venue's own to ask: the
+        // business date served, and the day before it. The exchange state says the day once, however many ask.
+        struct ExchangeStateAsk { decltype(to_exchangestate_sequencerb)* link; void operator()(const char* b, std::size_t n) const { sim::routes::carry<sim::routes::complete_inbound_sequencer_exchange_state>(*link, b, n); } };
+        ExchangeStateAsk exchange_state_ask{ &to_exchangestate_sequencerb };
+        const auto today = std::chrono::floor<std::chrono::days>(sim::restart::day_started(cfg.restart_day));
+        sim::exchange_state::emit_asked(exchange_state_ask, sim::exchange_state::dated(today), 0);
         // It keeps everything it hands the engine, and carries on the day a journal already there
         // holds, handed to the engine on its first pass.
         sequencer.keep(cfg.restart_journal + ".sequencerb");
@@ -73,12 +81,13 @@ struct Runner {
         sequencer.serve(cfg.day_at, sim::restart::day_started(cfg.restart_day));
         std::printf("nasdaq-sequencerb: serving the schedule once every instrument is in order\n");
 
-        std::printf("nasdaq-sequencerb: sequencing, 10 in, 2 out\n");
+        std::printf("nasdaq-sequencerb: sequencing, 11 in, 3 out\n");
 
         // A message off each producer in turn; nothing to do means back off rather than spin a core.
         sim::Stopping stopping("nasdaq-sequencerb");
         auto finished = [&] {
             return from_storeb.finished(true)
+                && from_exchangestateb.finished(false)
                 && to_sequencerb_gatewaymakerbasic.finished(false)
                 && to_sequencerb_gatewaytakerbasic.finished(false)
                 && to_sequencerb_gatewayreplay.finished(false)
@@ -89,17 +98,20 @@ struct Runner {
                 && to_sequencerb_gatewayfixtakerorders.finished(false)
                 && from_outboundb.finished(false)
                 && sequencedb.flushed()
-                && sequenced_standbyb.flushed();
+                && sequenced_standbyb.flushed()
+                && to_exchangestate_sequencerb.flushed();
         };
         sim::reading();   // launch.sh starts the next component once this one reads its links
         while (running.load(std::memory_order_acquire) || stopping.owed(finished())) {
-            const bool worked = sequencer.step(from_storeb, to_sequencerb_gatewaymakerbasic, to_sequencerb_gatewaytakerbasic, to_sequencerb_gatewayreplay, to_sequencerb_gatewayrequests, to_sequencerb_gatewaymakersecond, to_sequencerb_gatewaytakersecond, to_sequencerb_gatewayfixmakerorders, to_sequencerb_gatewayfixtakerorders, from_outboundb);
+            const bool worked = sequencer.step(from_storeb, from_exchangestateb, to_sequencerb_gatewaymakerbasic, to_sequencerb_gatewaytakerbasic, to_sequencerb_gatewayreplay, to_sequencerb_gatewayrequests, to_sequencerb_gatewaymakersecond, to_sequencerb_gatewaytakersecond, to_sequencerb_gatewayfixmakerorders, to_sequencerb_gatewayfixtakerorders, from_outboundb);
             sequencedb.deliver();
             sequenced_standbyb.deliver();
+            to_exchangestate_sequencerb.deliver();
             if (!worked) std::this_thread::sleep_for(std::chrono::microseconds(50));
         }
 
         if (from_storeb.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on store -> sequencerb — messages were lost\n", (unsigned long long)from_storeb.gaps());
+        if (from_exchangestateb.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on exchangestate -> sequencerb — messages were lost\n", (unsigned long long)from_exchangestateb.gaps());
         if (to_sequencerb_gatewaymakerbasic.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewaymakerbasic -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewaymakerbasic.gaps());
         if (to_sequencerb_gatewaytakerbasic.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewaytakerbasic -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewaytakerbasic.gaps());
         if (to_sequencerb_gatewayreplay.gaps() > 0) std::printf("nasdaq-sequencerb: %llu gap(s) on gatewayreplay -> sequencerb — messages were lost\n", (unsigned long long)to_sequencerb_gatewayreplay.gaps());

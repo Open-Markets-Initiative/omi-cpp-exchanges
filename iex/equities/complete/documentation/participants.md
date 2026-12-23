@@ -17,3 +17,5 @@ admitting the clients naming it alone:
 | AIQOR2 | Fix 9111 | - |
 | AIQMP1 | Fix 9111 | - |
 | AIQMP2 | Fix 9111 | - |
+| AIQDF1 | Fix 9111 | - |
+| AIQDF2 | Fix 9111 | - |
